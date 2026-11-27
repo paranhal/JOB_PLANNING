@@ -135,9 +135,24 @@
         </button>
         <ul class="mt-2 border-t border-line pt-2 space-y-1 text-ui-sm" x-show="open" x-cloak data-weekly-kpi-list>
           {{range .Items}}
-          <li class="flex items-center justify-between gap-2">
-            {{if .Href}}<a class="btn-secondary btn-sm min-w-0 text-left" href="{{.Href}}" data-weekly-kpi-link><span class="truncate">{{.Name}}</span></a>{{else}}<span class="min-w-0 truncate text-ink">{{.Name}}</span>{{end}}
-            <span class="shrink-0 text-ink-muted">{{.Count}}건</span>
+          <li x-data="{ o: false }" data-weekly-kpi-item>
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" class="btn-secondary btn-sm min-w-0 text-left" @click="o = !o" :aria-expanded="o" data-weekly-kpi-item-toggle><span class="truncate">{{.Name}}</span></button>
+              <span class="shrink-0 text-ink-muted">{{.Count}}건</span>
+            </div>
+            <div x-show="o" x-cloak class="mt-1 pl-2 border-l border-line space-y-1" data-weekly-kpi-rows>
+              {{range .Rows}}
+              <div class="flex flex-wrap items-center gap-x-2 text-ui-xs">
+                {{if .Date}}<span class="text-ink-muted shrink-0">{{.Date}}</span>{{end}}
+                {{if .Href}}<a class="btn-secondary btn-sm min-w-0 text-left" href="{{.Href}}" data-weekly-kpi-row-link><span class="truncate">{{.Title}}</span></a>{{else}}<span class="min-w-0 text-ink">{{.Title}}</span>{{end}}
+                {{if .Assignee}}<span class="text-ink-muted shrink-0">{{.Assignee}}</span>{{end}}
+                {{if .Status}}<span class="badge badge-neutral shrink-0">{{.Status}}</span>{{end}}
+              </div>
+              {{else}}
+              <p class="text-ui-xs text-ink-muted">개별 항목이 없습니다.</p>
+              {{end}}
+              {{if .Href}}<a class="btn-secondary btn-sm" href="{{.Href}}" data-weekly-kpi-link>{{.HrefLabel}}</a>{{end}}
+            </div>
           </li>
           {{else}}
           <li class="text-ink-muted">데이터가 잡힌 사업이 없습니다.</li>

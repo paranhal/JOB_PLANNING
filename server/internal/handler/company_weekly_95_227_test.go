@@ -141,3 +141,33 @@ func TestHTTP95_246_KPIBoxListsProjects(t *testing.T) {
 		t.Fatalf("영업·지원 목록은 이 화면의 카드로 이동해야 한다 %+v", act)
 	}
 }
+
+// 95-246: KPI 목록의 사업을 누르면 그 사업의 개별 작업이 펼쳐지고 각 작업으로 들어갈 수 있다.
+func TestHTTP95_246_KPIItemRowsLinkToWork(t *testing.T) {
+	v := setup205(t)
+	oa := jwtCookieOrg(t, model.RoleOrgAdmin, "O03")
+	body := v.do(t, "GET", w205+"&edit=0", nil, oa).Body.String()
+	if !strings.Contains(body, "data-weekly-kpi-item-toggle") || !strings.Contains(body, "data-weekly-kpi-rows") {
+		t.Fatal("사업을 누르면 펼쳐지는 개별 작업 영역이 없다")
+	}
+	view := v.view205(t)
+	found := false
+	for _, k := range view.KPI {
+		if k.Label != "사업 업무" {
+			continue
+		}
+		for _, it := range k.Items {
+			for _, r := range it.Rows {
+				if strings.HasPrefix(r.Href, "/workboard/tasks/") && r.Title != "" {
+					found = true
+				}
+			}
+			if it.HrefLabel != "사업 화면" {
+				t.Fatalf("사업 화면 이동 버튼 이름 %q", it.HrefLabel)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("개별 업무 줄에 업무로 가는 링크가 없다")
+	}
+}
