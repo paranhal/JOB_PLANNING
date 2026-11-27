@@ -56,3 +56,16 @@ func TestHTTP95_227_HeaderDefaultWeekAndFuture(t *testing.T) {
 		t.Fatalf("주차 라벨 병기 오류")
 	}
 }
+
+// 95-227: 업무 회의와 보고서 건수가 다른 이유를 두 화면에 안내한다.
+func TestHTTP95_227_VsNotes(t *testing.T) {
+	v := setup205(t)
+	oa := jwtCookieOrg(t, model.RoleOrgAdmin, "O03")
+	body := v.do(t, "GET", "/stats/company-weekly?week=2026-10-19&org=O03&edit=0", nil, oa).Body.String()
+	if !strings.Contains(body, "data-weekly-vs-board") || !strings.Contains(body, "/meeting/board?date=2026-10-19") {
+		t.Fatal("보고서에 업무 회의와 다른 이유 안내·링크가 없다")
+	}
+	if n := countCancelledBoardItems([]model.WorkListItem{{Status: "cancelled"}, {StatusLabel: "취소"}, {Status: "complete"}}); n != 2 {
+		t.Fatalf("취소 건수 %d want 2", n)
+	}
+}

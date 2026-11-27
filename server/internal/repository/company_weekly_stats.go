@@ -182,6 +182,13 @@ func (r *StatsRepo) scanWeeklyStatMntOpen(p model.CompanyWeeklyPeriod, orgID str
 	return rows.Err()
 }
 
+// weeklyASOpenAsOfSQL 95-227: 「진행 중 AS」= 실적 기간 끝(PrevToEx) 시점에 아직 완료되지 않은 접수(이월 포함).
+// 주간 보고서의 AS 통계 박스와 「AS 진행 N건」 문구가 같은 기준을 쓴다. 인자: PrevToEx, PrevToEx.
+const weeklyASOpenAsOfSQL = ` AND ar.receipt_datetime < ?
+		  AND ((TRIM(COALESCE(ar.complete_datetime,'')) = ''
+		        AND LOWER(TRIM(COALESCE(ar.status,''))) NOT IN ('completed','complete'))
+		       OR ar.complete_datetime >= ?)`
+
 const weeklyStatASCancelledSQL = ` AND LOWER(TRIM(COALESCE(ar.status,''))) NOT IN ('cancelled','canceled','cancel')`
 
 func (r *StatsRepo) scanWeeklyStatASDone(p model.CompanyWeeklyPeriod, orgID string, qn *int, add func(model.CompanyWeeklyStatItem)) error {
@@ -215,6 +222,9 @@ func (r *StatsRepo) scanWeeklyStatASDone(p model.CompanyWeeklyPeriod, orgID stri
 }
 
 func (r *StatsRepo) scanWeeklyStatASOpen(p model.CompanyWeeklyPeriod, orgID string, qn *int, add func(model.CompanyWeeklyStatItem)) error {
+	if p.Future {
+		return nil // 아직 시작하지 않은 주는 집계할 실적이 없다
+	}
 	asSQL, asArgs := r.filterAS(companyWeeklyRowFilter(orgID, model.BasisReceipt))
 	asSQL += companyWeeklyProjectTestSQL("ar.project_id")
 	rows, err := r.weeklyStatQuery(qn, `
@@ -222,9 +232,8 @@ func (r *StatsRepo) scanWeeklyStatASOpen(p model.CompanyWeeklyPeriod, orgID stri
 		       COALESCE(ar.project_id,''), COALESCE(ar.assigned_to,'')
 		FROM as_receipts ar
 		LEFT JOIN customers c ON c.customer_id = ar.customer_id
-		WHERE TRIM(COALESCE(ar.complete_datetime,'')) = ''
-		  AND ar.receipt_datetime >= ? AND ar.receipt_datetime < ?`+weeklyStatASCancelledSQL+asSQL,
-		append([]interface{}{p.PrevFrom, p.PrevToEx}, asArgs...)...)
+		WHERE 1=1`+weeklyASOpenAsOfSQL+weeklyStatASCancelledSQL+asSQL,
+		append([]interface{}{p.PrevToEx, p.PrevToEx}, asArgs...)...)
 	if err != nil {
 		return err
 	}

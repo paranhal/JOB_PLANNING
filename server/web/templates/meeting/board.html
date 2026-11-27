@@ -28,6 +28,15 @@
       <h1 class="text-xl font-bold text-ink">업무 회의</h1>
       <p class="text-ui-sm text-ink-muted mt-1">{{.ScopeNote}} · {{.From}} ~ {{.To}} · <a class="btn btn-secondary btn-sm" href="/stats/company-weekly?week={{.From}}" data-board-to-weekly>같은 주 주간 업무 보고서</a></p>
       {{if .ReadOnly}}<p class="text-ui-sm text-ink-muted mt-1">조회 전용입니다. 이 화면에서 수정할 수 없습니다.</p>{{end}}
+      <details class="mt-2 text-ui-xs text-ink-muted" data-board-vs-weekly>
+        <summary class="cursor-pointer">주간 업무 보고서와 건수가 다른 이유</summary>
+        <ul class="list-disc pl-5 mt-1 space-y-0.5">
+          <li>이 화면은 선택한 기간에 접수되었거나 처리된 업무를 모두 보여 줍니다{{if .CancelledN}}(취소 <b class="text-ink">{{.CancelledN}}건</b> 포함){{end}}. 보고서 통계는 <b>취소를 세지 않습니다</b>.</li>
+          <li>보고서의 AS는 「완료」와 「실적 기간 끝에 아직 진행 중인 건(전주에서 넘어온 건 포함)」을 따로 보여 줍니다. 이 화면의 AS 건수와 합이 다를 수 있습니다.</li>
+          <li>보고서는 회의일 전주 월~일(오늘까지)을 한 주 단위로 집계하고, 같은 사업이 두 행이면 건수를 한 번만 셉니다.</li>
+          <li>사업에 연결되지 않은 업무는 이 화면에서는 「사업 미연결」로 따로 묶이고, 보고서에서는 「보고서에 포함되지 않은 활동」으로 안내됩니다.</li>
+        </ul>
+      </details>
     </div>
     <div class="flex flex-wrap gap-2 items-center no-print">
       <a class="btn-secondary btn-sm whitespace-nowrap" href="/meeting">일일 (예전)</a>

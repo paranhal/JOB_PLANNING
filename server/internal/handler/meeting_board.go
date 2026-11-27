@@ -81,6 +81,7 @@ type boardPage struct {
 	PeopleN         int
 	ProjectN        int
 	ItemN           int
+	CancelledN      int // 95-227: 목록에 포함된 취소 건수(주간 업무 보고서는 취소를 뺀다)
 	SchedN          int
 	Mnt             boardMntStat
 	Leaves          []boardLeavePerson
@@ -232,6 +233,7 @@ func (h *MeetingHandler) loadBoard(c echo.Context) (*boardPage, error) {
 		PeopleN:         meetingGroupCount(people),
 		ProjectN:        meetingProjectCount(projects),
 		ItemN:           len(items),
+		CancelledN:      countCancelledBoardItems(items),
 		SchedN:          len(sched),
 		DoneGroups:      groupWorkItemsByAssignee(lastDone, order),
 		PlanGroups:      groupWorkItemsByAssignee(planned, order),
@@ -299,6 +301,7 @@ func (p *boardPage) tplData(c echo.Context) map[string]interface{} {
 		"PeopleN":         p.PeopleN,
 		"ProjectN":        p.ProjectN,
 		"ItemN":           p.ItemN,
+		"CancelledN":      p.CancelledN,
 		"SchedN":          p.SchedN,
 		"Mnt":             p.Mnt,
 		"Leaves":          p.Leaves,
@@ -789,4 +792,20 @@ func boardItemHref(it model.WorkListItem) string {
 		return model.ASOpenHref(it.RefID)
 	}
 	return "#"
+}
+
+// countCancelledBoardItems 업무 회의 목록에 들어 있는 취소 건수. 주간 업무 보고서 통계는 취소를 세지 않는다.
+func countCancelledBoardItems(items []model.WorkListItem) int {
+	n := 0
+	for _, it := range items {
+		switch strings.ToLower(strings.TrimSpace(it.Status)) {
+		case "cancelled", "canceled", "cancel":
+			n++
+			continue
+		}
+		if strings.TrimSpace(it.StatusLabel) == "취소" {
+			n++
+		}
+	}
+	return n
 }

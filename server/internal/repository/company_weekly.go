@@ -245,7 +245,7 @@ func (r *StatsRepo) BuildCompanyWeeklyDraftOrg(anchor time.Time, orgID string) (
 			if err != nil {
 				return out, err
 			}
-			openAS, err := r.listCompanyASOpen(pid, orgID)
+			openAS, err := r.listCompanyASOpen(pid, orgID, p)
 			if err != nil {
 				return out, err
 			}
@@ -956,7 +956,10 @@ func firstISODay(s string) string {
 	return s
 }
 
-func (r *StatsRepo) listCompanyASOpen(projectID, orgID string) (asOpenSummary, error) {
+func (r *StatsRepo) listCompanyASOpen(projectID, orgID string, p model.CompanyWeeklyPeriod) (asOpenSummary, error) {
+	if p.Future {
+		return asOpenSummary{}, nil // 아직 시작하지 않은 주에는 「AS 진행」 문구도 만들지 않는다
+	}
 	asSQL, asArgs := r.filterAS(companyWeeklyRowFilter(orgID, model.BasisReceipt))
 	rows, err := r.db.Query(`
 		SELECT COALESCE(NULLIF(TRIM(c.org_name),''), COALESCE(ar.as_number,''), ar.as_id),
@@ -964,10 +967,8 @@ func (r *StatsRepo) listCompanyASOpen(projectID, orgID string) (asOpenSummary, e
 		FROM as_receipts ar
 		LEFT JOIN assets a ON a.asset_id = ar.asset_id
 		LEFT JOIN customers c ON c.customer_id = ar.customer_id
-		WHERE TRIM(COALESCE(ar.complete_datetime,'')) = ''
-		  AND LOWER(TRIM(COALESCE(ar.status,''))) NOT IN ('completed','complete','cancelled','canceled','cancel')
-		  AND TRIM(COALESCE(ar.project_id,'')) = ?`+asSQL+`
-		ORDER BY ar.receipt_datetime DESC`, append([]interface{}{projectID}, asArgs...)...)
+		WHERE TRIM(COALESCE(ar.project_id,'')) = ?`+weeklyASOpenAsOfSQL+weeklyStatASCancelledSQL+asSQL+`
+		ORDER BY ar.receipt_datetime DESC`, append([]interface{}{projectID, p.PrevToEx, p.PrevToEx}, asArgs...)...)
 	if err != nil {
 		return asOpenSummary{}, err
 	}
