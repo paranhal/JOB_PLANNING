@@ -20,7 +20,7 @@ const mntTaskLinkSelect = `
 	       COALESCE(NULLIF(TRIM(cfg.short_name),''), c.org_name),
 	       COALESCE(NULLIF(TRIM(cfg.org_id),''), NULLIF(TRIM(c.org_id),''), ''),
 	       COALESCE(v.start_time,''), COALESCE(v.end_time,''), COALESCE(v.duration_min,0),
-	       COALESCE(t.source_id,'')
+	       COALESCE(t.source_id,''), COALESCE(t.org_id,'')
 	FROM work_tasks t
 	JOIN maintenance_visits v ON v.visit_id = t.source_id
 	JOIN customers c ON c.customer_id = v.customer_id
@@ -36,7 +36,7 @@ type mntTaskLink struct {
 	completedDate, visitProject, siteName, orgID               string
 	visitStart, visitEnd                                       string
 	visitDuration                                              int
-	visitID                                                    string
+	visitID, taskOrg                                           string
 }
 
 func (r *WBRepo) queryMntTaskLinks(where string, args ...interface{}) ([]mntTaskLink, error) {
@@ -56,7 +56,7 @@ func (r *WBRepo) queryMntTaskLinks(where string, args ...interface{}) ([]mntTask
 			&l.durationMin, &l.assignee, &l.title, &l.desc, &l.status, &l.taskProject, &l.assigneeSource,
 			&l.visitDate, &l.visitAssignee, &l.productType, &done, &l.completedDate,
 			&l.visitProject, &l.siteName, &l.orgID,
-			&l.visitStart, &l.visitEnd, &l.visitDuration, &l.visitID); err != nil {
+			&l.visitStart, &l.visitEnd, &l.visitDuration, &l.visitID, &l.taskOrg); err != nil {
 			return nil, err
 		}
 		l.completed = done != 0
@@ -206,6 +206,7 @@ func (r *WBRepo) ensureMaintenanceTasks(from, to, orgID, visitID string) (int, e
 			}
 		}
 		num := model.FormatMaintenanceVisitNumber(workDate, product)
+		visitOrg = r.maintenanceTaskOrg(id, assignee, visitOrg)
 		t := &model.WorkTask{
 			WorkType:    model.WBWorkMaintenance,
 			ProjectID:   strings.TrimSpace(projectID),
@@ -389,7 +390,11 @@ func (r *WBRepo) applyMntTaskLink(l mntTaskLink) (bool, error) {
 		}
 	}
 
-	orgID := strings.TrimSpace(l.orgID)
+	// 소속이 이미 있으면 다시 정하지 않는다(사용자가 바로잡은 값을 동기화가 되돌리지 않게). 비었을 때만 담당자→계획→사이트 순으로 채운다.
+	orgID := ""
+	if strings.TrimSpace(l.taskOrg) == "" {
+		orgID = r.maintenanceTaskOrg(l.visitID, assignee, strings.TrimSpace(l.orgID))
+	}
 	if workDate == strings.TrimSpace(l.workDate) && dueDate == strings.TrimSpace(l.dueDate) &&
 		assignee == strings.TrimSpace(l.assignee) && title == l.title && desc == strings.TrimSpace(l.desc) &&
 		start == l.startTime && end == l.endTime && dur == l.durationMin && projectID == strings.TrimSpace(l.taskProject) {
@@ -414,7 +419,8 @@ func (r *WBRepo) applyMntTaskLink(l mntTaskLink) (bool, error) {
 	_, err := r.db.Exec(`
 		UPDATE work_tasks
 		SET work_date=?, due_date=?, start_time=?, end_time=?, duration_min=?,
-		    assignee=?, title=?, description=?, project_id=?, org_id=COALESCE(NULLIF(?,''), org_id),
+		    assignee=?, title=?, description=?, project_id=?,
+		    org_id=CASE WHEN TRIM(COALESCE(org_id,''))='' THEN COALESCE(NULLIF(?,''), org_id) ELSE org_id END,
 		    updated_at=CURRENT_TIMESTAMP
 		WHERE task_id=?`,
 		workDate, dueDate, start, end, model.NormalizeDurationMin(dur),
@@ -575,4 +581,48 @@ func (r *WBRepo) TaskCooperationID(taskID string) string {
 		return ""
 	}
 	return strings.TrimSpace(s)
+}
+
+// maintenanceTaskOrg 95-242: 점검 방문 일일업무의 소속 조직.
+// 담당자의 조직(한 조직으로 정해질 때) → 점검계획 조직 → 사이트·고객 조직 순이다.
+// 예전에는 사이트·고객의 조직만 써서, 도서관 사업 고객으로 등록된 사이트를 다른 사업팀 직원이 맡아도 도서관사업팀 업무가 됐다.
+func (r *WBRepo) maintenanceTaskOrg(visitID, assignee, siteOrg string) string {
+	if org := r.assigneeHomeOrg(assignee); org != "" {
+		return org
+	}
+	var planOrg string
+	if strings.TrimSpace(visitID) != "" {
+		_ = r.db.QueryRow(`SELECT COALESCE(NULLIF(TRIM(p.org_id),''),'') FROM maintenance_visits v
+			JOIN maintenance_plans p ON p.plan_id=v.plan_id WHERE v.visit_id=?`, visitID).Scan(&planOrg)
+	}
+	if planOrg = strings.TrimSpace(planOrg); planOrg != "" {
+		return planOrg
+	}
+	return strings.TrimSpace(siteOrg)
+}
+
+// assigneeHomeOrg 이름으로 찾은 재직 사용자의 소속 조직. 같은 이름이 여러 조직에 있거나 조직이 없으면 빈 값.
+func (r *WBRepo) assigneeHomeOrg(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return ""
+	}
+	rows, err := r.db.Query(`SELECT DISTINCT TRIM(COALESCE(org_id,'')) FROM users
+		WHERE full_name=? AND COALESCE(is_active,1)=1 AND TRIM(COALESCE(deleted_at,''))=''
+		  AND TRIM(COALESCE(org_id,''))<>'' AND org_id<>?`, name, model.OrgIDUnassigned)
+	if err != nil {
+		return ""
+	}
+	defer rows.Close()
+	var orgs []string
+	for rows.Next() {
+		var o string
+		if rows.Scan(&o) == nil && o != "" {
+			orgs = append(orgs, o)
+		}
+	}
+	if len(orgs) == 1 {
+		return orgs[0]
+	}
+	return ""
 }
