@@ -16,6 +16,15 @@ type CompanyWeeklyPeriod struct {
 	Year             int
 	Month            int
 	WeekN            int // 전주 월요일이 그 달의 몇 번째 월요일인가
+
+	// 95-227: 실적 기간은 회의일 전주 월~일. 아직 지나지 않은 날은 집계에서 뺀다(임시 집계).
+	// 최종 실적 종료일은 항상 일요일(PrevTo)이며, 일요일이 지난 뒤 집계하면 전체 주가 들어간다.
+	Clipped          bool   // 오늘이 일요일 이전이라 PrevTo/PrevToEx 가 오늘까지로 잘렸다
+	Future           bool   // 실적 시작일이 오늘보다 미래라 집계할 데이터가 없다
+	EffectiveTo      string // 실제 집계 종료일(포함). 잘리지 않았으면 PrevTo
+	WeekLabelActual  string // 실적 주 기준 「11월 4주차」
+	WeekLabelMeeting string // 회의일 주 기준 「12월 1주차」
+	HeaderLabel      string // 「실적 11.23(월)~11.29(일) · 회의일 11/30」(잘리면 「…~11.27(금) · 집계 중(오늘까지)」)
 }
 
 // CompanyWeeklyRow 엑셀 20~25행 초안. §16.6.5

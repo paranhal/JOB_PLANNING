@@ -1,0 +1,58 @@
+package handler
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"customer-support/internal/appclock"
+	"customer-support/internal/model"
+)
+
+// 95-227: 보고서 헤더(실적 주차·회의 주차 병기, 집계 중 표시), 기본 선택 주, 미래 주 안내, 회의→보고서 링크.
+func TestHTTP95_227_HeaderDefaultWeekAndFuture(t *testing.T) {
+	v := setup205(t)
+	oa := jwtCookieOrg(t, model.RoleOrgAdmin, "O03")
+	kst := func(m, d, h int) time.Time { return time.Date(2026, time.Month(m), d, h, 0, 0, 0, model.KST()) }
+	withNow := func(now time.Time) {
+		restore := appclock.SetFixed(now)
+		t.Cleanup(restore)
+		withWeeklyNow(t, now)
+	}
+
+	// 금요일 11/27 기본 선택 → 11/23 주(실적), 회의일 11/30, 집계 중(오늘까지)
+	withNow(kst(11, 27, 10))
+	rec := v.do(t, "GET", "/stats/company-weekly?org=O03&edit=0", nil, oa)
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK {
+		t.Fatalf("%d", rec.Code)
+	}
+	for _, want := range []string{
+		"11월 4주차(실적) · 12월 1주차(회의)",
+		"실적 11.23(월)~11.27(금) · 집계 중(오늘까지) · 회의일 11/30",
+		"data-weekly-clipped",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("금요일 화면에 %q 가 없다", want)
+		}
+	}
+	// 회의 당일(월 11/30) 기본 선택도 전주(11/23) 실적 전체
+	withNow(kst(11, 30, 9))
+	body = v.do(t, "GET", "/stats/company-weekly?org=O03&edit=0", nil, oa).Body.String()
+	if !strings.Contains(body, "실적 11.23(월)~11.29(일) · 회의일 11/30") || strings.Contains(body, "data-weekly-clipped") {
+		t.Fatal("회의 당일은 전주 전체 실적이어야 한다")
+	}
+	// 시작 전 주(11/30 주를 11/27에 연다) → 집계할 데이터 없음 안내
+	withNow(kst(11, 27, 10))
+	body = v.do(t, "GET", "/stats/company-weekly?week=2026-11-30&org=O03&edit=0", nil, oa).Body.String()
+	if !strings.Contains(body, "data-weekly-future") || !strings.Contains(body, "집계할 실적이 없습니다") {
+		t.Fatal("미래 주 안내가 없다")
+	}
+	// 연 경계: 12/28 주(실적) → 실적 12월 5주차 · 회의 1월 1주차
+	withNow(kst(12, 28, 10))
+	body = v.do(t, "GET", "/stats/company-weekly?week=2026-12-21&org=O03&edit=0", nil, oa).Body.String()
+	if !strings.Contains(body, "12월 4주차(실적) · 12월 5주차(회의)") {
+		t.Fatalf("주차 라벨 병기 오류")
+	}
+}

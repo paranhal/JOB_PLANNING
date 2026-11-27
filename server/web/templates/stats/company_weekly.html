@@ -7,7 +7,9 @@
     <button type="button" class="btn-secondary btn-sm"
             @click="localStorage.setItem('jp_weekly_nav_notice','1'); show=false">확인</button>
   </div>
-  <div class="text-ui-sm font-extrabold text-success">{{.View.WeekInfo.Year}}년 {{.View.WeekInfo.Month}}월 {{.View.WeekInfo.WeekN}}주차{{if .View.Draft.Period.PrevRangeLabel}} · 실적 {{.View.Draft.Period.PrevRangeLabel}}{{end}}{{if not .View.Anchor.IsZero}} · 회의일 {{.View.Anchor.Format "1/2"}}{{end}}</div>
+  <div class="text-ui-sm font-extrabold text-success">{{if .View.Draft.Period.WeekLabelActual}}<span data-weekly-week-labels>{{.View.Draft.Period.WeekLabelActual}}(실적) · {{.View.Draft.Period.WeekLabelMeeting}}(회의)</span>{{else}}{{.View.WeekInfo.Year}}년 {{.View.WeekInfo.Month}}월 {{.View.WeekInfo.WeekN}}주차{{end}}{{if .View.Draft.Period.HeaderLabel}} · <span data-weekly-period-label>{{.View.Draft.Period.HeaderLabel}}</span>{{else}}{{if .View.Draft.Period.PrevRangeLabel}} · 실적 {{.View.Draft.Period.PrevRangeLabel}}{{end}}{{if not .View.Anchor.IsZero}} · 회의일 {{.View.Anchor.Format "1/2"}}{{end}}{{end}}</div>
+  {{if .View.Draft.Period.Future}}<div class="flash-warning rounded-control text-ui-sm" data-weekly-future>아직 시작하지 않은 주입니다. 집계할 실적이 없습니다.</div>{{end}}
+  {{if .View.Draft.Period.Clipped}}<div class="text-ui-xs text-ink-muted" data-weekly-clipped>오늘까지 임시 집계입니다. 최종 실적은 회의일 전날(일요일)까지의 데이터이며, 일요일이 지난 뒤 「다시 집계」하면 반영됩니다.</div>{{end}}
   <div class="flex flex-wrap justify-between items-end gap-4">
     <div>
       <h1 class="mt-1 mb-1 text-3xl font-bold text-ink tracking-tight">주간 업무 보고서</h1>

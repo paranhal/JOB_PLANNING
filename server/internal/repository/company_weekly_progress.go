@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"customer-support/internal/appclock"
 	"customer-support/internal/model"
 )
 
@@ -71,16 +72,27 @@ func (r *StatsRepo) SetWeeklyProgressCycle(orgID, cycle string) error {
 
 // CompanyMntMonthProgress 도서관 대시보드와 같은 월 목표·누적(CountMonthMntQuota + 완료 구간).
 func (r *StatsRepo) CompanyMntMonthProgress(orgID string, weekMon time.Time) (quota, cum int, month int, err error) {
+	// 95-227: 월은 실적 종료일(일요일)이 속한 달, 누적은 그 달 1일부터 min(실적 종료일, 오늘)까지.
+	// 업무 회의와 주간 업무 보고서가 같은 함수·같은 실적 주를 쓴다.
 	wi := WeekInfoOf(weekMon)
-	f := model.StatsMeetingFilter{OrgID: orgID, DateBasis: model.BasisComplete}
-	quota, err = r.CountMonthMntQuota(wi.Year, wi.Month, f)
-	if err != nil {
-		return 0, 0, wi.Month, err
-	}
 	loc := weekMon.Location()
-	monthStart := time.Date(wi.Year, time.Month(wi.Month), 1, 0, 0, 0, 0, loc)
+	sun := wi.Monday.AddDate(0, 0, 6)
+	year, month := sun.Year(), int(sun.Month())
+	f := model.StatsMeetingFilter{OrgID: orgID, DateBasis: model.BasisComplete}
+	quota, err = r.CountMonthMntQuota(year, month, f)
+	if err != nil {
+		return 0, 0, month, err
+	}
+	monthStart := time.Date(year, time.Month(month), 1, 0, 0, 0, 0, loc)
 	monthEnd := monthStart.AddDate(0, 1, 0)
-	cumEnd := WeekInfoOf(weekMon).Monday.AddDate(0, 0, 7)
+	cumEnd := wi.Monday.AddDate(0, 0, 7)
+	if p := ReportPeriodFor(wi.Monday.AddDate(0, 0, 7), appclock.Now()); !p.Future {
+		if ex, perr := time.ParseInLocation("2006-01-02", p.PrevToEx, loc); perr == nil && ex.Before(cumEnd) {
+			cumEnd = ex
+		}
+	} else {
+		cumEnd = monthStart
+	}
 	if cumEnd.After(monthEnd) {
 		cumEnd = monthEnd
 	}
@@ -88,7 +100,7 @@ func (r *StatsRepo) CompanyMntMonthProgress(orgID string, weekMon time.Time) (qu
 		cumEnd = monthStart
 	}
 	cum, err = r.countMntCompletedRange(monthStart.Format("2006-01-02"), cumEnd.Format("2006-01-02"), f)
-	return quota, cum, wi.Month, err
+	return quota, cum, month, err
 }
 
 func ProgressPct(done, total int) float64 {

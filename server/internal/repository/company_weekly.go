@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"customer-support/internal/appclock"
 	"customer-support/internal/model"
 )
 
@@ -14,6 +15,14 @@ const mntDoneDateSQL = `COALESCE(NULLIF(TRIM(v.completed_date),''), v.visit_date
 
 // CompanyWeeklyPeriod 기준일(월요일) → 전주·금주·시트 이름 기본값. §16.6.3
 func CompanyWeeklyPeriod(anchor time.Time) model.CompanyWeeklyPeriod {
+	return ReportPeriodFor(anchor, appclock.Now())
+}
+
+var weekdayKo = []string{"일", "월", "화", "수", "목", "금", "토"}
+
+// ReportPeriodFor 95-227: 회의일(월요일) → 실적 기간(전주 월~일)을 한 곳에서 만든다.
+// 실적 종료일 = min(전주 일요일, now). 시작일이 now 보다 미래면 Future(집계 없음).
+func ReportPeriodFor(anchor, now time.Time) model.CompanyWeeklyPeriod {
 	loc := anchor.Location()
 	y, m, d := anchor.Date()
 	day := time.Date(y, m, d, 0, 0, 0, 0, loc)
@@ -28,11 +37,38 @@ func CompanyWeeklyPeriod(anchor time.Time) model.CompanyWeeklyPeriod {
 	weekN := nthMondayOfMonth(prevMon)
 	year := prevMon.Year()
 	month := int(prevMon.Month())
+	today := time.Date(now.In(loc).Year(), now.In(loc).Month(), now.In(loc).Day(), 0, 0, 0, 0, loc)
+	prevToEx := thisMon
+	effTo := prevSun
+	clipped, future := false, false
+	switch {
+	case today.Before(prevMon):
+		future = true
+		prevToEx = prevMon
+		effTo = prevMon.AddDate(0, 0, -1)
+	case today.Before(prevSun):
+		clipped = true
+		prevToEx = today.AddDate(0, 0, 1)
+		effTo = today
+	}
+	header := fmt.Sprintf("실적 %s · 회의일 %d/%d", companyWeekRangeLabel(prevMon, prevSun), int(thisMon.Month()), thisMon.Day())
+	switch {
+	case future:
+		header = fmt.Sprintf("실적 %s · 아직 시작 전(집계할 데이터 없음) · 회의일 %d/%d", companyWeekRangeLabel(prevMon, prevSun), int(thisMon.Month()), thisMon.Day())
+	case clipped:
+		header = fmt.Sprintf("실적 %d.%d(월)~%d.%d(%s) · 집계 중(오늘까지) · 회의일 %d/%d",
+			int(prevMon.Month()), prevMon.Day(), int(effTo.Month()), effTo.Day(), weekdayKo[effTo.Weekday()], int(thisMon.Month()), thisMon.Day())
+	}
+	wiA, wiM := WeekInfoOf(prevMon), WeekInfoOf(thisMon)
 	return model.CompanyWeeklyPeriod{
+		Clipped: clipped, Future: future, EffectiveTo: effTo.Format("2006-01-02"),
+		WeekLabelActual:  fmt.Sprintf("%d월 %d주차", wiA.Month, wiA.WeekN),
+		WeekLabelMeeting: fmt.Sprintf("%d월 %d주차", wiM.Month, wiM.WeekN),
+		HeaderLabel:      header,
 		Anchor:           thisMon.Format("2006-01-02"),
 		PrevFrom:         prevMon.Format("2006-01-02"),
 		PrevTo:           prevSun.Format("2006-01-02"),
-		PrevToEx:         thisMon.Format("2006-01-02"),
+		PrevToEx:         prevToEx.Format("2006-01-02"),
 		ThisFrom:         thisMon.Format("2006-01-02"),
 		ThisTo:           thisSun.Format("2006-01-02"),
 		ThisToEx:         thisMon.AddDate(0, 0, 7).Format("2006-01-02"),
@@ -80,7 +116,9 @@ type WeeklyPlanBounds struct {
 }
 
 func WeeklyPlanWindow(contentMonday time.Time) WeeklyPlanBounds {
-	p := CompanyWeeklyPeriod(contentMonday.AddDate(0, 0, 7))
+	// 이월·차주 계획 구간은 오늘로 자르지 않는다(전체 주 기준).
+	anchor := contentMonday.AddDate(0, 0, 7)
+	p := ReportPeriodFor(anchor, anchor.AddDate(0, 1, 0))
 	return WeeklyPlanBounds{
 		WeekFrom: p.PrevFrom, WeekToEx: p.PrevToEx,
 		PlanFrom: p.ThisFrom, PlanToEx: p.ThisToEx,
@@ -831,7 +869,7 @@ func (r *StatsRepo) listCompanyAdminPlanX(projectID, from, toEx, recurToEx, orgI
 	d := companyAdminPlanDateSQL()
 	recurSQL, recurArgs := "", []interface{}{}
 	if recurToEx != "" {
-		recurSQL = " AND (COALESCE(t.recurrence_role,'')='' OR "+d+" < ?)"
+		recurSQL = " AND (COALESCE(t.recurrence_role,'')='' OR " + d + " < ?)"
 		recurArgs = append(recurArgs, recurToEx)
 	}
 	adminSQL, adminArgs := r.filterAdmin(companyWeeklyAdminFilter(orgID, model.BasisVisit))

@@ -140,7 +140,8 @@ func parseWeekMonday(s string, now time.Time) time.Time {
 	if t, err := time.ParseInLocation("2006-01-02", strings.TrimSpace(s), loc); err == nil {
 		return repository.WeekInfoOf(t).Monday
 	}
-	return repository.WeekInfoOf(now).Monday
+	// 95-227: 기본 선택 = 다가오는 회의일(월)의 전주(실적 주). 금요일 11/27 → 11/23 주, 회의 당일 월요일 11/30 → 11/23 주.
+	return repository.WeekInfoOf(reportMeetingMonday(now).AddDate(0, 0, -7)).Monday
 }
 
 func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon time.Time, canEdit bool) (weeklyReportView, error) {
