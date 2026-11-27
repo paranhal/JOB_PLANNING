@@ -72,3 +72,31 @@ func TestMaintenanceTaskOrgFollowsAssignee243(t *testing.T) {
 	}
 	_ = model.OrgIDUnassigned
 }
+
+// 95-244: 서버를 켤 때마다 도는 출처 보정(087)이 점검 업무의 소속을 사이트·고객 조직으로 되돌리지 않는다.
+func TestStartupOrgCorrectionKeepsMaintenanceTaskOrg244(t *testing.T) {
+	db, err := InitDB(filepath.Join(t.TempDir(), "m244.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for _, q := range []string{
+		`INSERT OR IGNORE INTO orgs(org_id,org_no,org_name,is_active) VALUES ('O01','O01','도서관','1'),('O05','O05','사업관리','1')`,
+		`INSERT INTO customers(customer_id,org_name,official_name,is_active,org_id) VALUES ('C1','공주시청','공주시청',1,'O01')`,
+		`INSERT INTO maintenance_plans(plan_id,plan_year,title,status,org_id) VALUES ('MP1',2026,'계획','approved','O02')`,
+		`INSERT INTO maintenance_visits(visit_id,plan_id,visit_date,customer_id,product_type,completed,assignee) VALUES ('V1','MP1','2026-11-13','C1','KLAS',0,'박노선')`,
+		`INSERT INTO work_tasks(task_id,work_type,title,status,org_id,assignee,source_type,source_id) VALUES ('T1','maintenance','점검','waiting','O05','박노선','maintenance','V1')`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(q, err)
+		}
+	}
+	if _, _, err := CorrectWorkTaskOrgFromSource(db); err != nil {
+		t.Fatal(err)
+	}
+	var o string
+	_ = db.QueryRow(`SELECT org_id FROM work_tasks WHERE task_id='T1'`).Scan(&o)
+	if o != "O05" {
+		t.Fatalf("보정이 점검 업무 소속을 사이트 조직으로 되돌렸다: %q", o)
+	}
+}

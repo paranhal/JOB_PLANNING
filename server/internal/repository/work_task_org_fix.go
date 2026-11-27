@@ -24,7 +24,7 @@ func applyWorkTaskOrgFromSourceV87(db *sql.DB) {
 	log.Printf("087 work_task org_id: 보정 %d건 %v", n, byOrg)
 }
 
-// CorrectWorkTaskOrgFromSource AS·방문·영업 출처의 work_tasks.org_id 를 맞춘다. 멱등.
+// CorrectWorkTaskOrgFromSource AS·영업 출처의 work_tasks.org_id 를 원본(접수·사업) 조직에 맞춘다. 멱등. 점검 방문 업무는 제외(위 주석).
 func CorrectWorkTaskOrgFromSource(db *sql.DB) (int, map[string]int, error) {
 	if db == nil {
 		return 0, nil, nil
@@ -46,34 +46,9 @@ func CorrectWorkTaskOrgFromSource(db *sql.DB) (int, map[string]int, error) {
 		       )`, model.WBSourceAS); err != nil {
 		return 0, nil, err
 	}
-	if _, err := db.Exec(`
-		UPDATE work_tasks
-		   SET org_id = (
-		        SELECT COALESCE(NULLIF(TRIM(cfg.org_id),''), NULLIF(TRIM(c.org_id),''))
-		          FROM maintenance_visits v
-		          JOIN customers c ON c.customer_id = v.customer_id
-		          LEFT JOIN maintenance_site_config cfg ON cfg.customer_id = v.customer_id
-		         WHERE v.visit_id = work_tasks.source_id
-		       )
-		 WHERE source_type = ?
-		   AND TRIM(COALESCE(source_id,'')) != ''
-		   AND source_id IN (SELECT visit_id FROM maintenance_visits)
-		   AND TRIM(COALESCE((
-		        SELECT COALESCE(NULLIF(TRIM(cfg.org_id),''), NULLIF(TRIM(c.org_id),''))
-		          FROM maintenance_visits v
-		          JOIN customers c ON c.customer_id = v.customer_id
-		          LEFT JOIN maintenance_site_config cfg ON cfg.customer_id = v.customer_id
-		         WHERE v.visit_id = work_tasks.source_id
-		       ),'')) != ''
-		   AND TRIM(COALESCE(org_id,'')) != (
-		        SELECT TRIM(COALESCE(NULLIF(TRIM(cfg.org_id),''), NULLIF(TRIM(c.org_id),''), ''))
-		          FROM maintenance_visits v
-		          JOIN customers c ON c.customer_id = v.customer_id
-		          LEFT JOIN maintenance_site_config cfg ON cfg.customer_id = v.customer_id
-		         WHERE v.visit_id = work_tasks.source_id
-		       )`, model.WBSourceMaintenance); err != nil && !strings.Contains(err.Error(), "no such table") {
-		return 0, nil, err
-	}
+	// 95-244: 점검 방문 업무의 소속은 여기서 다시 정하지 않는다.
+	// 예전에는 매번 서버를 켤 때 사이트·고객 조직으로 덮어써서, 담당자 조직으로 바로잡은 값이 배포 때마다 도서관사업팀으로 되돌아갔다.
+	// 소속은 업무를 만들 때 담당자→점검계획→사이트 순으로 정하고(wb_mnt_sync.go maintenanceTaskOrg) 그 뒤에는 사용자가 바꾼 값을 따른다.
 	if _, err := db.Exec(`
 		UPDATE work_tasks
 		   SET org_id = (

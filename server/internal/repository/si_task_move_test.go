@@ -63,3 +63,42 @@ func TestSITaskMove244(t *testing.T) {
 		t.Fatalf("두 번째 실행이 다시 옮겼다 %s", got)
 	}
 }
+
+// 95-244 마이그레이션 126: 087 이 되돌린 124·125 대상의 소속을 다시 옮긴다(되돌려진 건만).
+func TestReapplyTaskOrg244(t *testing.T) {
+	db, err := InitDB(filepath.Join(t.TempDir(), "re244.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for _, q := range []string{
+		`INSERT OR IGNORE INTO orgs(org_id,org_no,org_name,is_active) VALUES ('O01','O01','도서관','1'),('O03','O03','SI','1'),('O05','O05','사업관리','1')`,
+		`CREATE TABLE IF NOT EXISTS task_org_fix_124 (task_id TEXT PRIMARY KEY, before_org TEXT, after_org TEXT NOT NULL, applied_at TEXT)`,
+		`CREATE TABLE IF NOT EXISTS si_task_move_125 (kind TEXT NOT NULL, ref_id TEXT NOT NULL, before_value TEXT, after_value TEXT, applied_at TEXT, PRIMARY KEY (kind, ref_id))`,
+		`INSERT INTO task_org_fix_124(task_id,before_org,after_org) VALUES ('A','O01','O05'),('B','O01','O05')`,
+		`INSERT INTO si_task_move_125(kind,ref_id,before_value,after_value) VALUES ('task_org','C','O01','O03'),('task_org','D','O01','O03'),('task_project','C','','WP-020')`,
+		`INSERT INTO work_tasks(task_id,work_type,title,status,org_id) VALUES
+		 ('A','maintenance','a','waiting','O01'),('B','maintenance','b','waiting','O02'),
+		 ('C','maintenance','c','waiting','O01'),('D','maintenance','d','waiting','O03')`,
+		`DELETE FROM app_settings WHERE setting_key='migration_126_done'`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(q, err)
+		}
+	}
+	applySITaskMoveV126(db)
+	org := func(id string) string {
+		var o string
+		_ = db.QueryRow(`SELECT org_id FROM work_tasks WHERE task_id=?`, id).Scan(&o)
+		return o
+	}
+	if org("A") != "O05" || org("C") != "O03" {
+		t.Fatalf("되돌려진 건을 다시 옮기지 못했다 A=%s C=%s", org("A"), org("C"))
+	}
+	if org("B") != "O02" {
+		t.Fatalf("그 사이 다른 조직으로 바꾼 건을 건드렸다 B=%s", org("B"))
+	}
+	if org("D") != "O03" {
+		t.Fatalf("이미 옮겨진 건이 바뀌었다 D=%s", org("D"))
+	}
+}
