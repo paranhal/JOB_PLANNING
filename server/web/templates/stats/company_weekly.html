@@ -21,7 +21,7 @@
       <a class="btn-primary h-11 px-4 text-ui-sm whitespace-nowrap" href="/stats/reports">예전 화면으로</a>
       {{$un := 0}}{{if .View.Draft}}{{$un = len .View.Draft.Unassigned}}{{end}}
       {{if gt $un 0}}<a class="btn-primary h-11 px-4 text-ui-sm whitespace-nowrap" href="#weekly-unassigned">보고서에 포함되지 않은 활동 {{$un}}건</a>{{end}}
-      <span class="h-11 px-4 inline-flex items-center gap-2 rounded-card border border-line bg-surface text-ui-sm text-ink-muted"><b class="text-ink">{{.View.VisibleTeams}}개 사업팀</b> · {{.View.VisibleCards}}개 업무</span>
+      <span class="h-11 px-4 inline-flex items-center gap-2 rounded-card border border-line bg-surface text-ui-sm text-ink-muted"><b class="text-ink">{{.View.VisibleTeams}}개 사업팀</b> · {{.View.VisibleCards}}개 카드</span>
       {{if not .View.NeedOrg}}
       <details class="relative">
         <summary class="btn-primary h-11 px-4 text-ui-sm whitespace-nowrap list-none cursor-pointer">엑셀·HWPX 저장</summary>
@@ -136,7 +136,7 @@
 
   <div class="flex justify-between items-center mt-6 mb-3">
     <h3 class="text-lg font-bold text-ink">사업별 업무 현황</h3>
-    <span class="text-ui-xs text-ink-muted">총 {{len .View.Cards}}개 업무</span>
+    <span class="text-ui-xs text-ink-muted">총 {{len .View.Cards}}개 카드</span>
   </div>
   {{if .View.MissingN}}<p class="flash-warning rounded-card mb-3">사업 연결 안 된 행 {{.View.MissingN}}개</p>{{end}}
   {{if .View.NeedSalesRow}}<p class="flash-warning rounded-card mb-3">영업 활동 행이 없습니다 — 행 관리에서 추가</p>{{end}}

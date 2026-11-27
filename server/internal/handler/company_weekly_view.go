@@ -308,7 +308,7 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 	v.KPI = []weeklyReportKPI{
 		{Label: "정기점검", Value: fmt.Sprintf("%d건", mntDone), Hint: mntHint, Mnt: true, Auto: v.ProgressMode == repository.WeeklyProgressModeAuto, Empty: mntEmpty, Warn: mntWarn, Source: src},
 		{Label: "A/S 처리", Value: fmt.Sprintf("%d건", asDone), Hint: asHint(asDone, projN)},
-		{Label: "사업 업무", Value: fmt.Sprintf("%d건", projN), Hint: strings.Join(projNames, " · ")},
+		{Label: "사업 업무", Value: fmt.Sprintf("%d개 사업", projN), Hint: strings.Join(projNames, " · ")},
 		{Label: "영업·지원", Value: fmt.Sprintf("%d건", actN), Hint: actHint(actKinds)},
 	}
 	if v.KPI[2].Hint == "" {
