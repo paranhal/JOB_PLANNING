@@ -318,7 +318,7 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 			}
 		}
 	}
-	if links, err := repo.WeeklyTaskLinks(linkIDs); err == nil && len(links) > 0 {
+	if links, err := repo.WeeklyTaskLinks(linkIDs, orgID); err == nil && len(links) > 0 {
 		for i := range cards {
 			cards[i].LineLinks = map[string]string{}
 			for _, ls := range [][]repository.CompanyWeeklyLine{cards[i].Done, cards[i].Plan} {

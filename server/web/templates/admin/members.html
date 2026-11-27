@@ -8,13 +8,100 @@
       <h2 class="text-2xl font-extrabold text-slate-800 mt-2">소속 인원 관리</h2>
       <p class="text-sm text-slate-500 mt-1">소속 이용자의 업무·비밀번호를 다루고, 신규는 등록 요청만 합니다.</p>
     </div>
-    {{if and $can .OrgID}}
+    {{if and $can .OrgID (not .VisionAdmin)}}
     <button type="button" id="btn-new-m" class="px-5 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold">등록 요청</button>
     {{end}}
   </div>
   {{if .FlashOK}}<div class="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{{.FlashOK}}{{if .TempPW}} <code class="font-mono bg-white px-2 py-0.5 rounded">{{.TempPW}}</code>{{end}}</div>{{end}}
   {{if .FlashErr}}<div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{.FlashErr}}</div>{{end}}
-  {{if not .OrgID}}
+  {{if .VisionAdmin}}
+  <div class="space-y-4" data-vision-members x-data="{ addOpen: false, q: '' }">
+    <form method="get" action="/admin/my-org/members" class="card p-4 flex flex-wrap items-end gap-3">
+      <label class="text-ui text-ink-muted">조직
+        <select name="org" class="select ml-2 min-w-[14rem]" onchange="this.form.submit()" data-vm-org>
+          {{range .VOrgs}}<option value="{{.OrgID}}" {{if eq .OrgID $.VOrgID}}selected{{end}}>{{.OrgName}}</option>{{end}}
+        </select>
+      </label>
+      <noscript><button class="btn btn-secondary" type="submit">조직 선택</button></noscript>
+      <p class="text-ui-sm text-ink-muted">비젼관리자 전용입니다. 조직원 체크 후 「삭제」로 퇴출하고, 「추가」로 전체 사용자에서 골라 이 조직에 넣습니다.</p>
+    </form>
+
+    <form method="post" action="/admin/my-org/members/remove" class="card overflow-hidden" data-vm-members
+          onsubmit="return confirm('체크한 조직원을 이 조직에서 삭제할까요? 계정은 남고 「조직 미등록 사용자」가 됩니다.');">
+      <input type="hidden" name="org_id" value="{{.VOrgID}}">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-line">
+        <p class="text-ui font-bold text-ink">{{.VOrgName}} 조직원 <span class="text-ink-muted font-normal" data-vm-count>{{len .VMembers}}명</span></p>
+        {{if $can}}
+        <div class="flex gap-2">
+          <button type="button" class="btn btn-primary btn-sm" @click="addOpen = !addOpen" data-vm-add-open>추가</button>
+          <button type="submit" class="btn btn-danger btn-sm" data-vm-remove>삭제</button>
+        </div>
+        {{end}}
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[34rem] text-ui">
+          <thead class="text-ink-muted text-left"><tr>
+            <th class="px-4 py-2 w-10"><input type="checkbox" class="rounded" aria-label="전체 선택" onclick="document.querySelectorAll('[data-vm-pick]:not(:disabled)').forEach(function(b){b.checked=this.checked}.bind(this))"></th>
+            <th class="px-4 py-2">이름</th><th class="px-4 py-2">아이디</th><th class="px-4 py-2">구분</th>
+          </tr></thead>
+          <tbody>
+          {{range .VMembers}}
+          <tr class="border-t border-line" data-vm-row="{{.UserID}}">
+            <td class="px-4 py-2"><input type="checkbox" class="rounded" name="user_id" value="{{.UserID}}" data-vm-pick {{if .Locked}}disabled title="{{.LockReason}}은(는) 여기서 삭제할 수 없습니다"{{end}}></td>
+            <td class="px-4 py-2 font-medium text-ink">{{.Name}}</td>
+            <td class="px-4 py-2 text-ink-muted">@{{.Username}}</td>
+            <td class="px-4 py-2">{{.RoleLabel}}{{if .Locked}} <span class="badge badge-neutral">삭제 불가</span>{{end}}</td>
+          </tr>
+          {{else}}
+          <tr><td colspan="4" class="px-4 py-10 text-center text-ink-muted">이 조직에 조직원이 없습니다.</td></tr>
+          {{end}}
+          </tbody>
+        </table>
+      </div>
+    </form>
+
+    {{if $can}}
+    <form method="post" action="/admin/my-org/members/add" class="card overflow-hidden" x-show="addOpen" x-cloak data-vm-add-panel>
+      <input type="hidden" name="org_id" value="{{.VOrgID}}">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-line">
+        <p class="text-ui font-bold text-ink">전체 사용자에서 추가 <span class="text-ink-muted font-normal">({{len .VAll}}명)</span></p>
+        <div class="flex gap-2 items-center">
+          <input type="search" class="input w-48" placeholder="이름·아이디·소속 검색" x-model="q" data-vm-search>
+          <button type="submit" class="btn btn-primary btn-sm" data-vm-add-submit>선택한 사용자를 이 조직에 추가</button>
+        </div>
+      </div>
+      <p class="px-4 pt-2 text-ui-xs text-ink-muted">다른 조직 소속 사용자를 고르면 그 조직에서 이 조직으로 옮겨집니다. 조직관리자·비젼관리자·C-Level은 선택할 수 없습니다.</p>
+      <div class="overflow-x-auto max-h-[28rem] overflow-y-auto">
+        <table class="w-full min-w-[34rem] text-ui">
+          <thead class="text-ink-muted text-left"><tr><th class="px-4 py-2 w-10"></th><th class="px-4 py-2">이름</th><th class="px-4 py-2">아이디</th><th class="px-4 py-2">현재 소속</th></tr></thead>
+          <tbody>
+          {{range .VAll}}
+          <tr class="border-t border-line" data-vm-all="{{.UserID}}" data-search="{{.Name}} {{.Username}} {{.OrgName}}" x-show="!q || $el.dataset.search.toLowerCase().includes(q.toLowerCase())">
+            <td class="px-4 py-2"><input type="checkbox" class="rounded" name="user_id" value="{{.UserID}}" {{if or .Locked .InSelected}}disabled{{end}}></td>
+            <td class="px-4 py-2 font-medium text-ink">{{.Name}}</td>
+            <td class="px-4 py-2 text-ink-muted">@{{.Username}}</td>
+            <td class="px-4 py-2">{{.OrgName}}{{if .InSelected}} <span class="badge badge-neutral">이미 이 조직</span>{{else if .Locked}} <span class="badge badge-neutral">{{.LockReason}}</span>{{end}}</td>
+          </tr>
+          {{end}}
+          </tbody>
+        </table>
+      </div>
+    </form>
+    {{end}}
+
+    <section class="card overflow-hidden" data-vm-unreg>
+      <p class="px-4 py-3 border-b border-line text-ui font-bold text-ink">조직 미등록 사용자 <span class="text-ink-muted font-normal">{{len .VUnreg}}명</span></p>
+      <p class="px-4 pt-2 text-ui-xs text-ink-muted">조직에서 삭제된 사용자와 처음부터 조직이 없는 사용자입니다. 위 「추가」에서 조직에 넣을 수 있습니다.</p>
+      <ul class="px-4 py-2 text-ui divide-y divide-line">
+        {{range .VUnreg}}
+        <li class="py-2 flex flex-wrap items-center gap-2"><span class="font-medium text-ink">{{.Name}}</span><span class="text-ink-muted">@{{.Username}}</span><span class="text-ui-xs text-ink-muted">{{.RoleLabel}}</span></li>
+        {{else}}
+        <li class="py-4 text-ink-muted">조직 미등록 사용자가 없습니다.</li>
+        {{end}}
+      </ul>
+    </section>
+  </div>
+  {{else if not .OrgID}}
   <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">세션에 조직이 없습니다. 조직관리자로 로그인하거나 사용자 관리에서 다룹니다.</div>
   {{else}}
   <div class="rounded-xl border border-blue-100 bg-slate-50 px-4 py-3 text-sm text-slate-600">
@@ -91,7 +178,7 @@
   {{end}}
 </div>
 
-{{if and $can .OrgID}}
+{{if and $can .OrgID (not .VisionAdmin)}}
 <div id="mScrim" class="hidden fixed inset-0 bg-slate-900/40 z-40"></div>
 <aside id="mDrawer" class="fixed top-0 right-0 bottom-0 w-[400px] max-w-[94vw] bg-white border-l z-50 translate-x-full transition-transform overflow-y-auto">
   <form id="mForm" method="POST" action="/admin/my-org/members" novalidate class="p-5 space-y-3">

@@ -96,6 +96,9 @@ func (h *AuthHandler) MembersList(c echo.Context) error {
 		"TempPW":   takeOncePassword(c.QueryParam("once")),
 	}
 	h.attachDupUsername(c, data)
+	if h.isVisionAdminLogin(c) {
+		h.attachVisionMembers(c, data, home)
+	}
 	return c.Render(http.StatusOK, "admin/members.html", data)
 }
 

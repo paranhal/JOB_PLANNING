@@ -43,6 +43,8 @@ func v68App(t *testing.T) (*echo.Echo, *repository.UserRepo, *repository.Account
 	g.POST("/users/:id/delete", h.Auth.UserDelete, sec, adminOnly)
 	g.GET("/admin/my-org/members", h.Auth.MembersList, sec, adminOnly)
 	g.POST("/admin/my-org/members", h.Auth.MemberCreate, sec, adminOnly)
+	g.POST("/admin/my-org/members/add", h.Auth.MembersAdd, sec, adminOnly)
+	g.POST("/admin/my-org/members/remove", h.Auth.MembersRemove, sec, adminOnly)
 	g.GET("/admin/users/requests", h.Auth.AccountRequestList, sec, adminOnly)
 	g.POST("/admin/users/requests/:id/decide", h.Auth.AccountRequestDecide, sec, adminOnly)
 	g.GET("/admin/users/deleted", h.Auth.DeletedUsers, sec, adminOnly)

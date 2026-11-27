@@ -993,6 +993,8 @@ func main() {
 
 	g.GET("/admin/my-org/members", h.Auth.MembersList, adminSec, adminOnly)
 	g.POST("/admin/my-org/members", h.Auth.MemberCreate, adminSec, adminOnly)
+	g.POST("/admin/my-org/members/add", h.Auth.MembersAdd, adminSec, adminOnly)
+	g.POST("/admin/my-org/members/remove", h.Auth.MembersRemove, adminSec, adminOnly)
 	g.POST("/admin/my-org/members/requests/:id/cancel", h.Auth.AccountRequestCancel, adminSec, adminOnly)
 	g.POST("/admin/my-org/members/:id", h.Auth.MemberUpdate, adminSec, adminOnly)
 	g.POST("/admin/my-org/members/:id/work", h.Auth.MemberSetWork, adminSec, adminOnly)

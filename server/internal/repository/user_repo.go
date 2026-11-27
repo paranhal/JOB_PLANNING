@@ -439,6 +439,14 @@ func (r *UserRepo) DeleteUserAccount(userID string) error {
 	return r.SoftDelete(userID, "", "")
 }
 
+// SyncProfileOrg 95-242: 조직원 추가·삭제 때 employee_profiles.org_id 를 users.org_id 와 맞춘다(프로필 행이 있을 때만).
+func (r *UserRepo) SyncProfileOrg(userID, orgID string) {
+	if r == nil || r.db == nil || strings.TrimSpace(userID) == "" {
+		return
+	}
+	_, _ = r.db.Exec(`UPDATE employee_profiles SET org_id=?, is_org_head=0 WHERE user_id=?`, orgID, userID)
+}
+
 // AddOrgMember 소속 인원 추가. 68에서 교체: 직접 생성 → 등록 요청.
 func (r *UserRepo) AddOrgMember(u *model.User) error {
 	return r.Create(u)

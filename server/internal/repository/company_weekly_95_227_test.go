@@ -222,7 +222,7 @@ func Test95_227_WeeklyTaskLinks(t *testing.T) {
 			t.Fatal(q, err)
 		}
 	}
-	got, err := NewStatsRepo(db).WeeklyTaskLinks([]string{"TM", "TA", "TW", "TM", "NOPE"})
+	got, err := NewStatsRepo(db).WeeklyTaskLinks([]string{"TM", "TA", "TW", "TM", "NOPE"}, "O01")
 	if err != nil {
 		t.Fatal(err)
 	}
