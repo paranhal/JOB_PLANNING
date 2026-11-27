@@ -205,6 +205,8 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 
 	var cards []weeklyReportCard
 	mntDone, asDone := 0, 0
+	kpiSeenProject := map[string]bool{}
+	projSeen := map[string]bool{}
 	projN, actN := 0, 0
 	hasTech := false
 	var projNames []string
@@ -247,7 +249,8 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 			actN++
 			actKinds[card.KindLabel]++
 		} else {
-			if hasLineText(done) || hasLineText(plan) {
+			if (hasLineText(done) || hasLineText(plan)) && (strings.TrimSpace(row.ProjectID) == "" || !projSeen[strings.TrimSpace(row.ProjectID)]) {
+				projSeen[strings.TrimSpace(row.ProjectID)] = true
 				projN++
 				if len(projNames) < 3 {
 					projNames = append(projNames, row.DisplayName)
@@ -266,8 +269,14 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 		if row.MissingProject {
 			v.MissingN++
 		}
-		mntDone += row.MntDoneSites
-		asDone += row.ASDoneCount
+		// 95-227: 같은 사업이 보고서에 두 행으로 있으면 건수를 한 번만 센다(카드는 그대로 두 장).
+		if pid := strings.TrimSpace(row.ProjectID); pid == "" || !kpiSeenProject[pid] {
+			if pid != "" {
+				kpiSeenProject[pid] = true
+			}
+			mntDone += row.MntDoneSites
+			asDone += row.ASDoneCount
+		}
 		cards = append(cards, card)
 	}
 	// 95-197: 사업 블록을 먼저, 활동 블록은 그 뒤에 둔다(각자 원래 순서 유지).

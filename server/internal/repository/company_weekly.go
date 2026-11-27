@@ -159,6 +159,8 @@ func (r *StatsRepo) BuildCompanyWeeklyDraftOrg(anchor time.Time, orgID string) (
 	}
 
 	win := WeeklyPlanWindow(mustParseDay(p.PrevFrom, anchor.Location()))
+	// 95-227: 실적(완료·미완) 구간은 오늘로 잘린 값을 쓴다. 계획 구간(PlanFrom~PlanToEx)은 자르지 않는다.
+	win.WeekToEx = p.PrevToEx
 	incomplete, err := r.listIncompleteMntVisits(win.WeekFrom, win.WeekToEx, orgID)
 	if err != nil {
 		return model.CompanyWeeklyDraft{}, err
