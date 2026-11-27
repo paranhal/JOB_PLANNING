@@ -9,7 +9,7 @@
   </div>
   <div class="text-ui-sm font-extrabold text-success">{{if .View.Draft.Period.WeekLabelActual}}<span data-weekly-week-labels>{{.View.Draft.Period.WeekLabelActual}}(실적) · {{.View.Draft.Period.WeekLabelMeeting}}(회의)</span>{{else}}{{.View.WeekInfo.Year}}년 {{.View.WeekInfo.Month}}월 {{.View.WeekInfo.WeekN}}주차{{end}}{{if .View.Draft.Period.HeaderLabel}} · <span data-weekly-period-label>{{.View.Draft.Period.HeaderLabel}}</span>{{else}}{{if .View.Draft.Period.PrevRangeLabel}} · 실적 {{.View.Draft.Period.PrevRangeLabel}}{{end}}{{if not .View.Anchor.IsZero}} · 회의일 {{.View.Anchor.Format "1/2"}}{{end}}{{end}}</div>
   <p class="text-ui-xs text-ink-muted" data-weekly-vs-board>업무 회의와 건수가 다를 수 있습니다(취소 제외, AS 진행 건 이월 포함 등). <a class="underline" href="/meeting/board?date={{.Week}}" data-link="text">같은 기간 업무 회의 보기</a></p>
-  {{if .View.Draft.Period.Future}}<div class="flash-warning rounded-control text-ui-sm" data-weekly-future>아직 시작하지 않은 주입니다. 집계할 실적이 없습니다.</div>{{end}}
+  {{if .View.Draft.Period.Future}}<div class="flash-warning rounded-control text-ui-sm" data-weekly-future>아직 시작하지 않은 주입니다. 집계할 실적이 없습니다. 다가오는 회의 보고서(오늘까지 임시 집계)는 <a class="btn btn-secondary btn-sm" href="/stats/company-weekly?week={{.ThisWeek}}{{if .View.OrgID}}&org={{.View.OrgID}}{{end}}{{if .EditOff}}&edit=0{{end}}" data-weekly-go-this>이번 주 보고서 보기</a>에서 확인하세요.</div>{{end}}
   {{if .View.Draft.Period.Clipped}}<div class="text-ui-xs text-ink-muted" data-weekly-clipped>오늘까지 임시 집계입니다. 최종 실적은 회의일 전날(일요일)까지의 데이터이며, 일요일이 지난 뒤 「다시 집계」하면 반영됩니다.</div>{{end}}
   <div class="flex flex-wrap justify-between items-end gap-4">
     <div>
@@ -45,7 +45,7 @@
   </div>
   <div class="flex items-center gap-2 my-4 flex-wrap">
     <a class="w-11 h-11 grid place-items-center border border-line bg-surface rounded-control text-ink" href="/stats/company-weekly?week={{.PrevWeek}}{{if .View.OrgID}}&org={{.View.OrgID}}{{end}}{{if .EditOff}}&edit=0{{end}}">‹</a>
-    <span class="font-extrabold text-ink">{{.Week}} (월) 주</span>
+    <span class="font-extrabold text-ink">{{.Week}} (월) 주 <span class="text-ui-xs font-normal text-ink-muted" data-weekly-week-meeting>실적 주 · 회의일 {{if not .View.Anchor.IsZero}}{{.View.Anchor.Format "1/2"}}{{end}}</span></span>
     <a class="w-11 h-11 grid place-items-center border border-line bg-surface rounded-control text-ink" href="/stats/company-weekly?week={{.NextWeek}}{{if .View.OrgID}}&org={{.View.OrgID}}{{end}}{{if .EditOff}}&edit=0{{end}}">›</a>
     <a class="btn-secondary btn-sm" href="/stats/company-weekly?week={{.ThisWeek}}{{if .View.OrgID}}&org={{.View.OrgID}}{{end}}{{if .EditOff}}&edit=0{{end}}">이번 주</a>
   </div>
