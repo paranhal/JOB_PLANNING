@@ -119,7 +119,7 @@ func TestHTTP95_246_KPIBoxListsProjects(t *testing.T) {
 	v := setup205(t)
 	oa := jwtCookieOrg(t, model.RoleOrgAdmin, "O03")
 	body := v.do(t, "GET", w205+"&edit=0", nil, oa).Body.String()
-	for _, want := range []string{"data-weekly-kpi-toggle", "data-weekly-kpi-list", `href="/projects/WP-A"`, `id="wc-`} {
+	for _, want := range []string{"data-weekly-kpi-toggle", "data-weekly-kpi-modal", "data-weekly-kpi-table", `href="/projects/WP-A"`, `id="wc-`} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("KPI 박스 목록에 %q 가 없다", want)
 		}
@@ -147,8 +147,11 @@ func TestHTTP95_246_KPIItemRowsLinkToWork(t *testing.T) {
 	v := setup205(t)
 	oa := jwtCookieOrg(t, model.RoleOrgAdmin, "O03")
 	body := v.do(t, "GET", w205+"&edit=0", nil, oa).Body.String()
-	if !strings.Contains(body, "data-weekly-kpi-item-toggle") || !strings.Contains(body, "data-weekly-kpi-rows") {
-		t.Fatal("사업을 누르면 펼쳐지는 개별 작업 영역이 없다")
+	if !strings.Contains(body, "data-weekly-kpi-rows") || !strings.Contains(body, "data-weekly-kpi-row-link") {
+		t.Fatal("팝업 표에 개별 작업 줄·링크가 없다")
+	}
+	if strings.Contains(body, "data-weekly-kpi-item-toggle") {
+		t.Fatal("박스 안쪽 펼침이 남아 있다(팝업으로 바꿨다)")
 	}
 	view := v.view205(t)
 	found := false

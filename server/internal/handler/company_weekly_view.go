@@ -18,6 +18,7 @@ type weeklyReportKPI struct {
 	Empty  bool
 	Warn   bool
 	Source string
+	Flat   []weeklyKPIRow  // 95-248: 팝업 표(번호·사업·날짜·작업·담당자·상태)
 	Items  []weeklyKPIItem // 95-246: 이 숫자에 데이터가 잡힌 사업(·활동) 목록. 박스를 누르면 펼친다.
 }
 
@@ -33,6 +34,27 @@ type weeklyKPIItem struct {
 // weeklyKPIRow KPI 목록 한 줄(개별 작업). Href 로 그 작업 화면에 들어간다.
 type weeklyKPIRow struct {
 	Date, Title, Assignee, Status, Href string
+	No                                  int    // 팝업 표의 번호(KPI 전체에서 이어서 센다)
+	Project, ProjectHref, ProjectLabel  string // 팝업 표의 사업 칸
+}
+
+// kpiFlatRows 팝업 표용: 사업별 항목을 한 표로 펴고 번호를 매긴다. 개별 항목이 없는 사업도 한 줄로 남긴다.
+func kpiFlatRows(items []weeklyKPIItem) []weeklyKPIRow {
+	var out []weeklyKPIRow
+	n := 0
+	for _, it := range items {
+		if len(it.Rows) == 0 {
+			n++
+			out = append(out, weeklyKPIRow{No: n, Project: it.Name, ProjectHref: it.Href, ProjectLabel: it.HrefLabel, Title: "개별 항목이 없습니다(보고서 줄로만 집계)"})
+			continue
+		}
+		for _, r := range it.Rows {
+			n++
+			r.No, r.Project, r.ProjectHref, r.ProjectLabel = n, it.Name, it.Href, it.HrefLabel
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // statBoxRows 사업 카드의 통계 박스(key 목록)에서 개별 항목을 꺼낸다. doneOnly 면 완료 건만.
@@ -424,6 +446,9 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 		{Label: "A/S 처리", Value: fmt.Sprintf("%d건", asDone), Hint: asHint(asDone, projN), Items: asItems},
 		{Label: "사업 업무", Value: fmt.Sprintf("%d개 사업", projN), Hint: strings.Join(projNames, " · "), Items: projItems},
 		{Label: "영업·지원", Value: fmt.Sprintf("%d건", actN), Hint: actHint(actKinds), Items: actItems},
+	}
+	for i := range v.KPI {
+		v.KPI[i].Flat = kpiFlatRows(v.KPI[i].Items)
 	}
 	if v.KPI[2].Hint == "" {
 		v.KPI[2].Hint = "—"
