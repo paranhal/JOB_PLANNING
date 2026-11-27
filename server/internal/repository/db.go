@@ -1391,6 +1391,7 @@ INSERT OR IGNORE INTO codes (code_id, code_group, code_value, code_name, sort_or
 	applySchoolTechcenterBackfillV122(db)
 	applyTaskOrgFixV123(db)
 	applyTaskOrgFixV124(db)
+	applySITaskMoveV125(db)
 	markLocalNowSince(db)
 	applyProductCategory95_63(db)
 	applyProductGroups95_64(db)
