@@ -201,6 +201,7 @@
           <span class="badge-neutral text-ui-xs" data-linked-block>{{if .Activity}}활동 · {{end}}{{.Block}}</span>
           <span class="text-ui-xs text-ink-muted">{{.Bucket}}</span>
           <span>{{.Title}}</span>
+          {{if .Href}}<a class="btn-secondary btn-sm whitespace-nowrap" href="{{.Href}}" data-weekly-linked-open>열기</a>{{end}}
           <button class="btn-secondary btn-sm" type="button" data-weekly-link
                   data-kind="work_task" data-id="{{.ID}}" data-title="{{.Title}}"
                   data-kind-label="업무" data-bucket="{{.Bucket}}" data-date=""

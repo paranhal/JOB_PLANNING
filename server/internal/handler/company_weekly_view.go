@@ -40,6 +40,7 @@ type weeklyReportCard struct {
 	HiddenKeys   []string
 	StatBoxes    []model.CompanyWeeklyStatBox
 	ProjectID    string
+	LineLinks    map[string]string // 줄 Key(task:ID) → 업무·점검 방문·AS 열기 주소 (95-227)
 	ProgressLine string
 	// 95-181 「금주에 넣기」·「차주에 넣기」 줄(줄바꿈으로 이은 문자열). 구조가 없으면 비어 있다.
 	InputDone, InputNext string
@@ -306,6 +307,33 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 			v.addLinkedTask(cards[i], l, "금주 계획")
 		}
 	}
+	// 95-227: 보고서 줄·연결된 업무에서 원본(점검 방문·AS·업무)으로 들어가는 링크.
+	var linkIDs []string
+	for i := range cards {
+		for _, ls := range [][]repository.CompanyWeeklyLine{cards[i].Done, cards[i].Plan} {
+			for _, l := range ls {
+				if id := strings.TrimPrefix(strings.TrimSpace(l.Key), "task:"); id != strings.TrimSpace(l.Key) && id != "" && id != "_" {
+					linkIDs = append(linkIDs, id)
+				}
+			}
+		}
+	}
+	if links, err := repo.WeeklyTaskLinks(linkIDs); err == nil && len(links) > 0 {
+		for i := range cards {
+			cards[i].LineLinks = map[string]string{}
+			for _, ls := range [][]repository.CompanyWeeklyLine{cards[i].Done, cards[i].Plan} {
+				for _, l := range ls {
+					id := strings.TrimPrefix(strings.TrimSpace(l.Key), "task:")
+					if h := links[id]; h != "" && id != strings.TrimSpace(l.Key) {
+						cards[i].LineLinks[l.Key] = h
+					}
+				}
+			}
+		}
+		for i := range v.LinkedTasks {
+			v.LinkedTasks[i].Href = links[v.LinkedTasks[i].ID]
+		}
+	}
 	v.Cards = cards
 	v.NeedSalesRow = !hasTech
 
@@ -440,6 +468,7 @@ func formatViewPct(v float64) string {
 // weeklyLinkedTask 95-197: 보고서 블록(사업·활동)에 연결된 일반 업무 한 건. 연결 변경 목록에 쓴다.
 type weeklyLinkedTask struct {
 	ID, Title, Block, Bucket string
+	Href                     string // 업무·점검 방문·AS 열기 주소
 	Activity                 bool
 }
 

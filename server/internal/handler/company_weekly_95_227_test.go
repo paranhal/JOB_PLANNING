@@ -100,3 +100,16 @@ func TestHTTP95_227_MatchPendingLinkFromWeekly(t *testing.T) {
 		t.Fatalf("사업을 연결했는데 미매칭 표시가 남았다 %d", pending)
 	}
 }
+
+// 보고서 줄(전주 추진내역·차주 추진계획)과 「연결된 업무」에서 원본으로 들어가는 링크가 있다.
+func TestHTTP95_227_LineAndLinkedOpenLinks(t *testing.T) {
+	v := setup205(t)
+	oa := jwtCookieOrg(t, model.RoleOrgAdmin, "O03")
+	body := v.do(t, "GET", w205+"&edit=0", nil, oa).Body.String()
+	if !strings.Contains(body, "data-weekly-line-link") || !strings.Contains(body, `href="/workboard/tasks/`) {
+		t.Fatal("보고서 줄에 업무로 가는 링크가 없다")
+	}
+	if !strings.Contains(body, "data-weekly-linked-open") {
+		t.Fatal("연결된 업무에 열기 링크가 없다")
+	}
+}

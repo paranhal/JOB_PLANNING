@@ -1462,3 +1462,36 @@ func (r *StatsRepo) DiagnoseCompanyWeeklyUnassigned(anchor time.Time, orgID stri
 	vrows.Close()
 	return out, nil
 }
+
+// WeeklyTaskLinks 95-227: 주간 보고서 줄의 업무 ID → 열 수 있는 화면 주소.
+// 점검 방문 업무는 방문 화면(조직 구분 없이 열림), AS 는 AS 조치 화면, 그 밖은 업무 화면.
+func (r *StatsRepo) WeeklyTaskLinks(ids []string) (map[string]string, error) {
+	out := map[string]string{}
+	seen := map[string]bool{}
+	for _, id := range ids {
+		id = strings.TrimSpace(id)
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		var wtype, stype, sid string
+		err := r.db.QueryRow(`SELECT COALESCE(work_type,''), COALESCE(source_type,''), COALESCE(source_id,'') FROM work_tasks WHERE task_id=?`, id).Scan(&wtype, &stype, &sid)
+		if err != nil {
+			continue
+		}
+		switch {
+		case stype == "maintenance" && sid != "":
+			out[id] = "/maintenance/visits/" + sid
+		case stype == "as" && sid != "":
+			asID := sid
+			var found string
+			if r.db.QueryRow(`SELECT as_id FROM as_receipts WHERE as_id=? OR as_number=? LIMIT 1`, sid, sid).Scan(&found) == nil && found != "" {
+				asID = found
+			}
+			out[id] = model.ASOpenHref(asID)
+		default:
+			out[id] = model.WorkTaskOpenHref(id, wtype)
+		}
+	}
+	return out, nil
+}

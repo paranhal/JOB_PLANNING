@@ -202,3 +202,31 @@ func Test95_227_ASOpenAsOfPeriodEnd(t *testing.T) {
 		t.Fatalf("시작 전 주 박스=%d 문구=%d want 0/0", b, x)
 	}
 }
+
+// 보고서 줄에서 원본으로 가는 주소: 점검 방문 업무는 방문 화면, AS 는 조치 화면, 나머지는 업무 화면.
+func Test95_227_WeeklyTaskLinks(t *testing.T) {
+	db, err := InitDB(filepath.Join(t.TempDir(), "cw227d.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	for _, q := range []string{
+		`INSERT INTO customers(customer_id,org_name,official_name,is_active) VALUES ('C1','학교','학교',1)`,
+		`INSERT INTO as_receipts(as_id,as_number,customer_id,receipt_datetime,status,org_id) VALUES ('ASX','R9-1','C1','2026-11-20 10:00:00','in_progress','O01')`,
+		`INSERT INTO work_tasks(task_id,work_type,title,status,org_id,source_type,source_id) VALUES
+		 ('TM','maintenance','점검','waiting','O01','maintenance','mvs_abc'),
+		 ('TA','as','AS','complete','O01','as','R9-1'),
+		 ('TW','admin','행정','complete','O01','','')`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(q, err)
+		}
+	}
+	got, err := NewStatsRepo(db).WeeklyTaskLinks([]string{"TM", "TA", "TW", "TM", "NOPE"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["TM"] != "/maintenance/visits/mvs_abc" || got["TA"] != "/as/ASX/action" || got["TW"] != "/workboard/tasks/TW" || got["NOPE"] != "" || len(got) != 3 {
+		t.Fatalf("링크 %v", got)
+	}
+}
