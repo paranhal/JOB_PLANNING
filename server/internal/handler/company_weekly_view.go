@@ -18,6 +18,14 @@ type weeklyReportKPI struct {
 	Empty  bool
 	Warn   bool
 	Source string
+	Items  []weeklyKPIItem // 95-246: 이 숫자에 데이터가 잡힌 사업(·활동) 목록. 박스를 누르면 펼친다.
+}
+
+// weeklyKPIItem KPI 박스를 펼쳤을 때 한 줄. Href 가 있으면 눌러서 들어간다(사업 화면 또는 이 화면의 카드).
+type weeklyKPIItem struct {
+	Name  string
+	Count int
+	Href  string
 }
 
 type weeklyReportCard struct {
@@ -212,6 +220,7 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 	var cards []weeklyReportCard
 	mntDone, asDone := 0, 0
 	kpiSeenProject := map[string]bool{}
+	var mntItems, asItems, projItems, actItems []weeklyKPIItem
 	projSeen := map[string]bool{}
 	projN, actN := 0, 0
 	hasTech := false
@@ -258,6 +267,7 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 			if (hasLineText(done) || hasLineText(plan)) && (strings.TrimSpace(row.ProjectID) == "" || !projSeen[strings.TrimSpace(row.ProjectID)]) {
 				projSeen[strings.TrimSpace(row.ProjectID)] = true
 				projN++
+				projItems = append(projItems, weeklyKPIItem{Name: row.DisplayName, Count: countLineTexts(done) + countLineTexts(plan), Href: weeklyProjectHref(strings.TrimSpace(row.ProjectID))})
 				if len(projNames) < 3 {
 					projNames = append(projNames, row.DisplayName)
 				}
@@ -269,6 +279,9 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 			actN--
 			actKinds[card.KindLabel]--
 			continue
+		}
+		if row.RowKind == "activity" {
+			actItems = append(actItems, weeklyKPIItem{Name: row.DisplayName, Count: countLineTexts(done) + countLineTexts(plan), Href: "#wc-" + row.RowKey})
 		}
 		card.HiddenN = len(saved.HiddenDone) + len(saved.HiddenPlan)
 		card.HiddenKeys = append(append([]string{}, saved.HiddenDone...), saved.HiddenPlan...)
@@ -282,6 +295,12 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 			}
 			mntDone += row.MntDoneSites
 			asDone += row.ASDoneCount
+			if row.MntDoneSites > 0 {
+				mntItems = append(mntItems, weeklyKPIItem{Name: row.DisplayName, Count: row.MntDoneSites, Href: weeklyProjectHref(pid)})
+			}
+			if row.ASDoneCount > 0 {
+				asItems = append(asItems, weeklyKPIItem{Name: row.DisplayName, Count: row.ASDoneCount, Href: weeklyProjectHref(pid)})
+			}
 		}
 		cards = append(cards, card)
 	}
@@ -339,10 +358,10 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 
 	mntHint, mntEmpty, mntWarn, src := weeklyProgressHint(repo, orgID, actualMon, v.ProgressMode, v.ProgressCycle, v.Progress, mntDone)
 	v.KPI = []weeklyReportKPI{
-		{Label: "정기점검", Value: fmt.Sprintf("%d건", mntDone), Hint: mntHint, Mnt: true, Auto: v.ProgressMode == repository.WeeklyProgressModeAuto, Empty: mntEmpty, Warn: mntWarn, Source: src},
-		{Label: "A/S 처리", Value: fmt.Sprintf("%d건", asDone), Hint: asHint(asDone, projN)},
-		{Label: "사업 업무", Value: fmt.Sprintf("%d개 사업", projN), Hint: strings.Join(projNames, " · ")},
-		{Label: "영업·지원", Value: fmt.Sprintf("%d건", actN), Hint: actHint(actKinds)},
+		{Label: "정기점검", Value: fmt.Sprintf("%d건", mntDone), Hint: mntHint, Mnt: true, Auto: v.ProgressMode == repository.WeeklyProgressModeAuto, Empty: mntEmpty, Warn: mntWarn, Source: src, Items: mntItems},
+		{Label: "A/S 처리", Value: fmt.Sprintf("%d건", asDone), Hint: asHint(asDone, projN), Items: asItems},
+		{Label: "사업 업무", Value: fmt.Sprintf("%d개 사업", projN), Hint: strings.Join(projNames, " · "), Items: projItems},
+		{Label: "영업·지원", Value: fmt.Sprintf("%d건", actN), Hint: actHint(actKinds), Items: actItems},
 	}
 	if v.KPI[2].Hint == "" {
 		v.KPI[2].Hint = "—"
@@ -485,4 +504,23 @@ func (v *weeklyReportView) addLinkedTask(c weeklyReportCard, l repository.Compan
 	v.LinkedTasks = append(v.LinkedTasks, weeklyLinkedTask{
 		ID: id, Title: l.Text, Block: c.Title, Bucket: bucket, Activity: c.Kind == "activity",
 	})
+}
+
+// weeklyProjectHref 사업 화면 주소. 사업이 없으면 빈 값.
+func weeklyProjectHref(projectID string) string {
+	id := strings.TrimSpace(projectID)
+	if id == "" {
+		return ""
+	}
+	return "/projects/" + id
+}
+
+func countLineTexts(lines []repository.CompanyWeeklyLine) int {
+	n := 0
+	for _, l := range lines {
+		if strings.TrimSpace(l.Text) != "" {
+			n++
+		}
+	}
+	return n
 }

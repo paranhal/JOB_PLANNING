@@ -113,3 +113,31 @@ func TestHTTP95_227_LineAndLinkedOpenLinks(t *testing.T) {
 		t.Fatal("연결된 업무에 열기 링크가 없다")
 	}
 }
+
+// 95-246: KPI 박스를 누르면 데이터가 잡힌 사업 목록이 펼쳐지고, 눌러서 사업 화면(또는 이 화면의 카드)으로 들어간다.
+func TestHTTP95_246_KPIBoxListsProjects(t *testing.T) {
+	v := setup205(t)
+	oa := jwtCookieOrg(t, model.RoleOrgAdmin, "O03")
+	body := v.do(t, "GET", w205+"&edit=0", nil, oa).Body.String()
+	for _, want := range []string{"data-weekly-kpi-toggle", "data-weekly-kpi-list", `href="/projects/WP-A"`, `id="wc-`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("KPI 박스 목록에 %q 가 없다", want)
+		}
+	}
+	view := v.view205(t)
+	var proj, act *weeklyKPIItem
+	for _, k := range view.KPI {
+		if k.Label == "사업 업무" && len(k.Items) > 0 {
+			proj = &k.Items[0]
+		}
+		if k.Label == "영업·지원" && len(k.Items) > 0 {
+			act = &k.Items[0]
+		}
+	}
+	if proj == nil || proj.Name != "충남도서관" || proj.Href != "/projects/WP-A" || proj.Count < 1 {
+		t.Fatalf("사업 업무 목록 %+v", proj)
+	}
+	if act == nil || !strings.HasPrefix(act.Href, "#wc-") {
+		t.Fatalf("영업·지원 목록은 이 화면의 카드로 이동해야 한다 %+v", act)
+	}
+}

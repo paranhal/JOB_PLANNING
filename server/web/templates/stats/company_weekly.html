@@ -125,11 +125,24 @@
     </div>
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5 mt-4">
       {{range .View.KPI}}
-      <div class="rounded-card border p-4 {{if .Mnt}}bg-success-soft border-success{{else}}border-line bg-canvas{{end}}">
-        <small class="text-ui-xs text-ink-muted">{{.Label}}{{if .Mnt}} <span class="badge {{if .Auto}}badge-success{{else}}badge-info{{end}}">{{.Source}}</span>{{end}}</small>
-        <b class="block text-3xl text-ink my-1">{{.Value}}</b>
-        <em class="not-italic text-ui-xs {{if .Mnt}}text-success font-bold{{else}}text-ink-subtle{{end}}">{{.Hint}}</em>
-        {{if .Warn}}<span class="badge-warning">완료가 계획보다 큼</span>{{end}}
+      <div class="rounded-card border p-4 {{if .Mnt}}bg-success-soft border-success{{else}}border-line bg-canvas{{end}}" x-data="{ open: false }" data-weekly-kpi="{{.Label}}">
+        <button type="button" class="block w-full text-left" @click="open = !open" :aria-expanded="open" data-weekly-kpi-toggle>
+          <small class="text-ui-xs text-ink-muted">{{.Label}}{{if .Mnt}} <span class="badge {{if .Auto}}badge-success{{else}}badge-info{{end}}">{{.Source}}</span>{{end}}</small>
+          <b class="block text-3xl text-ink my-1">{{.Value}}</b>
+          <em class="not-italic text-ui-xs {{if .Mnt}}text-success font-bold{{else}}text-ink-subtle{{end}}">{{.Hint}}</em>
+          {{if .Warn}}<span class="badge-warning">완료가 계획보다 큼</span>{{end}}
+          <span class="block text-ui-xs text-ink-muted mt-1" x-text="open ? '▲ 접기' : '▼ 사업 목록'">▼ 사업 목록</span>
+        </button>
+        <ul class="mt-2 border-t border-line pt-2 space-y-1 text-ui-sm" x-show="open" x-cloak data-weekly-kpi-list>
+          {{range .Items}}
+          <li class="flex items-center justify-between gap-2">
+            {{if .Href}}<a class="btn-secondary btn-sm min-w-0 text-left" href="{{.Href}}" data-weekly-kpi-link><span class="truncate">{{.Name}}</span></a>{{else}}<span class="min-w-0 truncate text-ink">{{.Name}}</span>{{end}}
+            <span class="shrink-0 text-ink-muted">{{.Count}}건</span>
+          </li>
+          {{else}}
+          <li class="text-ink-muted">데이터가 잡힌 사업이 없습니다.</li>
+          {{end}}
+        </ul>
       </div>
       {{end}}
     </div>
