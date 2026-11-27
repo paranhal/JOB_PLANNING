@@ -20,7 +20,7 @@ func Test95_166B3_AutoClearAndLeaveApproverText(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	users := repository.NewUserRepo(db)
-	head := &model.User{Username: "headb3", PasswordHash: HashPassword("pw"), FullName: "홍길동", Role: model.RoleOrgAdmin, IsActive: true, OrgID: "O01", Email: "h@ex.com", ProfileDone: true}
+	head := &model.User{Username: "admin", PasswordHash: HashPassword("pw"), FullName: "홍길동", Role: model.RoleOrgAdmin, IsActive: true, OrgID: "O01", Email: "h@ex.com", ProfileDone: true}
 	admin := &model.User{Username: "adminb3", PasswordHash: HashPassword("pw"), FullName: "홍길순", Role: model.RoleOrgAdmin, IsActive: true, OrgID: "O01", Email: "a@ex.com", ProfileDone: true}
 	staff := &model.User{Username: "staffb3", PasswordHash: HashPassword("pw"), FullName: "직원", Role: model.RoleTech, IsActive: true, OrgID: "O01", Mobile: "010-1", ProfileDone: true}
 	for _, u := range []*model.User{head, admin, staff} {
@@ -29,6 +29,7 @@ func Test95_166B3_AutoClearAndLeaveApproverText(t *testing.T) {
 		}
 	}
 	h := New(db)
+	_, _ = db.Exec(`UPDATE orgs SET admin_login_prefix='' WHERE org_id='O01'`)
 	eng := &approval.Engine{DB: db}
 	actor := approval.Actor{UserID: admin.UserID, OrgID: "O01", Role: model.RoleOrgAdmin}
 	if err := eng.SetOrgHead(actor, head.UserID, "O01"); err != nil {
@@ -46,7 +47,7 @@ func Test95_166B3_AutoClearAndLeaveApproverText(t *testing.T) {
 	e := echoNew166(t, h)
 	staffCk := jwtCookieUserClaims(t, staff)
 	form := getAccount(t, e, "/leaves/new", staffCk)
-	if form.Code != http.StatusOK || !strings.Contains(form.Body.String(), "홍길동(팀장)") {
+	if form.Code != http.StatusOK || !strings.Contains(form.Body.String(), "홍길동(조직관리자·팀장)") {
 		t.Fatalf("팀장 안내 %d %s", form.Code, form.Body.String())
 	}
 
@@ -85,7 +86,7 @@ func Test95_166B3_AutoClearAndLeaveApproverText(t *testing.T) {
 		t.Fatalf("해제 후 상신 대상 %s %v", who, err)
 	}
 	form = getAccount(t, e, "/leaves/new", staffCk)
-	if !strings.Contains(form.Body.String(), "조직관리자 홍길순 외 — 팀장 미지정") {
+	if !strings.Contains(form.Body.String(), "지정 가능한 결재자 없음") {
 		t.Fatalf("미지정 안내 %s", form.Body.String())
 	}
 

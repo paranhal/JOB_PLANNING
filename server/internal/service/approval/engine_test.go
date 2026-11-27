@@ -18,9 +18,10 @@ func testEngine(t *testing.T) (*Engine, *repository.UserRepo, string, string, st
 	}
 	t.Cleanup(func() { db.Close() })
 	users := repository.NewUserRepo(db)
-	head := &model.User{Username: "head1", PasswordHash: "x", FullName: "팀장", Role: model.RoleOrgAdmin, IsActive: true, OrgID: "O01", Email: "h@a"}
+	head := &model.User{Username: "admin", PasswordHash: "x", FullName: "팀장", Role: model.RoleOrgAdmin, IsActive: true, OrgID: "O01", Email: "h@a"}
 	staff := &model.User{Username: "staff1", PasswordHash: "x", FullName: "직원", Role: model.RoleTech, IsActive: true, OrgID: "O01", Email: "s@a"}
 	other := &model.User{Username: "other1", PasswordHash: "x", FullName: "다른", Role: model.RoleTech, IsActive: true, OrgID: "O01", Email: "o@a"}
+	_, _ = db.Exec(`UPDATE orgs SET admin_login_prefix='' WHERE org_id='O01'`)
 	for _, u := range []*model.User{head, staff, other} {
 		if err := users.Create(u); err != nil {
 			t.Fatal(err)

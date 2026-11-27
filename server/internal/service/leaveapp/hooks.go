@@ -10,6 +10,17 @@ import (
 )
 
 func (s *Service) Snapshot(tx *sql.Tx, docType, docID string) (string, string, error) {
+	if docType == approval.DocLeaveCancel {
+		req, err := s.getOn(tx, docID)
+		if err != nil || req == nil {
+			return "", "", fmt.Errorf("신청서가 없다")
+		}
+		b, err := json.Marshal(snapshotFrom(req, s.now()))
+		if err != nil {
+			return "", "", err
+		}
+		return "근태허가원 취소 " + req.DocNo, string(b), nil
+	}
 	if docType != approval.DocLeave {
 		return docType + " " + docID, `{"doc_id":"` + docID + `"}`, nil
 	}
@@ -26,6 +37,23 @@ func (s *Service) Snapshot(tx *sql.Tx, docType, docID string) (string, string, e
 }
 
 func (s *Service) AfterApproved(tx *sql.Tx, req approval.Request) error {
+	if req.DocType == approval.DocLeaveCancel {
+		if tx == nil {
+			return fmt.Errorf("tx")
+		}
+		leave, err := s.getOn(tx, req.DocID)
+		if err != nil || leave == nil {
+			return fmt.Errorf("신청서가 없다")
+		}
+		if leave.Status != "approved" {
+			return fmt.Errorf("승인된 문서만 취소할 수 있다")
+		}
+		if err := s.ledger().RestoreApproved(tx, leave.UserID, leave.LeaveReqID); err != nil {
+			return err
+		}
+		_, err = tx.Exec(`UPDATE leave_requests SET status='cancelled' WHERE leave_req_id=?`, leave.LeaveReqID)
+		return err
+	}
 	if req.DocType != approval.DocLeave {
 		return nil
 	}
@@ -89,7 +117,7 @@ func (s *Service) AfterApproved(tx *sql.Tx, req approval.Request) error {
 	if !p.DelegWithLeave {
 		return nil
 	}
-	head, err := s.Eng.OrgApproverTx(tx, leave.OrgID)
+	head, err := s.Eng.LeaveApproverTx(tx, leave.OrgID)
 	if err != nil || head == "" || head != leave.UserID {
 		return nil
 	}

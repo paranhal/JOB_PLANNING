@@ -26,7 +26,7 @@ func new95_160LeaveApp(t *testing.T) (*echo.Echo, *Handler, *model.User, *model.
 	}
 	t.Cleanup(func() { db.Close() })
 	users := repository.NewUserRepo(db)
-	head := &model.User{Username: "h160", PasswordHash: HashPassword("pw"), FullName: "팀장", Role: model.RoleOrgAdmin, IsActive: true, OrgID: "O01", ProfileDone: true}
+	head := &model.User{Username: "admin", PasswordHash: HashPassword("pw"), FullName: "팀장", Role: model.RoleOrgAdmin, IsActive: true, OrgID: "O01", ProfileDone: true}
 	staff := &model.User{Username: "s160", PasswordHash: HashPassword("pw"), FullName: "직원", Role: model.RoleTech, IsActive: true, OrgID: "O01", ProfileDone: true}
 	for _, u := range []*model.User{head, staff} {
 		if err := users.Create(u); err != nil {
@@ -34,6 +34,7 @@ func new95_160LeaveApp(t *testing.T) (*echo.Echo, *Handler, *model.User, *model.
 		}
 	}
 	h := New(db)
+	_, _ = db.Exec(`UPDATE orgs SET admin_login_prefix='' WHERE org_id='O01'`)
 	if err := h.Leave.eng.SetOrgHead(approval.Actor{UserID: head.UserID, OrgID: "O01", Role: model.RoleOrgAdmin}, head.UserID, "O01"); err != nil {
 		t.Fatal(err)
 	}

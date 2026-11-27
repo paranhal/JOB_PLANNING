@@ -90,7 +90,7 @@ func (e *Engine) SavePolicy(actor Actor, orgID string, p Policy) error {
 }
 
 func (e *Engine) ensureTemplates(orgID string) error {
-	for _, dt := range []string{DocLeave, DocQuote, DocTest} {
+	for _, dt := range []string{DocLeave, DocLeaveCancel, DocQuote, DocTest} {
 		var n int
 		_ = e.DB.QueryRow(`SELECT COUNT(*) FROM approval_templates WHERE org_id=? AND doc_type=? AND is_active=1`, orgID, dt).Scan(&n)
 		if n > 0 {

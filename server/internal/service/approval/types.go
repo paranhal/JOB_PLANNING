@@ -24,6 +24,8 @@ const (
 	TypeCC      = "cc"
 
 	DocLeave = "leave"
+	// DocLeaveCancel 승인된 근태허가원의 취소 신청(95-233). doc_id 는 leave_req_id, 결재 라인은 근태허가원과 같다.
+	DocLeaveCancel = "leave_cancel"
 	DocQuote = "quote"
 	DocTest  = "test_doc"
 
@@ -84,7 +86,7 @@ func DefaultPolicy(orgID string) Policy {
 
 func (p Policy) HeadSelfApprove(docType string) bool {
 	switch strings.TrimSpace(docType) {
-	case DocLeave:
+	case DocLeave, DocLeaveCancel:
 		return p.SelfApproveLeave
 	case DocQuote:
 		return p.SelfApproveQuote

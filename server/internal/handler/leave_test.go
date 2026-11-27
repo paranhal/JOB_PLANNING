@@ -22,7 +22,7 @@ func TestLeaveFormSubmitInboxApproveHWPX(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	users := repository.NewUserRepo(db)
-	head := &model.User{Username: "h1", PasswordHash: HashPassword("pw"), FullName: "팀장", Role: model.RoleOrgAdmin, IsActive: true, OrgID: "O01"}
+	head := &model.User{Username: "admin", PasswordHash: HashPassword("pw"), FullName: "팀장", Role: model.RoleOrgAdmin, IsActive: true, OrgID: "O01"}
 	staff := &model.User{Username: "s1", PasswordHash: HashPassword("pw"), FullName: "직원", Role: model.RoleTech, IsActive: true, OrgID: "O01"}
 	for _, u := range []*model.User{head, staff} {
 		if err := users.Create(u); err != nil {
@@ -30,6 +30,7 @@ func TestLeaveFormSubmitInboxApproveHWPX(t *testing.T) {
 		}
 	}
 	h := New(db)
+	_, _ = db.Exec(`UPDATE orgs SET admin_login_prefix='' WHERE org_id='O01'`)
 	if err := h.Leave.eng.SetOrgHead(approval.Actor{UserID: head.UserID, OrgID: "O01", Role: model.RoleOrgAdmin}, head.UserID, "O01"); err != nil {
 		t.Fatal(err)
 	}

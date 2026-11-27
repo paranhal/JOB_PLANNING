@@ -99,6 +99,18 @@ BEGIN SELECT RAISE(ABORT, 'frozen'); END`,
 			log.Printf("059 staff_leaves.source_request_id: %v", err)
 		}
 	}
+	addLeaveCancelColumns(db)
+}
+
+// addLeaveCancelColumns 95-233: 승인된 근태허가원의 취소 결재 상태.
+func addLeaveCancelColumns(db *sql.DB) {
+	for _, c := range [][2]string{
+		{"cancel_request_id", `ALTER TABLE leave_requests ADD COLUMN cancel_request_id TEXT`},
+		{"cancel_reason", `ALTER TABLE leave_requests ADD COLUMN cancel_reason TEXT`},
+		{"cancel_requested_at", `ALTER TABLE leave_requests ADD COLUMN cancel_requested_at TEXT`},
+	} {
+		addNamedColumn(db, "leave_requests", c[0], c[1])
+	}
 }
 
 func leaveMigrationFiles() (up, down string, err error) {

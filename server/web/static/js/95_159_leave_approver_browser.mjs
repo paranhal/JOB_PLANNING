@@ -85,7 +85,7 @@ try {
 
   await saveHead(head.page, '');
   txt = await approverText(staff.page);
-  if (!txt.includes('가관리자')) fail('해제 후 조직관리자', txt);
+  if (!txt.includes('(조직관리자)')) fail('해제 후 조직관리자', txt);
 
   await saveHead(head.page, { label: '팀장' });
   txt = await approverText(staff.page);

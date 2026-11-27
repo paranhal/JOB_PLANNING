@@ -1333,6 +1333,7 @@ INSERT OR IGNORE INTO codes (code_id, code_group, code_value, code_name, sort_or
 	applySalesActivitySplit91(db)
 	applyMaintenancePlanOrgYearUnique(db)
 	applyOrgKind(db)
+	applyOrgAdminLoginPrefix(db)
 	applyWorkGroups(db)
 	applyWorkCooperations(db)
 	applyProjectYearsSitesEquipment(db)

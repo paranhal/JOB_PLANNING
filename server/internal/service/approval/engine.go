@@ -57,11 +57,19 @@ func (e *Engine) submitTx(actor Actor, requestID string, resubmit bool) error {
 	if req.DrafterID != actor.UserID && !isAdminRole(actor.Role) {
 		return fmt.Errorf("기안자만 상신할 수 있다")
 	}
-	head, err := scanOrgApprover(tx, req.OrgID)
+	var head string
+	if req.DocType == DocLeave || req.DocType == DocLeaveCancel {
+		head, err = scanLeaveApprover(tx, req.OrgID)
+	} else {
+		head, err = scanOrgApprover(tx, req.OrgID)
+	}
 	if err != nil {
 		return err
 	}
 	if head == "" {
+		if req.DocType == DocLeave || req.DocType == DocLeaveCancel {
+			return fmt.Errorf("근태허가원을 결재할 조직관리자(조직 아이디+admin)가 없다")
+		}
 		return fmt.Errorf("결재 가능한 팀장 또는 조직관리자가 없다")
 	}
 	p, err := loadPolicy(tx, req.OrgID)

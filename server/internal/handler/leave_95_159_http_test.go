@@ -25,7 +25,7 @@ func new95_159LeaveApp(t *testing.T) (*echo.Echo, *Handler, *model.User, *model.
 	}
 	t.Cleanup(func() { db.Close() })
 	users := repository.NewUserRepo(db)
-	head := &model.User{Username: "h159", PasswordHash: HashPassword("pw"), FullName: "팀장", Role: model.RoleOrgAdmin, IsActive: true, OrgID: "O01", ProfileDone: true}
+	head := &model.User{Username: "admin", PasswordHash: HashPassword("pw"), FullName: "팀장", Role: model.RoleOrgAdmin, IsActive: true, OrgID: "O01", ProfileDone: true}
 	admin := &model.User{Username: "a159", PasswordHash: HashPassword("pw"), FullName: "가관리자", Role: model.RoleOrgAdmin, IsActive: true, OrgID: "O01", ProfileDone: true}
 	staff := &model.User{Username: "s159", PasswordHash: HashPassword("pw"), FullName: "직원", Role: model.RoleTech, IsActive: true, OrgID: "O01", ProfileDone: true}
 	for _, u := range []*model.User{head, admin, staff} {
@@ -34,6 +34,7 @@ func new95_159LeaveApp(t *testing.T) (*echo.Echo, *Handler, *model.User, *model.
 		}
 	}
 	h := New(db)
+	_, _ = db.Exec(`UPDATE orgs SET admin_login_prefix='' WHERE org_id='O01'`)
 	if err := h.Leave.eng.SetOrgHead(approval.Actor{UserID: head.UserID, OrgID: "O01", Role: model.RoleOrgAdmin}, head.UserID, "O01"); err != nil {
 		t.Fatal(err)
 	}
@@ -70,14 +71,14 @@ func Test95_159_FormApproverFollowsHeadThenOrgAdmin(t *testing.T) {
 	req = httptest.NewRequest(http.MethodGet, "/leaves/new", nil)
 	req.AddCookie(jwtCookieUserClaims(t, staff))
 	e.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "가관리자") {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "팀장(조직관리자)") {
 		t.Fatalf("fallback name %d %s", rec.Code, rec.Body.String())
 	}
 	_ = admin
 }
 
 func Test95_159_SubmitWithoutHeadGoesToOrgAdmin(t *testing.T) {
-	e, h, head, admin, staff := new95_159LeaveApp(t)
+	e, h, head, _, staff := new95_159LeaveApp(t)
 	if err := h.Leave.eng.ClearOrgHead(approval.Actor{UserID: head.UserID, OrgID: "O01", Role: model.RoleOrgAdmin}, "O01"); err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +91,7 @@ func Test95_159_SubmitWithoutHeadGoesToOrgAdmin(t *testing.T) {
 	if rec.Code != http.StatusSeeOther || !strings.Contains(rec.Header().Get("Location"), "/leaves/LR-") {
 		t.Fatalf("%d %s", rec.Code, rec.Header().Get("Location"))
 	}
-	inbox, err := h.Leave.eng.ListInbox("O01", admin.UserID, "2026-08-10")
+	inbox, err := h.Leave.eng.ListInbox("O01", head.UserID, "2026-08-10")
 	if err != nil || len(inbox) != 1 {
 		t.Fatalf("inbox=%d err=%v", len(inbox), err)
 	}

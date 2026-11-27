@@ -53,6 +53,7 @@ var tableColsSkipFiles = []string{
 	"asset/show.html",
 	"customer/org_import.html",
 	"items/form.html",
+	"leave/opening.html", // 95-233: 직원별 입력 폼 표(표 열 설정 UI 대상 아님)
 	"maintenance/plan_show.html",
 	"meeting/show.html",
 	"meeting/weekly.html",
@@ -76,8 +77,8 @@ var tableColsSkipFiles = []string{
 
 func Test95_68_Survey94Templates(t *testing.T) {
 	got := tableColsTemplateFiles(t)
-	if len(got) != 102 { // 101 + 95-202 as/unlinked_fragment.html
-		t.Fatalf("표/grid 템플릿 %d개 want 102: %v", len(got), got)
+	if len(got) != 103 { // 101 + 95-202 as/unlinked_fragment.html + 95-233 leave/opening.html
+		t.Fatalf("표/grid 템플릿 %d개 want 103: %v", len(got), got)
 	}
 	set := map[string]bool{}
 	for _, f := range got {
@@ -94,11 +95,11 @@ func Test95_68_Survey94Templates(t *testing.T) {
 	if !set["as/_list_table.html"] || !set["product_group/list.html"] || !set["work_item_template/list.html"] {
 		t.Fatal("자동 적용 리스트가 빠졌다")
 	}
-	if len(tableColsSkipFiles) != 33 {
-		t.Fatalf("제외 %d want 33", len(tableColsSkipFiles))
+	if len(tableColsSkipFiles) != 34 {
+		t.Fatalf("제외 %d want 34", len(tableColsSkipFiles))
 	}
-	if 102-len(tableColsSkipFiles) != 69 {
-		t.Fatalf("자동 적용 %d want 69", 102-len(tableColsSkipFiles))
+	if 103-len(tableColsSkipFiles) != 69 {
+		t.Fatalf("자동 적용 %d want 69", 103-len(tableColsSkipFiles))
 	}
 }
 

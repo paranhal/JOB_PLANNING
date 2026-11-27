@@ -9,7 +9,12 @@
     <p>{{.Leave.DocNo}} · {{.Leave.AuthorName}}</p>
     <p>{{.Leave.StartDate}} ~ {{.Leave.EndDate}}</p>
     <p>{{.Leave.Reason}}</p>
+    {{if eq .AR.DocType "leave_cancel"}}
+    <p class="text-danger font-medium" data-leave-cancel-request>취소 신청 · 사유: {{.Leave.CancelReason}}</p>
+    <p class="text-ink-muted">승인하면 차감된 연차가 복원되고, 반려하면 원 문서와 차감이 그대로 유지됩니다.</p>
+    {{else}}
     <a class="btn btn-secondary btn-sm" href="/leaves/{{.Leave.LeaveReqID}}/hwpx">HWPX</a>
+    {{end}}
   </div>
   {{end}}
   <div class="card p-4 text-ui">

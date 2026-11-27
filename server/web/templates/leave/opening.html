@@ -1,0 +1,54 @@
+{{define "title"}}직원 초기 연차 입력 · {{appName}}{{end}}
+{{define "content"}}
+<div class="space-y-4 min-w-0 overflow-x-hidden max-w-5xl">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 class="text-ui-xl font-extrabold text-ink">직원 초기 연차 입력</h2>
+    <div class="flex flex-wrap gap-2 shrink-0">
+      <a href="/admin/leaves/import" class="btn btn-secondary">엑셀로 이관</a>
+      <a href="/admin/leaves" class="btn btn-secondary">휴가 관리</a>
+    </div>
+  </div>
+  <p class="text-ui text-ink-muted">{{.Year}}년 연차를 처음 등록하는 화면입니다. 직원별로 <strong>올해 부여</strong>와 <strong>이미 사용</strong>한 일수를 입력하면 남은 연차가 자동 계산됩니다. 비워 둔 직원은 저장하지 않으며, 이미 등록된 직원은 수정하지 않습니다(조정은 휴가 관리에서). 0.5일 단위로 입력합니다.</p>
+  {{if .OK}}<div class="flash-success rounded-control" data-opening-ok>{{.OK}}</div>{{end}}
+  {{if .Error}}<div id="form-error" class="flash-danger rounded-control" data-form-error>{{.Error}}</div>{{end}}
+  <p class="text-ui" data-opening-todo>연차 미등록 <strong>{{.Todo}}</strong>명</p>
+
+  <form method="post" action="/admin/leaves/opening" class="space-y-3 min-w-0" x-data="{ q: '' }">
+    <input type="hidden" name="year" value="{{.Year}}">
+    <div class="flex flex-wrap gap-2 items-end">
+      <input class="input w-48 min-w-0" type="search" placeholder="이름·조직 검색" x-model="q" data-opening-search>
+    </div>
+    <div class="min-w-0 overflow-x-auto card">
+      <table class="w-full text-ui min-w-[40rem]" data-opening-table data-table-cols-skip>
+        <thead class="text-ink-muted text-left">
+          <tr><th class="p-2">직원</th>{{if .ShowOrg}}<th class="p-2">조직</th>{{end}}<th class="p-2">입사일</th><th class="p-2">올해 부여(일)</th><th class="p-2">이미 사용(일)</th><th class="p-2">남은 연차</th></tr>
+        </thead>
+        <tbody>
+          {{range .Rows}}
+          <tr class="border-t border-line" data-opening-row="{{.UserID}}" x-data="{ g: '', u: '' }" data-search="{{.Name}} {{.OrgName}}" x-show="!q || $el.dataset.search.includes(q)">
+            <td class="p-2 font-medium">{{.Name}}</td>
+            {{if $.ShowOrg}}<td class="p-2">{{.OrgName}}</td>{{end}}
+            {{if .Registered}}
+            <td class="p-2 text-ink-muted" colspan="3">등록됨 · 남은 연차 {{.RemainLabel}} <span class="badge badge-success">입력 완료</span></td>
+            {{else}}
+            <td class="p-2"><input class="input w-32 min-w-0" type="date" name="hire-{{.UserID}}" value="{{.HireDate}}" aria-label="입사일"></td>
+            <td class="p-2"><input class="input w-20 min-w-0" type="number" step="0.5" min="0" name="grant-{{.UserID}}" x-model="g" aria-label="올해 부여"></td>
+            <td class="p-2"><input class="input w-20 min-w-0" type="number" step="0.5" min="0" name="used-{{.UserID}}" x-model="u" aria-label="이미 사용"></td>
+            <td class="p-2 font-bold" :class="(g !== '' && (parseFloat(u||0) > parseFloat(g))) ? 'text-danger' : ''" x-text="g === '' ? '—' : (parseFloat(g) - parseFloat(u||0)) + '일'" data-opening-remain>—</td>
+            {{end}}
+          </tr>
+          {{else}}
+          <tr><td class="p-3 text-ink-muted" colspan="6">직원이 없습니다.</td></tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{if .CanWrite}}
+    <div class="flex flex-wrap items-center gap-2">
+      <button class="btn btn-primary" type="submit" data-opening-save onclick="return confirm('입력한 직원의 초기 연차를 저장할까요? 저장 후에는 휴가 관리에서만 조정할 수 있습니다.');">저장</button>
+      <span class="text-ui text-ink-muted">입사일은 비어 있을 때만 채워지며 기존 입사일은 바꾸지 않습니다.</span>
+    </div>
+    {{end}}
+  </form>
+</div>
+{{end}}

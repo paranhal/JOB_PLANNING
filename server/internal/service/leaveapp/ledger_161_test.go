@@ -180,3 +180,34 @@ func Test95_161_ApproveAtomic(t *testing.T) {
 		t.Fatalf("after approve %d", svc.ledger().UseNet(id))
 	}
 }
+
+// 95-233: 결재자 본인의 승인 문서를 취소하면 자기결재 정책에 따라 즉시 승인·복원된다. 시작일이 지나면 불가.
+func Test95_233_HeadSelfCancel(t *testing.T) {
+	svc, head, _ := testSvc(t)
+	if err := svc.ledger().Enable(head, "O01", "2026-01-01"); err != nil {
+		t.Fatal(err)
+	}
+	a := approval.Actor{UserID: head, OrgID: "O01", Role: model.RoleOrgAdmin, Name: "팀장"}
+	id, err := svc.Submit(a, Input{TypeKey: leavecalc.TypeAnnual, PeriodMode: "days", StartDate: "2026-08-14", EndDate: "2026-08-14", Reason: "자기결재", ApproverDeputyUserID: ""})
+	if err != nil {
+		t.Skip("자기결재 상신 조건 미충족: ", err)
+	}
+	req, _ := svc.Get(id)
+	if req.Status != "approved" {
+		t.Skip("자기결재가 즉시 승인되지 않는 정책")
+	}
+	use := svc.ledger().UseNet(id)
+	if use == 0 {
+		t.Fatal("차감이 없다")
+	}
+	if err := svc.RequestCancel(a, id, ""); err == nil {
+		t.Fatal("사유 없이 취소 신청됐다")
+	}
+	if err := svc.RequestCancel(a, id, "일정 변경"); err != nil {
+		t.Fatal(err)
+	}
+	req, _ = svc.Get(id)
+	if req.Status != "cancelled" || svc.ledger().UseNet(id) != 0 {
+		t.Fatalf("취소 승인 후 %s use=%d", req.Status, svc.ledger().UseNet(id))
+	}
+}

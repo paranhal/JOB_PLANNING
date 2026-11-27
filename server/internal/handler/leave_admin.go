@@ -45,6 +45,9 @@ func (h *LeaveHandler) leaveScopeOrg(c echo.Context) string {
 	if org == repository.OrgAll {
 		return ""
 	}
+	if hr := h.leaveHROrgID(); hr != "" && org == hr {
+		return "" // 경영지원팀은 전 직원의 연차를 관리한다
+	}
 	return org
 }
 

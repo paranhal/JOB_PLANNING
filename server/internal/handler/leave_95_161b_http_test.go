@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/labstack/echo/v4"
 
@@ -28,7 +29,7 @@ func new95_161LeaveApp(t *testing.T) (*echo.Echo, *Handler, *model.User, *model.
 	}
 	t.Cleanup(func() { db.Close() })
 	users := repository.NewUserRepo(db)
-	head := &model.User{Username: "h161b", PasswordHash: HashPassword("pw"), FullName: "팀장", Role: model.RoleOrgAdmin, IsActive: true, OrgID: "O01", ProfileDone: true}
+	head := &model.User{Username: "admin", PasswordHash: HashPassword("pw"), FullName: "팀장", Role: model.RoleOrgAdmin, IsActive: true, OrgID: "O01", ProfileDone: true}
 	staff := &model.User{Username: "s161b", PasswordHash: HashPassword("pw"), FullName: "직원", Role: model.RoleTech, IsActive: true, OrgID: "O01", ProfileDone: true}
 	for _, u := range []*model.User{head, staff} {
 		if err := users.Create(u); err != nil {
@@ -36,6 +37,7 @@ func new95_161LeaveApp(t *testing.T) (*echo.Echo, *Handler, *model.User, *model.
 		}
 	}
 	h := New(db)
+	_, _ = db.Exec(`UPDATE orgs SET admin_login_prefix='' WHERE org_id='O01'`)
 	if err := h.Leave.eng.SetOrgHead(approval.Actor{UserID: head.UserID, OrgID: "O01", Role: model.RoleOrgAdmin}, head.UserID, "O01"); err != nil {
 		t.Fatal(err)
 	}
@@ -49,6 +51,8 @@ func new95_161LeaveApp(t *testing.T) (*echo.Echo, *Handler, *model.User, *model.
 	g.POST("/leaves", h.Leave.Create)
 	g.GET("/leaves/:id", h.Leave.Show)
 	g.POST("/leaves/:id/cancel", h.Leave.Cancel)
+	g.POST("/leaves/:id/cancel/withdraw", h.Leave.CancelWithdraw)
+	g.POST("/approvals/:id/reject", h.Leave.Reject)
 	g.GET("/approvals/inbox", h.Leave.Inbox)
 	g.GET("/approvals/:id", h.Leave.ApprovalShow)
 	g.POST("/approvals/:id/approve", h.Leave.Approve)
@@ -153,17 +157,135 @@ func Test95_161B_ApproveReducesThenCancelRestores(t *testing.T) {
 	if err != nil || sn.Balance.AvailableMinutes != 14*480 {
 		t.Fatalf("after approve %+v err=%v", sn, err)
 	}
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "/leaves/"+leaveID+"/cancel", nil)
-	req.AddCookie(jwtCookieUserClaims(t, staff))
-	e.ServeHTTP(rec, req)
-	if rec.Code != http.StatusSeeOther {
-		t.Fatalf("cancel %d", rec.Code)
+	h.Leave.svc.Now = func() time.Time { return time.Date(2026, 8, 7, 10, 0, 0, 0, time.Local) }
+	post := func(path string, ck *http.Cookie, v url.Values) *httptest.ResponseRecorder {
+		rr := httptest.NewRecorder()
+		rq := httptest.NewRequest(http.MethodPost, path, strings.NewReader(v.Encode()))
+		rq.Header.Set(echo.HeaderContentType, echo.MIMEApplicationForm)
+		rq.AddCookie(ck)
+		e.ServeHTTP(rr, rq)
+		return rr
 	}
-	sn, err = led.Snapshot(staff.UserID, "2026-08-10")
-	if err != nil || sn.Balance.AvailableMinutes != 15*480 {
-		t.Fatalf("after cancel %+v", sn)
+	avail := func() int {
+		sn, err := led.Snapshot(staff.UserID, "2026-08-10")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sn.Balance.AvailableMinutes
 	}
+	// 사유 없이는 취소 신청 불가
+	if rr := post("/leaves/"+leaveID+"/cancel", jwtCookieUserClaims(t, staff), url.Values{}); rr.Code != http.StatusSeeOther || !strings.Contains(rr.Header().Get("Location"), "err=") {
+		t.Fatalf("사유 없는 취소 %d %s", rr.Code, rr.Header().Get("Location"))
+	}
+	// 취소 신청 → 결재 대기: 차감은 그대로
+	if rr := post("/leaves/"+leaveID+"/cancel", jwtCookieUserClaims(t, staff), url.Values{"cancel_reason": {"일정 변경"}}); rr.Code != http.StatusSeeOther || strings.Contains(rr.Header().Get("Location"), "err=") {
+		t.Fatalf("취소 신청 %d %s", rr.Code, rr.Header().Get("Location"))
+	}
+	if avail() != 14*480 {
+		t.Fatalf("취소 승인 전에는 차감이 유지돼야 한다 %d", avail())
+	}
+	var cancelAR, st string
+	_ = h.Leave.svc.DB.QueryRow(`SELECT COALESCE(cancel_request_id,''), status FROM leave_requests WHERE leave_req_id=?`, leaveID).Scan(&cancelAR, &st)
+	if cancelAR == "" || st != "approved" {
+		t.Fatalf("취소 대기 표시 %q %s", cancelAR, st)
+	}
+	for path, want := range map[string]string{"/leaves/" + leaveID: "data-leave-cancel-pending", "/approvals/" + cancelAR: "data-leave-cancel-request"} {
+		ck := jwtCookieUserClaims(t, staff)
+		if strings.HasPrefix(path, "/approvals/") {
+			ck = jwtCookieUserClaims(t, head)
+		}
+		rr := httptest.NewRecorder()
+		rq := httptest.NewRequest(http.MethodGet, path, nil)
+		rq.AddCookie(ck)
+		e.ServeHTTP(rr, rq)
+		if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), want) {
+			t.Fatalf("%s %d 에 %s 없음", path, rr.Code, want)
+		}
+	}
+	// 중복 취소 신청 불가
+	if rr := post("/leaves/"+leaveID+"/cancel", jwtCookieUserClaims(t, staff), url.Values{"cancel_reason": {"또"}}); !strings.Contains(rr.Header().Get("Location"), "err=") {
+		t.Fatal("취소 결재 중에 다시 신청됐다")
+	}
+	// 반려 → 원 문서 유지, 차감 유지, 다시 신청 가능
+	if rr := post("/approvals/"+cancelAR+"/reject", jwtCookieUserClaims(t, head), url.Values{"comment": {"불가"}}); rr.Code != http.StatusSeeOther {
+		t.Fatalf("반려 %d", rr.Code)
+	}
+	_ = h.Leave.svc.DB.QueryRow(`SELECT COALESCE(cancel_request_id,''), status FROM leave_requests WHERE leave_req_id=?`, leaveID).Scan(&cancelAR, &st)
+	if cancelAR != "" || st != "approved" || avail() != 14*480 {
+		t.Fatalf("반려 후 %q %s %d", cancelAR, st, avail())
+	}
+	// 다시 신청 → 회수 → 원 문서 유지
+	post("/leaves/"+leaveID+"/cancel", jwtCookieUserClaims(t, staff), url.Values{"cancel_reason": {"재신청"}})
+	if rr := post("/leaves/"+leaveID+"/cancel/withdraw", jwtCookieUserClaims(t, staff), url.Values{}); strings.Contains(rr.Header().Get("Location"), "err=") {
+		t.Fatalf("회수 %s", rr.Header().Get("Location"))
+	}
+	_ = h.Leave.svc.DB.QueryRow(`SELECT COALESCE(cancel_request_id,''), status FROM leave_requests WHERE leave_req_id=?`, leaveID).Scan(&cancelAR, &st)
+	if cancelAR != "" || st != "approved" || avail() != 14*480 {
+		t.Fatalf("회수 후 %q %s", cancelAR, st)
+	}
+	// 다시 신청 → 승인 → 복원
+	post("/leaves/"+leaveID+"/cancel", jwtCookieUserClaims(t, staff), url.Values{"cancel_reason": {"최종 취소"}})
+	_ = h.Leave.svc.DB.QueryRow(`SELECT COALESCE(cancel_request_id,'') FROM leave_requests WHERE leave_req_id=?`, leaveID).Scan(&cancelAR)
+	if rr := post("/approvals/"+cancelAR+"/approve", jwtCookieUserClaims(t, head), url.Values{}); rr.Code != http.StatusSeeOther {
+		t.Fatalf("취소 승인 %d", rr.Code)
+	}
+	if avail() != 15*480 {
+		t.Fatalf("취소 승인 후 잔여가 복원돼야 한다 %d", avail())
+	}
+	_ = h.Leave.svc.DB.QueryRow(`SELECT status FROM leave_requests WHERE leave_req_id=?`, leaveID).Scan(&st)
+	if st != "cancelled" {
+		t.Fatalf("상태 %s", st)
+	}
+}
+
+// 95-233: 휴가 시작일이 지난 문서는 취소 신청할 수 없다.
+func Test95_233_CancelBlockedAfterStart(t *testing.T) {
+	e, h, head, staff := new95_161LeaveApp(t)
+	led := leaveledger.New(h.Leave.svc.DB)
+	if err := led.Enable(staff.UserID, "O01", "2026-01-01"); err != nil {
+		t.Fatal(err)
+	}
+	h.Leave.svc.Now = func() time.Time { return time.Date(2026, 8, 7, 10, 0, 0, 0, time.Local) }
+	rr := httptest.NewRecorder()
+	rq := httptest.NewRequest(http.MethodPost, "/leaves", strings.NewReader(url.Values{"type_key": {"annual"}, "period_mode": {"days"}, "start_date": {"2026-08-10"}, "end_date": {"2026-08-10"}, "reason": {"x"}}.Encode()))
+	rq.Header.Set(echo.HeaderContentType, echo.MIMEApplicationForm)
+	rq.AddCookie(jwtCookieUserClaims(t, staff))
+	e.ServeHTTP(rr, rq)
+	leaveID := strings.TrimPrefix(strings.Split(rr.Header().Get("Location"), "?")[0], "/leaves/")
+	var arID string
+	_ = h.Leave.svc.DB.QueryRow(`SELECT approval_request_id FROM leave_requests WHERE leave_req_id=?`, leaveID).Scan(&arID)
+	rr = httptest.NewRecorder()
+	rq = httptest.NewRequest(http.MethodPost, "/approvals/"+arID+"/approve", strings.NewReader(""))
+	rq.Header.Set(echo.HeaderContentType, echo.MIMEApplicationForm)
+	rq.AddCookie(jwtCookieUserClaims(t, head))
+	e.ServeHTTP(rr, rq)
+	h.Leave.svc.Now = func() time.Time { return time.Date(2026, 8, 11, 10, 0, 0, 0, time.Local) } // 시작일 다음 날
+	rr = httptest.NewRecorder()
+	rq = httptest.NewRequest(http.MethodPost, "/leaves/"+leaveID+"/cancel", strings.NewReader(url.Values{"cancel_reason": {"늦은 취소"}}.Encode()))
+	rq.Header.Set(echo.HeaderContentType, echo.MIMEApplicationForm)
+	rq.AddCookie(jwtCookieUserClaims(t, staff))
+	e.ServeHTTP(rr, rq)
+	if !strings.Contains(rr.Header().Get("Location"), "err=") {
+		t.Fatalf("시작일이 지난 문서가 취소 신청됐다 %s", rr.Header().Get("Location"))
+	}
+	var st string
+	_ = h.Leave.svc.DB.QueryRow(`SELECT status FROM leave_requests WHERE leave_req_id=?`, leaveID).Scan(&st)
+	if st != "approved" {
+		t.Fatalf("상태 %s", st)
+	}
+	// 시작일 당일은 취소 신청 가능
+	h.Leave.svc.Now = func() time.Time { return time.Date(2026, 8, 10, 9, 0, 0, 0, time.Local) }
+	if msg := h.Leave.svc.CancelBlockReason(mustGet(t, h, leaveID)); msg != "" {
+		t.Fatalf("시작일 당일 %s", msg)
+	}
+}
+
+func mustGet(t *testing.T, h *Handler, id string) *leaveapp.Request {
+	r, err := h.Leave.svc.Get(id)
+	if err != nil || r == nil {
+		t.Fatal(err)
+	}
+	return r
 }
 
 func Test95_161B_BrowserRemainConsentCancel(t *testing.T) {

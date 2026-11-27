@@ -69,9 +69,9 @@ func (s *Service) Submit(a approval.Actor, in Input) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	head, err := s.Eng.OrgApprover(a.OrgID)
+	head, err := s.Eng.LeaveApprover(a.OrgID)
 	if err != nil || head == "" {
-		return "", fmt.Errorf("결재 가능한 팀장 또는 조직관리자가 없다")
+		return "", fmt.Errorf("근태허가원을 결재할 조직관리자(조직 아이디+admin)가 없다")
 	}
 	p, err := s.Eng.GetPolicy(a.OrgID)
 	if err != nil {
@@ -276,7 +276,8 @@ func (s *Service) getOn(q leaveRowQuery, id string) (*Request, error) {
 		COALESCE(r.contact_phone,''), COALESCE(r.deputy_user_id,''), COALESCE(du.full_name,''),
 		COALESCE(r.approver_deputy_user_id,''), COALESCE(r.approval_request_id,''), r.status, IFNULL(r.created_at,''),
 		COALESCE(NULLIF(TRIM(u.full_name),''), u.username, ''),
-		COALESCE(r.deduct_minutes,0), COALESCE(r.absence_minutes,0), COALESCE(r.absence_consent,0)
+		COALESCE(r.deduct_minutes,0), COALESCE(r.absence_minutes,0), COALESCE(r.absence_consent,0),
+		COALESCE(r.cancel_request_id,''), COALESCE(r.cancel_reason,''), COALESCE(r.cancel_requested_at,'')
 		FROM leave_requests r
 		LEFT JOIN users u ON u.user_id=r.user_id
 		LEFT JOIN users du ON du.user_id=r.deputy_user_id
@@ -287,7 +288,8 @@ func (s *Service) getOn(q leaveRowQuery, id string) (*Request, error) {
 		&r.StartDate, &r.EndDate, &r.StartTime, &r.EndTime, &r.HalfPart, &r.WorkMinutes, &r.SwapDate, &r.SwapState,
 		&r.Reason, &r.Destination, &r.Phone, &r.DeputyUserID, &r.DeputyName, &r.ApproverDeputyUserID,
 		&r.ApprovalRequestID, &r.Status, &r.CreatedAt, &r.AuthorName,
-		&r.DeductMinutes, &r.AbsenceMinutes, &consent)
+		&r.DeductMinutes, &r.AbsenceMinutes, &consent,
+		&r.CancelRequestID, &r.CancelReason, &r.CancelRequestedAt)
 	r.AbsenceConsent = consent != 0
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -375,6 +377,70 @@ func (s *Service) CancelApproved(leaveID string) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// FirstLeaveDate 휴가 첫날(맞교대는 휴가일). 일자 행이 없으면 시작일.
+func (s *Service) FirstLeaveDate(req *Request) string {
+	var d string
+	_ = s.DB.QueryRow(`SELECT COALESCE(MIN(leave_date),'') FROM leave_request_days WHERE leave_req_id=?`, req.LeaveReqID).Scan(&d)
+	if d == "" {
+		d = req.StartDate
+	}
+	return d
+}
+
+// CancelBlockReason 승인된 문서를 취소 신청할 수 없는 이유. 가능하면 빈 문자열.
+func (s *Service) CancelBlockReason(req *Request) string {
+	switch {
+	case req == nil:
+		return "신청서가 없다"
+	case req.Status != "approved":
+		return "승인된 문서만 취소 신청할 수 있다. 결재 전 문서는 회수하세요"
+	case req.CancelRequestID != "":
+		return "이미 취소 결재가 진행 중이다"
+	case s.FirstLeaveDate(req) < s.now().Format("2006-01-02"):
+		return "휴가 시작일이 지난 문서는 취소할 수 없다"
+	}
+	return ""
+}
+
+// RequestCancel 승인된 근태허가원의 취소를 같은 결재 라인으로 상신한다(95-233).
+// 승인되기 전에는 차감이 유지되고, 승인되면 잔여가 복원된다. 반려·회수되면 원 문서는 그대로다.
+func (s *Service) RequestCancel(a approval.Actor, leaveID, reason string) error {
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		return fmt.Errorf("취소 사유를 입력하세요")
+	}
+	req, err := s.Get(leaveID)
+	if err != nil || req == nil {
+		return fmt.Errorf("신청서가 없다")
+	}
+	if req.UserID != a.UserID {
+		return fmt.Errorf("본인 문서만 취소 신청할 수 있다")
+	}
+	if msg := s.CancelBlockReason(req); msg != "" {
+		return fmt.Errorf("%s", msg)
+	}
+	arID, err := s.Eng.CreateDraft(req.OrgID, approval.DocLeaveCancel, req.LeaveReqID, a.UserID, "근태허가원 취소 "+req.DocNo)
+	if err != nil {
+		return err
+	}
+	now := s.now().Format("2006-01-02 15:04:05")
+	if _, err := s.DB.Exec(`UPDATE leave_requests SET cancel_request_id=?, cancel_reason=?, cancel_requested_at=? WHERE leave_req_id=? AND status='approved' AND COALESCE(cancel_request_id,'')=''`,
+		arID, reason, now, req.LeaveReqID); err != nil {
+		return err
+	}
+	if err := s.Eng.Submit(s.actor(a), arID); err != nil {
+		_, _ = s.DB.Exec(`UPDATE leave_requests SET cancel_request_id=NULL, cancel_reason=NULL, cancel_requested_at=NULL WHERE leave_req_id=?`, req.LeaveReqID)
+		return err
+	}
+	return nil
+}
+
+// ClearCancel 취소 결재가 반려·회수되면 대기 표시를 지운다. 원 문서(승인)와 차감은 그대로다.
+func (s *Service) ClearCancel(leaveID string) error {
+	_, err := s.DB.Exec(`UPDATE leave_requests SET cancel_request_id=NULL WHERE leave_req_id=?`, leaveID)
+	return err
 }
 
 func (s *Service) SnapshotJSON(leaveID string) (title, snap string, err error) {

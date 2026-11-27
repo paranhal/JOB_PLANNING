@@ -121,17 +121,17 @@ func (h *LeaveHandler) fillHalfDisplay(in leaveapp.Input) leaveapp.Input {
 func (h *LeaveHandler) renderForm(c echo.Context, in leaveapp.Input, formErr string, status int) error {
 	a := h.actor(c)
 	orgHead, _ := h.eng.OrgHead(a.OrgID)
-	approver, _ := h.eng.OrgApprover(a.OrgID)
+	approver, _ := h.eng.LeaveApprover(a.OrgID)
 	head := approver
 	approverName := ""
 	if approver != "" {
 		_ = h.svc.DB.QueryRow(`SELECT COALESCE(full_name,'') FROM users WHERE user_id=?`, approver).Scan(&approverName)
 	}
 	switch {
-	case orgHead != "" && approverName != "":
-		approverName = approverName + "(팀장)"
-	case orgHead == "" && approverName != "":
-		approverName = "조직관리자 " + approverName + " 외 — 팀장 미지정"
+	case orgHead == approver && approverName != "":
+		approverName = approverName + "(조직관리자·팀장)"
+	case approverName != "":
+		approverName = approverName + "(조직관리자)"
 	}
 	p, _ := h.eng.GetPolicy(a.OrgID)
 	members, _ := h.svc.OrgMembers(a.OrgID)
@@ -233,18 +233,33 @@ func (h *LeaveHandler) Show(c echo.Context) error {
 		ar, _ = h.eng.GetRequest(req.ApprovalRequestID)
 		steps, _ = h.eng.ListSteps(req.ApprovalRequestID)
 	}
+	cancelBlock := ""
+	if req.UserID == a.UserID && req.Status == "approved" {
+		cancelBlock = h.svc.CancelBlockReason(req)
+		if req.CancelRequestID != "" {
+			cancelBlock = ""
+		}
+	}
+	var cancelSteps []approval.Step
+	if req.CancelRequestID != "" {
+		cancelSteps, _ = h.eng.ListSteps(req.CancelRequestID)
+	}
 	return c.Render(http.StatusOK, "leave/show.html", map[string]interface{}{
-		"Title":       "근태허가원 " + req.DocNo,
-		"Active":      NavLeaves,
-		"Item":        req,
-		"Type":        typeLabel(req.TypeKey),
-		"AR":          ar,
-		"Steps":       steps,
-		"Stamps":      h.svc.StampCells(req),
-		"OK":          strings.TrimSpace(c.QueryParam("ok")),
-		"Error":       strings.TrimSpace(c.QueryParam("err")),
-		"CanWithdraw": req.UserID == a.UserID && req.Status == "pending" && !a.ReadOnly && !a.ViewAs && currentRole(c) != model.RoleCLevel,
-		"CanCancel":   req.UserID == a.UserID && req.Status == "approved" && !a.ReadOnly && !a.ViewAs && currentRole(c) != model.RoleCLevel,
+		"Title":             "근태허가원 " + req.DocNo,
+		"Active":            NavLeaves,
+		"Item":              req,
+		"Type":              typeLabel(req.TypeKey),
+		"AR":                ar,
+		"Steps":             steps,
+		"Stamps":            h.svc.StampCells(req),
+		"OK":                strings.TrimSpace(c.QueryParam("ok")),
+		"Error":             strings.TrimSpace(c.QueryParam("err")),
+		"CanWithdraw":       req.UserID == a.UserID && req.Status == "pending" && !a.ReadOnly && !a.ViewAs && currentRole(c) != model.RoleCLevel,
+		"CanCancel":         req.UserID == a.UserID && h.svc.CancelBlockReason(req) == "" && !a.ReadOnly && !a.ViewAs && currentRole(c) != model.RoleCLevel,
+		"CancelBlock":       cancelBlock,
+		"CancelPending":     req.CancelRequestID != "" && req.Status == "approved",
+		"CanCancelWithdraw": req.UserID == a.UserID && req.CancelRequestID != "" && req.Status == "approved" && !a.ReadOnly && !a.ViewAs && currentRole(c) != model.RoleCLevel,
+		"CancelSteps":       cancelSteps,
 	})
 }
 
@@ -259,10 +274,37 @@ func (h *LeaveHandler) Cancel(c echo.Context) error {
 	if req.UserID != h.actor(c).UserID {
 		return echo.ErrForbidden
 	}
-	if err := h.svc.CancelApproved(req.LeaveReqID); err != nil {
+	if err := h.svc.RequestCancel(h.actor(c), req.LeaveReqID, c.FormValue("cancel_reason")); err != nil {
 		return c.Redirect(http.StatusSeeOther, "/leaves/"+req.LeaveReqID+"?err="+url.QueryEscape(err.Error()))
 	}
-	return c.Redirect(http.StatusSeeOther, "/leaves?ok="+url.QueryEscape("취소하고 잔여를 되돌렸습니다."))
+	after, _ := h.svc.Get(req.LeaveReqID)
+	msg := "취소를 결재 요청했습니다. 승인되면 잔여가 복원됩니다."
+	if after != nil && after.Status == "cancelled" {
+		msg = "취소했습니다. 잔여가 복원되었습니다."
+	}
+	return c.Redirect(http.StatusSeeOther, "/leaves/"+req.LeaveReqID+"?ok="+url.QueryEscape(msg))
+}
+
+// CancelWithdraw 결재 중인 취소 요청을 회수한다. 원 문서는 승인 상태 그대로 남는다.
+func (h *LeaveHandler) CancelWithdraw(c echo.Context) error {
+	if err := h.requireLeaveWrite(c); err != nil {
+		return err
+	}
+	req, err := h.svc.Get(c.Param("id"))
+	if err != nil || req == nil {
+		return echo.ErrNotFound
+	}
+	if req.UserID != h.actor(c).UserID {
+		return echo.ErrForbidden
+	}
+	if req.CancelRequestID == "" {
+		return c.Redirect(http.StatusSeeOther, "/leaves/"+req.LeaveReqID+"?err="+url.QueryEscape("진행 중인 취소 결재가 없다"))
+	}
+	if err := h.eng.Withdraw(h.actor(c), req.CancelRequestID); err != nil {
+		return c.Redirect(http.StatusSeeOther, "/leaves/"+req.LeaveReqID+"?err="+url.QueryEscape(err.Error()))
+	}
+	_ = h.svc.ClearCancel(req.LeaveReqID)
+	return c.Redirect(http.StatusSeeOther, "/leaves/"+req.LeaveReqID+"?ok="+url.QueryEscape("취소 요청을 회수했습니다. 휴가는 그대로 유지됩니다."))
 }
 
 func (h *LeaveHandler) Download(c echo.Context) error {
@@ -346,7 +388,7 @@ func (h *LeaveHandler) ApprovalShow(c echo.Context) error {
 	}
 	var leave *leaveapp.Request
 	var stamps []leaveapp.StampCell
-	if ar.DocType == approval.DocLeave {
+	if ar.DocType == approval.DocLeave || ar.DocType == approval.DocLeaveCancel {
 		leave, _ = h.svc.Get(ar.DocID)
 		stamps = h.svc.StampCells(leave)
 	}
@@ -392,11 +434,14 @@ func (h *LeaveHandler) Reject(c echo.Context) error {
 	if ar.DocType == approval.DocLeave {
 		_ = h.svc.SyncStatus(ar.DocID, "rejected")
 	}
+	if ar.DocType == approval.DocLeaveCancel {
+		_ = h.svc.ClearCancel(ar.DocID) // 취소 반려: 원 문서는 승인 상태, 차감 유지
+	}
 	return c.Redirect(http.StatusSeeOther, "/approvals/inbox?ok="+url.QueryEscape("반려했습니다."))
 }
 
 func (h *LeaveHandler) isOrgHead(a approval.Actor) bool {
-	head, _ := h.eng.OrgApprover(a.OrgID)
+	head, _ := h.eng.LeaveApprover(a.OrgID)
 	return head != "" && head == a.UserID
 }
 

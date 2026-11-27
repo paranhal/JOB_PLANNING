@@ -230,6 +230,7 @@ func main() {
 	g.GET("/leaves/:id/hwpx", h.Leave.Download)
 	g.POST("/leaves/:id/withdraw", h.Leave.Withdraw)
 	g.POST("/leaves/:id/cancel", h.Leave.Cancel)
+	g.POST("/leaves/:id/cancel/withdraw", h.Leave.CancelWithdraw)
 	g.GET("/leaves/:id", h.Leave.Show)
 	g.GET("/approvals/inbox", h.Leave.Inbox)
 	g.GET("/approvals/:id", h.Leave.ApprovalShow)
@@ -957,6 +958,8 @@ func main() {
 
 	g.GET("/admin/leaves", h.Leave.Admin, adminSec)
 	g.GET("/admin/leaves.xlsx", h.Leave.AbsenceXLSX, adminSec)
+	g.GET("/admin/leaves/opening", h.Leave.OpeningForm, adminSec)
+	g.POST("/admin/leaves/opening", h.Leave.OpeningSave, adminSec)
 	g.GET("/admin/leaves/import", h.Leave.ImportForm, adminSec)
 	g.GET("/admin/leaves/import.xlsx", h.Leave.ImportTemplate, adminSec)
 	g.POST("/admin/leaves/import/preview", h.Leave.ImportPreview, adminSec)

@@ -26,6 +26,8 @@ type Request struct {
 	CreatedAt, AuthorName            string
 	DeductMinutes, AbsenceMinutes    int
 	AbsenceConsent                   bool
+	CancelRequestID, CancelReason    string
+	CancelRequestedAt                string
 }
 
 type Snapshot struct {
