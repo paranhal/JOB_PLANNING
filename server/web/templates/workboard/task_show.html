@@ -43,8 +43,8 @@
       <form method="post" action="/workboard/tasks/{{$t.TaskID}}/match-project" class="w-full max-w-sm">
         <input type="hidden" name="back" value="/workboard/tasks/{{$t.TaskID}}">
         <p class="text-xs text-warning mb-1">이 업무는 사업명 매칭이 필요합니다. 사업을 선택한 뒤 진행하세요</p>
-        {{if .ProjectPicker}}{{template "project_picker" .ProjectPicker}}{{end}}
-        <button class="btn btn-primary btn-sm mt-2" type="submit">사업 매칭</button>
+        {{if .ProjectPickerMatch}}{{template "project_picker" .ProjectPickerMatch}}{{else if .ProjectPicker}}{{template "project_picker" .ProjectPicker}}{{end}}
+        <button class="btn btn-primary btn-sm mt-2" type="submit" data-match-project-submit>사업 매칭</button>
       </form>
       {{end}}
       {{if and $isAS .SourceHref}}

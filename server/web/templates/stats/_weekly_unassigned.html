@@ -75,7 +75,7 @@
       {{end}}
     </div>
     {{end}}
-    {{if .Draft.UnassignedMatchPending}}
+    {{if and .Draft.UnassignedMatchPending (not .CanWrite)}}
     <div class="mt-4" data-weekly-match-pending>
       <h4 class="text-ui-sm font-extrabold text-ink mb-2">사업 미매칭 {{len .Draft.UnassignedMatchPending}}건</h4>
       <ul class="text-ui-sm text-ink space-y-1">
@@ -89,9 +89,9 @@
       </ul>
     </div>
     {{end}}
-    {{if .Draft.UnassignedNoProject}}
+    {{if or .Draft.UnassignedNoProject (and .CanWrite .Draft.UnassignedMatchPending)}}
     <div class="mt-4" data-weekly-task-link>
-      <h4 class="text-ui-sm font-extrabold text-ink mb-2">사업이 연결되지 않은 업무 {{len .Draft.UnassignedNoProject}}건</h4>
+      <h4 class="text-ui-sm font-extrabold text-ink mb-2">{{if .Draft.UnassignedNoProject}}사업이 연결되지 않은 업무 {{len .Draft.UnassignedNoProject}}건{{end}}{{if and .CanWrite .Draft.UnassignedMatchPending}}{{if .Draft.UnassignedNoProject}} · {{end}}사업 미매칭 {{len .Draft.UnassignedMatchPending}}건{{end}}</h4>
       {{if .CanWrite}}
       <form method="post" action="/stats/company-weekly/tasks/project" class="space-y-2">
         <input type="hidden" name="week" value="{{.Week}}">
@@ -100,6 +100,34 @@
         <p class="flex flex-wrap gap-2">
           <button class="btn-secondary btn-sm" type="button" data-weekly-link-bulk>선택한 건 사업 연결</button>
         </p>
+        {{if .Draft.UnassignedMatchPending}}
+        <div data-weekly-match-pending>
+        <p class="text-ui-xs font-bold text-ink-muted mt-1">사업 미매칭(「나중에 매칭」으로 둔 업무) — 사업 연결을 누르면 바로 매칭됩니다</p>
+        <ul class="text-ui-sm text-ink space-y-1">
+          {{range .Draft.UnassignedMatchPending}}
+          {{$lk := "work_task"}}{{if eq .Kind "as"}}{{$lk = "as_receipt"}}{{else if eq .Kind "maintenance"}}{{$lk = "maintenance_visit"}}{{end}}
+          <li class="flex flex-wrap items-center gap-2" data-weekly-row
+              data-kind="{{$lk}}" data-id="{{.ID}}" data-title="{{.Title}}"
+              data-kind-label="{{.KindLabel}}" data-bucket="{{.BucketLabel}}" data-date="{{.Date}}"
+              data-project="{{if .ProjectName}}{{.ProjectName}}{{else}}없음{{end}}"
+              data-assignee="{{.Assignee}}" data-uid="{{.AssigneeUserID}}" data-href="{{.Href}}">
+            <label class="inline-flex items-center gap-2">
+              <input type="checkbox" class="rounded" data-weekly-item value="{{$lk}}:{{.ID}}">
+              <span class="text-ui-xs text-ink-muted">{{.KindLabel}} · {{.BucketLabel}}</span>{{if .ProductLabel}} <span class="badge-neutral text-ui-xs" data-product-label>{{.ProductLabel}}</span>{{end}}
+              <span>{{.Title}}</span>
+              {{if .Date}}<span class="text-ui-xs text-ink-subtle">{{.Date}}</span>{{end}}
+            </label>
+            {{if .Href}}<a class="btn-secondary btn-sm whitespace-nowrap" href="{{.Href}}">업무 열기</a>{{end}}
+            <button class="btn-secondary btn-sm" type="button" data-weekly-link
+                    data-kind="{{$lk}}" data-id="{{.ID}}" data-title="{{.Title}}"
+                    data-kind-label="{{.KindLabel}}" data-bucket="{{.BucketLabel}}" data-date="{{.Date}}"
+                    data-project="{{if .ProjectName}}{{.ProjectName}}{{else}}없음{{end}}"
+                    data-assignee="{{.Assignee}}" data-uid="{{.AssigneeUserID}}" data-href="{{.Href}}">사업 연결</button>
+          </li>
+          {{end}}
+        </ul>
+        </div>
+        {{end}}
         <ul class="text-ui-sm text-ink space-y-1">
           {{range .Draft.UnassignedNoProject}}
           {{$lk := "work_task"}}{{if eq .Kind "as"}}{{$lk = "as_receipt"}}{{else if eq .Kind "maintenance"}}{{$lk = "maintenance_visit"}}{{end}}

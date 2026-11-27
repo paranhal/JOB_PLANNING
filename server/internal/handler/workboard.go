@@ -3162,6 +3162,11 @@ func (h *WorkboardHandler) renderTaskPage(c echo.Context, editMode bool) error {
 	attachSiteBadges(data, h.repo, t.ProjectID)
 	pending := t.WorkType == model.WBWorkSupport
 	attachProjectPicker(c, h, data, projectPickerOptsForTask(t, workSites, editMode, pending))
+	// 95-227: 「사업 매칭」 칸은 사업 목록이 바로 보이게 「나중에 매칭」을 끈 상태로 시작한다(켜 두면 목록이 숨겨진다).
+	matchOpts := projectPickerOptsForTask(t, workSites, editMode, pending)
+	matchOpts.Pending = false
+	matchOpts.Selected, matchOpts.SelectedName = "", ""
+	data["ProjectPickerMatch"] = buildProjectPicker(c, h, matchOpts)
 	data["ProjectPickerClosed"] = buildProjectPicker(c, h, ProjectPickerOpts{
 		IncludeClosed: true, AllowPending: true, Selected: t.ProjectID, SelectedName: t.ProjectName,
 	})

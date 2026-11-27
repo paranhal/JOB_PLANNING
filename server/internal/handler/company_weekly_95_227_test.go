@@ -69,3 +69,34 @@ func TestHTTP95_227_VsNotes(t *testing.T) {
 		t.Fatalf("취소 건수 %d want 2", n)
 	}
 }
+
+// 95-227: 「사업 미매칭」 업무를 주간 보고서에서 바로 사업 연결할 수 있고, 연결하면 미매칭 표시가 사라진다.
+func TestHTTP95_227_MatchPendingLinkFromWeekly(t *testing.T) {
+	v := setup205(t)
+	if _, err := v.db.Exec(`INSERT INTO work_tasks(task_id,work_type,title,status,org_id,work_date,complete_date,project_match_pending)
+		VALUES ('MP1','support','KDI 테스트','complete','O03','2026-10-21','2026-10-21',1)`); err != nil {
+		t.Fatal(err)
+	}
+	oa := jwtCookieOrg(t, model.RoleOrgAdmin, "O03")
+	body := v.do(t, "GET", w205+"&edit=0", nil, oa).Body.String()
+	i := strings.Index(body, "data-weekly-match-pending")
+	if i < 0 {
+		t.Fatal("사업 미매칭 목록이 없다")
+	}
+	seg := body[i:]
+	if j := strings.Index(seg, "data-weekly-row"); j < 0 || !strings.Contains(seg[:j+1800], "data-weekly-link") || !strings.Contains(seg, "MP1") {
+		t.Fatal("미매칭 항목에 「사업 연결」 버튼이 없다")
+	}
+	if !strings.Contains(body, "weekly_link_modal") && !strings.Contains(body, "data-weekly-link-modal") && !strings.Contains(body, "weekly-link.js") {
+		t.Fatal("사업 연결 창·스크립트가 없다")
+	}
+	// 연결하면 pending 이 꺼진다
+	if _, _, err := v.h.Stats.wbRepo.SetTaskProject("O03", "MP1", "WP-A"); err != nil {
+		t.Fatal(err)
+	}
+	var pending int
+	_ = v.db.QueryRow(`SELECT COALESCE(project_match_pending,0) FROM work_tasks WHERE task_id='MP1'`).Scan(&pending)
+	if pending != 0 {
+		t.Fatalf("사업을 연결했는데 미매칭 표시가 남았다 %d", pending)
+	}
+}

@@ -99,6 +99,12 @@ func Test95_113_T2_PendingAndStartBlocked(t *testing.T) {
 	if !strings.Contains(show, "사업명 매칭 필요") {
 		t.Fatal("배지 없음")
 	}
+	// 95-227: 「사업 매칭」 칸은 「나중에 매칭」이 꺼진 채(= 사업 목록이 보이는 상태)로 시작한다.
+	if i := strings.Index(show, "match-project"); i < 0 || !strings.Contains(show[i:], "&#34;Pending&#34;:false") {
+		t.Fatal("사업 매칭 칸이 「나중에 매칭」 켜짐으로 시작해 사업 목록이 숨겨진다")
+	} else if k := strings.Index(show[i:], "data-match-project-submit"); k < 0 || strings.Index(show[i:], "&#34;Pending&#34;:false") > k {
+		t.Fatal("사업 매칭 칸의 선택기 설정이 버튼보다 앞에 있어야 한다")
+	}
 	start := doFormJSONWith(t, e, "/workboard/tasks/"+tk.TaskID+"/live/start", url.Values{"live_json": {"1"}, "live_at": {day + " 09:00"}}, ck)
 	if start.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("시작 거절 %d %s", start.Code, start.Body.String())
