@@ -69,7 +69,7 @@ func (v env190) do(t *testing.T, method, path string, form url.Values, ck *http.
 	return rec
 }
 
-const w190 = "/stats/company-weekly?week=2026-10-19&org=O03"
+const w190 = "/stats/company-weekly?week=2026-10-26&org=O03"
 
 func TestHTTP95_190_DefaultEditWhenDraft(t *testing.T) {
 	v := setup190(t, true)
@@ -94,7 +94,7 @@ func TestHTTP95_190_DefaultEditWhenDraft(t *testing.T) {
 		}
 	}
 	// 확정되면 기본은 읽기, edit=1 로 열 수 있다
-	if r := v.do(t, "POST", "/stats/company-weekly/ui-confirm", url.Values{"week": {"2026-10-19"}, "org": {"O03"}}, oa); r.Code != http.StatusSeeOther {
+	if r := v.do(t, "POST", "/stats/company-weekly/ui-confirm", url.Values{"week": {"2026-10-26"}, "org": {"O03"}}, oa); r.Code != http.StatusSeeOther {
 		t.Fatalf("확정 %d", r.Code)
 	}
 	body = v.do(t, "GET", w190, nil, oa).Body.String()
@@ -130,7 +130,7 @@ func TestHTTP95_190_NavLinksAndSaveKeepEdit(t *testing.T) {
 	if !regexp.MustCompile(`(?s)data-weekly-form.*?name="edit" value="1"`).MatchString(body) {
 		t.Fatal("저장 폼에 edit=1 이 없다")
 	}
-	form := url.Values{"week": {"2026-10-19"}, "org": {"O03"}, "edit": {"1"}, "touch_" + v.key: {"1"}, "done_" + v.key: {"점검 완료"}, "plan_" + v.key: {"설치 예정"}}
+	form := url.Values{"week": {"2026-10-26"}, "org": {"O03"}, "edit": {"1"}, "touch_" + v.key: {"1"}, "done_" + v.key: {"점검 완료"}, "plan_" + v.key: {"설치 예정"}}
 	r := v.do(t, "POST", "/stats/company-weekly/save", form, oa)
 	if r.Code != http.StatusSeeOther || !strings.Contains(r.Header().Get("Location"), "edit=1") {
 		t.Fatalf("저장 뒤 편집 유지 %d %s", r.Code, r.Header().Get("Location"))
@@ -156,7 +156,7 @@ func TestHTTP95_190_NoLinesNotice(t *testing.T) {
 		t.Fatal("줄이 없는데 저장 막대")
 	}
 	// 보고서는 있는데 줄이 없는 상태에서 edit=1 → 넣을 줄 없음 안내. 95-211 규칙 R: 팀 전체 입력칸·저장 막대·다시 집계도 함께 있다
-	if r := v.do(t, "POST", "/stats/company-weekly/ui-confirm", url.Values{"week": {"2026-10-19"}, "org": {"O03"}}, oa); r.Code != http.StatusSeeOther {
+	if r := v.do(t, "POST", "/stats/company-weekly/ui-confirm", url.Values{"week": {"2026-10-26"}, "org": {"O03"}}, oa); r.Code != http.StatusSeeOther {
 		t.Fatalf("확정 %d", r.Code)
 	}
 	b := v.do(t, "GET", w190+"&edit=1", nil, oa).Body.String()
@@ -171,15 +171,15 @@ func TestHTTP95_190_NoLinesNotice(t *testing.T) {
 func TestHTTP95_190_ExportExcelAndHWPX(t *testing.T) {
 	v := setup190(t, true)
 	oa := jwtCookieOrg(t, model.RoleOrgAdmin, "O03")
-	form := url.Values{"week": {"2026-10-19"}, "org": {"O03"}, "touch_" + v.key: {"1"}, "done_" + v.key: {"금주 점검 1건"}, "plan_" + v.key: {"차주 설치"}}
+	form := url.Values{"week": {"2026-10-26"}, "org": {"O03"}, "touch_" + v.key: {"1"}, "done_" + v.key: {"금주 점검 1건"}, "plan_" + v.key: {"차주 설치"}}
 	if r := v.do(t, "POST", "/stats/company-weekly/save", form, oa); r.Code != http.StatusSeeOther {
 		t.Fatalf("저장 %d", r.Code)
 	}
-	x := v.do(t, "GET", "/stats/company-weekly/export?week=2026-10-19&org=O03&scope=team", nil, oa)
+	x := v.do(t, "GET", "/stats/company-weekly/export?week=2026-10-26&org=O03&scope=team", nil, oa)
 	if x.Code != 200 || !strings.Contains(x.Header().Get("Content-Type"), "spreadsheetml") {
 		t.Fatalf("엑셀 %d %s", x.Code, x.Header().Get("Content-Type"))
 	}
-	h := v.do(t, "GET", "/stats/company-weekly/export-hwpx?week=2026-10-19&org=O03&scope=team", nil, oa)
+	h := v.do(t, "GET", "/stats/company-weekly/export-hwpx?week=2026-10-26&org=O03&scope=team", nil, oa)
 	if h.Code != 200 {
 		t.Fatalf("HWPX %d %s", h.Code, h.Body.String())
 	}
@@ -205,15 +205,15 @@ func TestHTTP95_190_ExportExcelAndHWPX(t *testing.T) {
 		}
 	}
 	// 타 조직 / 전사 통합 권한 / 팀원
-	if r := v.do(t, "GET", "/stats/company-weekly/export-hwpx?week=2026-10-19&org=O01&scope=team", nil, oa); r.Code != http.StatusForbidden && r.Code != http.StatusNotFound {
+	if r := v.do(t, "GET", "/stats/company-weekly/export-hwpx?week=2026-10-26&org=O01&scope=team", nil, oa); r.Code != http.StatusForbidden && r.Code != http.StatusNotFound {
 		t.Fatalf("타 조직 HWPX %d", r.Code)
 	}
-	if r := v.do(t, "GET", "/stats/company-weekly/export-hwpx?week=2026-10-19&org=O03&scope=all", nil, oa); r.Code != http.StatusForbidden {
+	if r := v.do(t, "GET", "/stats/company-weekly/export-hwpx?week=2026-10-26&org=O03&scope=all", nil, oa); r.Code != http.StatusForbidden {
 		t.Fatalf("전사 통합 HWPX 권한 %d", r.Code)
 	}
 	// 줄이 하나도 없으면 오류 안내로 돌아온다(빈 파일을 내려주지 않는다)
 	v2 := setup190(t, false)
-	e := v2.do(t, "GET", "/stats/company-weekly/export-hwpx?week=2026-10-19&org=O03&scope=team", nil, oa)
+	e := v2.do(t, "GET", "/stats/company-weekly/export-hwpx?week=2026-10-26&org=O03&scope=team", nil, oa)
 	if e.Code != http.StatusSeeOther || !strings.Contains(e.Header().Get("Location"), "err=") {
 		t.Fatalf("빈 보고서 %d %s", e.Code, e.Header().Get("Location"))
 	}

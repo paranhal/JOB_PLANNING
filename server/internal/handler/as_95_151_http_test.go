@@ -302,7 +302,7 @@ func Test95_151_T5_MeetingAndWeekly(t *testing.T) {
 			1,'completed','도서관장','점검',?, datetime('now'), datetime('now'))`, org); err != nil {
 		t.Fatal(err)
 	}
-	weekRec := doAS151Get(t, e, "/stats/company-weekly?week=2026-10-19&org="+org, ck)
+	weekRec := doAS151Get(t, e, "/stats/company-weekly?week=2026-10-26&org="+org, ck)
 	week := weekRec.Body.String()
 	if !strings.Contains(week, `data-as-project-link="1"`) && !strings.Contains(week, "/as/R151-w/action#project") {
 		t.Fatalf("주간 사업 연결 링크 없음 code=%d hasID=%v unassigned=%v canwrite=%v",
@@ -311,7 +311,7 @@ func Test95_151_T5_MeetingAndWeekly(t *testing.T) {
 			strings.Contains(week, "data-weekly-link"))
 	}
 	link := doAS151Form(t, e, "/stats/company-weekly/tasks/project", url.Values{
-		"item": {"as_receipt:R151-m2"}, "project_id": {"WP-B"}, "org": {org}, "week": {"2026-10-19"},
+		"item": {"as_receipt:R151-m2"}, "project_id": {"WP-B"}, "org": {org}, "week": {"2026-10-26"},
 	}, ck)
 	if link.Code != http.StatusSeeOther {
 		t.Fatalf("주간 연결 %d %s", link.Code, link.Body.String())

@@ -302,6 +302,7 @@ func (p *boardPage) tplData(c echo.Context) map[string]interface{} {
 		"ProjectN":        p.ProjectN,
 		"ItemN":           p.ItemN,
 		"CancelledN":      p.CancelledN,
+		"WeeklyWeek":      weeklyWeekForBoard(p.From),
 		"SchedN":          p.SchedN,
 		"Mnt":             p.Mnt,
 		"Leaves":          p.Leaves,
@@ -808,4 +809,13 @@ func countCancelledBoardItems(items []model.WorkListItem) int {
 		}
 	}
 	return n
+}
+
+// weeklyWeekForBoard 업무 회의 범위 시작일이 속한 주의 「회의일」(= 그 다음 월요일). 주간 업무 보고서의 선택값이다.
+func weeklyWeekForBoard(from string) string {
+	t, err := time.ParseInLocation("2006-01-02", strings.TrimSpace(from), time.Local)
+	if err != nil {
+		return ""
+	}
+	return model.CalendarMonday(t).AddDate(0, 0, 7).Format("2006-01-02")
 }

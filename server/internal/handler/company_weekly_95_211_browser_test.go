@@ -32,11 +32,11 @@ func Test95_211_BrowserTeamBox(t *testing.T) {
 			v := setup190(t, s.cards)
 			oa := jwtCookieOrg(t, model.RoleOrgAdmin, "O03")
 			// 보고서를 만들어 둔다(팀 전체는 비어 있음)
-			if r := v.do(t, "POST", "/stats/company-weekly/save", url.Values{"week": {"2026-10-19"}, "org": {"O03"}, "touch_team": {"1"}}, oa); r.Code != http.StatusSeeOther {
+			if r := v.do(t, "POST", "/stats/company-weekly/save", url.Values{"week": {"2026-10-26"}, "org": {"O03"}, "touch_team": {"1"}}, oa); r.Code != http.StatusSeeOther {
 				t.Fatalf("저장 %d", r.Code)
 			}
 			if s.confirm {
-				if r := v.do(t, "POST", "/stats/company-weekly/ui-confirm", url.Values{"week": {"2026-10-19"}, "org": {"O03"}}, oa); r.Code != http.StatusSeeOther {
+				if r := v.do(t, "POST", "/stats/company-weekly/ui-confirm", url.Values{"week": {"2026-10-26"}, "org": {"O03"}}, oa); r.Code != http.StatusSeeOther {
 					t.Fatalf("확정 %d", r.Code)
 				}
 			}

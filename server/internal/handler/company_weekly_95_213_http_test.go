@@ -35,7 +35,7 @@ func TestHTTP95_213_ScreenExcelHWPXSameLines(t *testing.T) {
 		t.Fatalf("차주:\n%s", plan)
 	}
 	body := v.do(t, "GET", w205+"&edit=0", nil, oa).Body.String()
-	x := v.do(t, "GET", "/stats/company-weekly/export?week=2026-10-19&org=O03&scope=team", nil, oa)
+	x := v.do(t, "GET", "/stats/company-weekly/export?week=2026-10-26&org=O03&scope=team", nil, oa)
 	f, err := excelize.OpenReader(bytes.NewReader(x.Body.Bytes()))
 	if err != nil {
 		t.Fatal(err)
@@ -46,7 +46,7 @@ func TestHTTP95_213_ScreenExcelHWPXSameLines(t *testing.T) {
 	for _, r := range rows {
 		xl += strings.Join(r, "|") + "\n"
 	}
-	sec := zipSection205(t, v.do(t, "GET", "/stats/company-weekly/export-hwpx?week=2026-10-19&org=O03&scope=team", nil, oa).Body.Bytes())
+	sec := zipSection205(t, v.do(t, "GET", "/stats/company-weekly/export-hwpx?week=2026-10-26&org=O03&scope=team", nil, oa).Body.Bytes())
 	for _, w := range append(wantDone, wantPlan) {
 		if !strings.Contains(body, w) || !strings.Contains(xl, w) || !strings.Contains(sec, w) {
 			t.Fatalf("화면·엑셀·HWPX 불일치 %q 화면=%v 엑셀=%v hwpx=%v", w, strings.Contains(body, w), strings.Contains(xl, w), strings.Contains(sec, w))

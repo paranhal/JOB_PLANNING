@@ -19,7 +19,7 @@ import (
 
 func (v env190) saveTeam(t *testing.T, ck *http.Cookie, done, plan string, extra url.Values) *http.Cookie {
 	t.Helper()
-	form := url.Values{"week": {"2026-10-19"}, "org": {"O03"}, "edit": {"1"}, "touch_team": {"1"}, "team_done": {done}, "team_plan": {plan}}
+	form := url.Values{"week": {"2026-10-26"}, "org": {"O03"}, "edit": {"1"}, "touch_team": {"1"}, "team_done": {done}, "team_plan": {plan}}
 	for k, vs := range extra {
 		form[k] = vs
 	}
@@ -52,10 +52,10 @@ func TestHTTP95_192_TeamFieldsSavedAndProgressFormGone(t *testing.T) {
 		t.Fatal("읽기 모드에 팀 전체가 없다")
 	}
 	// 다른 저장 경로(진행율 저장 /progress, 사업 행 저장)를 거쳐도 팀 전체가 사라지지 않는다
-	if r := v.do(t, "POST", "/stats/company-weekly/progress", url.Values{"week": {"2026-10-19"}, "org": {"O03"}, "done": {"1"}, "total": {"4"}, "cycle": {"반기"}}, oa); r.Code != http.StatusSeeOther {
+	if r := v.do(t, "POST", "/stats/company-weekly/progress", url.Values{"week": {"2026-10-26"}, "org": {"O03"}, "done": {"1"}, "total": {"4"}, "cycle": {"반기"}}, oa); r.Code != http.StatusSeeOther {
 		t.Fatalf("진행율 저장 경로(남겨 둠) %d", r.Code)
 	}
-	v.do(t, "POST", "/stats/company-weekly/save", url.Values{"week": {"2026-10-19"}, "org": {"O03"}, "touch_" + v.key: {"1"}, "done_" + v.key: {"행 금주"}}, oa)
+	v.do(t, "POST", "/stats/company-weekly/save", url.Values{"week": {"2026-10-26"}, "org": {"O03"}, "touch_" + v.key: {"1"}, "done_" + v.key: {"행 금주"}}, oa)
 	saved, _ := v.h.Stats.repo.GetCompanyWeeklyReport("O03", "2026-10-26")
 	doc := repository.ParseCompanyWeeklyDoc(saved.ContentJSON)
 	if len(doc.TeamDone) != 2 || len(doc.TeamPlan) != 1 || doc.Progress == nil || doc.Progress.Done == nil || *doc.Progress.Done != 1 {
@@ -67,7 +67,7 @@ func TestHTTP95_192_ConfirmedTeamEditBackToDraft(t *testing.T) {
 	v := setup190(t, true)
 	oa := jwtCookieOrg(t, model.RoleOrgAdmin, "O03")
 	v.saveTeam(t, oa, "팀 금주", "팀 차주", url.Values{"touch_" + v.key: {"1"}, "done_" + v.key: {"행 금주"}, "need_" + v.key: {"지원1"}})
-	if r := v.do(t, "POST", "/stats/company-weekly/ui-confirm", url.Values{"week": {"2026-10-19"}, "org": {"O03"}}, oa); r.Code != http.StatusSeeOther {
+	if r := v.do(t, "POST", "/stats/company-weekly/ui-confirm", url.Values{"week": {"2026-10-26"}, "org": {"O03"}}, oa); r.Code != http.StatusSeeOther {
 		t.Fatalf("확정 %d", r.Code)
 	}
 	status := func() string {
@@ -94,7 +94,7 @@ func TestHTTP95_192_ExcelAndHWPXTeamFirst(t *testing.T) {
 	v := setup190(t, true)
 	oa := jwtCookieOrg(t, model.RoleOrgAdmin, "O03")
 	v.saveTeam(t, oa, "팀 금주 A", "팀 차주 B", url.Values{"touch_" + v.key: {"1"}, "done_" + v.key: {"행 금주"}, "plan_" + v.key: {"행 차주"}})
-	x := v.do(t, "GET", "/stats/company-weekly/export?week=2026-10-19&org=O03&scope=team", nil, oa)
+	x := v.do(t, "GET", "/stats/company-weekly/export?week=2026-10-26&org=O03&scope=team", nil, oa)
 	f, err := excelize.OpenReader(bytes.NewReader(x.Body.Bytes()))
 	if err != nil {
 		t.Fatal(err)
@@ -111,7 +111,7 @@ func TestHTTP95_192_ExcelAndHWPXTeamFirst(t *testing.T) {
 	if !strings.Contains(strings.Join(rows[2], "|"), "시험 사업") {
 		t.Fatalf("그 다음 행이 사업이 아니다: %v", rows[2])
 	}
-	h := v.do(t, "GET", "/stats/company-weekly/export-hwpx?week=2026-10-19&org=O03&scope=team", nil, oa)
+	h := v.do(t, "GET", "/stats/company-weekly/export-hwpx?week=2026-10-26&org=O03&scope=team", nil, oa)
 	zr, err := zip.NewReader(bytes.NewReader(h.Body.Bytes()), int64(h.Body.Len()))
 	if err != nil {
 		t.Fatal(err)
@@ -132,7 +132,7 @@ func TestHTTP95_192_ExcelAndHWPXTeamFirst(t *testing.T) {
 	// 팀 전체만 있고 사업 줄이 없어도 내보낼 수 있다
 	v2 := setup190(t, false)
 	v2.saveTeam(t, oa, "팀만 금주", "팀만 차주", nil)
-	if r := v2.do(t, "GET", "/stats/company-weekly/export-hwpx?week=2026-10-19&org=O03&scope=team", nil, oa); r.Code != 200 {
+	if r := v2.do(t, "GET", "/stats/company-weekly/export-hwpx?week=2026-10-26&org=O03&scope=team", nil, oa); r.Code != 200 {
 		t.Fatalf("팀 전체만 있는 HWPX %d %s", r.Code, r.Body.String())
 	}
 }

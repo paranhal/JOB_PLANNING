@@ -63,7 +63,7 @@ func TestWeeklyUnassignedHTTPAddLinkIsolate(t *testing.T) {
 	h := New(db)
 	mountWeekly28(e, h)
 
-	form := url.Values{"project_id": {"WP-A", "WP-B"}, "week": {"2026-08-10"}, "org": {"O03"}}
+	form := url.Values{"project_id": {"WP-A", "WP-B"}, "week": {"2026-08-17"}, "org": {"O03"}}
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/stats/company-weekly/rows/from-projects", strings.NewReader(form.Encode()))
 	req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationForm)
@@ -124,7 +124,7 @@ func TestWeeklyUnassignedHTTPAddLinkIsolate(t *testing.T) {
 
 	link := httptest.NewRecorder()
 	lreq := httptest.NewRequest(http.MethodPost, "/stats/company-weekly/tasks/project", strings.NewReader(url.Values{
-		"task_id": {"T-NP", "T-NP2"}, "project_id": {"WP-P1"}, "org": {"O03"}, "week": {"2026-08-10"},
+		"task_id": {"T-NP", "T-NP2"}, "project_id": {"WP-P1"}, "org": {"O03"}, "week": {"2026-08-17"},
 	}.Encode()))
 	lreq.Header.Set(echo.HeaderContentType, echo.MIMEApplicationForm)
 	lreq.AddCookie(jwtCookieOrg(t, model.RoleOrgAdmin, "O03"))
@@ -175,7 +175,7 @@ func TestWeeklyUnassignedHTTPAddLinkIsolate(t *testing.T) {
 	}
 
 	get := httptest.NewRecorder()
-	greq := httptest.NewRequest(http.MethodGet, "/stats/company-weekly?week=2026-08-10&org=O03", nil)
+	greq := httptest.NewRequest(http.MethodGet, "/stats/company-weekly?week=2026-08-17&org=O03", nil)
 	greq.AddCookie(jwtCookieOrg(t, model.RoleOrgAdmin, "O03"))
 	e.ServeHTTP(get, greq)
 	if get.Code != 200 {

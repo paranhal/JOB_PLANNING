@@ -88,7 +88,7 @@ func (h *StatsHandler) ShowWeeklyReport(c echo.Context) error {
 	}
 	needOrg := orgID == "" || orgID == repository.OrgAll
 	v := weeklyReportView{
-		Week: week, WeekInfo: repository.WeekInfoOf(week), NeedOrg: needOrg,
+		Week: week, WeekInfo: repository.WeekInfoOf(week.AddDate(0, 0, -7)), NeedOrg: needOrg,
 	}
 	tabs, teamsN, cardsN := weeklyTabs(h, orgs, week)
 	v.Tabs, v.VisibleTeams, v.VisibleCards = tabs, teamsN, cardsN

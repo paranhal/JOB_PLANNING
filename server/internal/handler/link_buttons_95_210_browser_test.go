@@ -98,7 +98,7 @@ func Test95_210_BrowserLinkButtons(t *testing.T) {
 		{Name: "sales-dashboard", Path: "/sales/dashboard", Texts: []string{"기술 대시보드 보기", "전체 보기", "계약으로 전환"}, Click: true},
 		{Name: "sales-new", Path: "/sales/new", Texts: []string{"빠른 견적"}},
 		{Name: "stats-reports", Path: "/stats/reports", Texts: []string{"행 관리"}},
-		{Name: "weekly-report", Path: "/stats/company-weekly?week=2026-10-19&org=O01", Texts: []string{"행 관리", "다른 출력물", "예전 화면으로"}, Shot820: true},
+		{Name: "weekly-report", Path: "/stats/company-weekly?week=2026-10-26&org=O01", Texts: []string{"행 관리", "다른 출력물", "예전 화면으로"}, Shot820: true},
 		{Name: "customer-tab-as", Path: "/customers/C210", Pre: "AS 이력", Texts: []string{"AS 접수하기"}},
 		{Name: "customer-tab-assets", Path: "/customers/C210", Pre: "설치자산", Texts: []string{"첫 자산 등록하기"}},
 		{Name: "customer-tab-contacts", Path: "/customers/C210", Pre: "담당자", Texts: []string{"첫 담당자 등록하기"}},

@@ -5,7 +5,7 @@ import path from 'node:path';
 const require = createRequire(import.meta.url);
 const base = process.env.BASE_URL, cookie = process.env.AUTH_COOKIE, KEYS = (process.env.ROW_KEYS || '').split(',');
 const shotDir = process.env.SCREENSHOT_DIR || '.';
-const W = '/stats/company-weekly?week=2026-10-19&org=O03';
+const W = '/stats/company-weekly?week=2026-10-26&org=O03';
 if (!base || !cookie || !KEYS[0]) { console.error('env'); process.exit(1); }
 async function launch() {
   const { chromium } = require('playwright'); let last = null;
@@ -49,10 +49,10 @@ for (const [label, vp] of [['1440', { width: 1440, height: 900 }], ['820', { wid
     ok((await bar.locator('[data-weekly-dirty-msg]').innerText()).includes('저장하지 않은 수정'), '수정 표시');
     let seen = null;
     page.once('dialog', async (d) => { seen = d.type(); await d.dismiss(); });
-    await page.locator('a[href*="week=2026-10-12"]').first().click({ noWaitAfter: true }).catch(() => {});
+    await page.locator('a[href*="week=2026-10-19"]').first().click({ noWaitAfter: true }).catch(() => {});
     await page.waitForTimeout(500);
     ok(seen === 'beforeunload', '이동 확인(beforeunload)이 뜨지 않았다', seen);
-    ok(page.url().includes('week=2026-10-19'), '이동 확인을 취소했는데 이동했다 ' + page.url());
+    ok(page.url().includes('week=2026-10-26'), '이동 확인을 취소했는데 이동했다 ' + page.url());
     // 저장 → 같은 화면(편집 유지), 내용 유지, 막대 문구 초기화
     await Promise.all([page.waitForURL(/edit=1/), page.locator('[data-weekly-save]').click()]);
     await page.waitForLoadState('load');
@@ -61,9 +61,9 @@ for (const [label, vp] of [['1440', { width: 1440, height: 900 }], ['820', { wid
     ok((await page.locator('[data-weekly-dirty-msg]').innerText()).includes('수정한 내용이 없습니다'), '저장 뒤 문구');
     await page.screenshot({ path: path.join(shotDir, '95-190-edit-1440.png') });
     // 저장 뒤에는 이동 확인이 없다 → 이전 주로 가고, 편집 모드(기본)가 유지된다
-    await page.locator('a[href*="week=2026-10-12"]').first().click();
+    await page.locator('a[href*="week=2026-10-19"]').first().click();
     await page.waitForLoadState('load');
-    ok(page.url().includes('week=2026-10-12'), '주차 이동 실패 ' + page.url());
+    ok(page.url().includes('week=2026-10-19'), '주차 이동 실패 ' + page.url());
     // 이번 주 보고 줄이 없는 주차: 편집 안 열려도 오류 없이 열림
     await page.goto(base + W, { waitUntil: 'load' });
     // 저장 메뉴: 엑셀·HWPX
@@ -82,7 +82,7 @@ for (const [label, vp] of [['1440', { width: 1440, height: 900 }], ['820', { wid
     await page.waitForLoadState('load');
     ok(await page.locator('[data-weekly-form]').count() === 0, '편집 끝내기 후에도 편집');
     ok(page.url().includes('edit=0'), 'edit=0 이 아님 ' + page.url());
-    await page.locator('a[data-weekly-nav], a[href*="week=2026-10-12"]').first().click();
+    await page.locator('a[data-weekly-nav], a[href*="week=2026-10-19"]').first().click();
     await page.waitForLoadState('load');
     ok(page.url().includes('edit=0') && await page.locator('[data-weekly-form]').count() === 0, '읽기 모드가 이동 때 이어지지 않는다 ' + page.url());
   } else {

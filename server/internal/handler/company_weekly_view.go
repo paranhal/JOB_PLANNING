@@ -131,8 +131,10 @@ func buildWeeklyClose(weekMon time.Time, doc repository.CompanyWeeklyDoc, canEdi
 	return v
 }
 
-func companyWeeklyAnchor(weekMon time.Time) time.Time {
-	return repository.WeekInfoOf(weekMon).Monday.AddDate(0, 0, 7)
+// companyWeeklyAnchor 95-227: 화면에서 고르는 값은 회의일(월요일)이다. 저장 키(week_anchor)도 같은 날짜.
+// 실적 기간은 그 전주 월~일(ReportPeriodFor).
+func companyWeeklyAnchor(meetingMon time.Time) time.Time {
+	return repository.WeekInfoOf(meetingMon).Monday
 }
 
 func parseWeekMonday(s string, now time.Time) time.Time {
@@ -140,16 +142,19 @@ func parseWeekMonday(s string, now time.Time) time.Time {
 	if t, err := time.ParseInLocation("2006-01-02", strings.TrimSpace(s), loc); err == nil {
 		return repository.WeekInfoOf(t).Monday
 	}
-	// 95-227: 기본 선택 = 다가오는 회의일(월)의 전주(실적 주). 금요일 11/27 → 11/23 주, 회의 당일 월요일 11/30 → 11/23 주.
-	return repository.WeekInfoOf(reportMeetingMonday(now).AddDate(0, 0, -7)).Monday
+	// 95-227: 기본 선택 = 다가오는 회의일(월). 금요일 11/27 → 11/30, 회의 당일 월요일 11/30 → 11/30.
+	return repository.WeekInfoOf(reportMeetingMonday(now)).Monday
 }
 
 func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon time.Time, canEdit bool) (weeklyReportView, error) {
-	wi := repository.WeekInfoOf(weekMon)
-	weekMon = wi.Monday
-	anchor := companyWeeklyAnchor(weekMon)
+	// 95-227: weekMon 은 회의일(월). 실적 주 = 그 전주(actualMon). 마감·정기점검 누적·내보내기 제목은 실적 주 기준.
+	meetMon := repository.WeekInfoOf(weekMon).Monday
+	anchor := companyWeeklyAnchor(meetMon)
+	actualMon := meetMon.AddDate(0, 0, -7)
+	wi := repository.WeekInfoOf(actualMon)
+	weekMon = meetMon
 	v := weeklyReportView{
-		Week: weekMon, WeekInfo: wi, Anchor: anchor, OrgID: orgID,
+		Week: meetMon, WeekInfo: wi, Anchor: anchor, OrgID: orgID,
 		CanEdit: canEdit, CanConfirm: canEdit,
 		ProgressMode:  repository.WeeklyProgressModeManual,
 		ProgressCycle: "반기",
@@ -176,7 +181,7 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 		v.Status = repository.CompanyWeeklyStatusDraft
 	}
 	v.Draft = draft
-	v.Close = buildWeeklyClose(weekMon, doc, canEdit, weeklyNow())
+	v.Close = buildWeeklyClose(actualMon, doc, canEdit, weeklyNow())
 	v.Progress = doc.Progress
 	v.TeamDone, v.TeamPlan = doc.TeamDone, doc.TeamPlan
 	v.TeamDoneText = repository.JoinWeeklyLines(doc.TeamDone)
@@ -304,7 +309,7 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 	v.Cards = cards
 	v.NeedSalesRow = !hasTech
 
-	mntHint, mntEmpty, mntWarn, src := weeklyProgressHint(repo, orgID, weekMon, v.ProgressMode, v.ProgressCycle, v.Progress, mntDone)
+	mntHint, mntEmpty, mntWarn, src := weeklyProgressHint(repo, orgID, actualMon, v.ProgressMode, v.ProgressCycle, v.Progress, mntDone)
 	v.KPI = []weeklyReportKPI{
 		{Label: "정기점검", Value: fmt.Sprintf("%d건", mntDone), Hint: mntHint, Mnt: true, Auto: v.ProgressMode == repository.WeeklyProgressModeAuto, Empty: mntEmpty, Warn: mntWarn, Source: src},
 		{Label: "A/S 처리", Value: fmt.Sprintf("%d건", asDone), Hint: asHint(asDone, projN)},

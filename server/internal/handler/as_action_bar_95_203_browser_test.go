@@ -64,7 +64,7 @@ func screens203() []screen203 {
 		{"AS 조치 저장", "/as/R201/action", `#as-action-bar button[type=submit]`, true},
 		{"작업 조치 저장", "/workboard/tasks/TP203/action", `#pw-action-submit`, false},
 		{"AS 접수 폼(접수 등록)", "/as/new", `#as-submit-btn`, false},
-		{"주간보고 저장 막대", "/stats/company-weekly?week=2026-10-19&org=O01&edit=1", `[data-weekly-save]`, false},
+		{"주간보고 저장 막대", "/stats/company-weekly?week=2026-10-26&org=O01&edit=1", `[data-weekly-save]`, false},
 	}
 }
 
@@ -126,7 +126,7 @@ func cases203() []case203 {
 		{"작업 조치 저장", "/workboard/tasks/TP203/action", `#pw-action-submit`, all, "work-action", "#as-action-main", "#as-action-bar", true, 852, 888},
 		{"AS 접수 폼", "/as/new", `#as-submit-btn`, all, "as-form", "#as-form-root", "[data-as-form-bar]", true, 850, 888},
 		// 가려지지 않던 화면: 회귀 없음 확인
-		{"주간보고 저장 막대", "/stats/company-weekly?week=2026-10-19&org=O01&edit=1", `[data-weekly-save]`, narrow, "", "", "", false, 0, 0},
+		{"주간보고 저장 막대", "/stats/company-weekly?week=2026-10-26&org=O01&edit=1", `[data-weekly-save]`, narrow, "", "", "", false, 0, 0},
 	}
 }
 

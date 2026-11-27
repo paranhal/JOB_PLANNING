@@ -21,7 +21,7 @@ import (
 // 95-205: 연속·반복 업무 1줄 축약(기간 표시) · 같은 문구 중복 제거 · 「## ##」 이중 접두.
 // 주(週) 2026-10-19 → 금주 추진내역 10/19~10/25, 차주 추진계획 10/26~11/1.
 
-const w205 = "/stats/company-weekly?week=2026-10-19&org=O03"
+const w205 = "/stats/company-weekly?week=2026-10-26&org=O03"
 
 func setup205(t *testing.T) env190 {
 	t.Helper()
@@ -71,7 +71,7 @@ func setup205(t *testing.T) env190 {
 
 func (v env190) view205(t *testing.T) weeklyReportView {
 	t.Helper()
-	wk := time.Date(2026, 10, 19, 0, 0, 0, 0, time.Local)
+	wk := time.Date(2026, 10, 26, 0, 0, 0, 0, time.Local) // 회의일
 	view, err := buildWeeklyReportView(v.h.Stats.repo, "O03", wk, true)
 	if err != nil {
 		t.Fatal(err)
@@ -128,7 +128,7 @@ func TestHTTP95_205_ScreenExcelHWPXSameLines(t *testing.T) {
 		t.Fatalf("화면 줄 수 오류: 이월 %d", strings.Count(body, "신구대조표 작성 3회(이월)"))
 	}
 	// 엑셀
-	x := v.do(t, "GET", "/stats/company-weekly/export?week=2026-10-19&org=O03&scope=team", nil, oa)
+	x := v.do(t, "GET", "/stats/company-weekly/export?week=2026-10-26&org=O03&scope=team", nil, oa)
 	f, err := excelize.OpenReader(bytes.NewReader(x.Body.Bytes()))
 	if err != nil {
 		t.Fatal(err)
@@ -149,7 +149,7 @@ func TestHTTP95_205_ScreenExcelHWPXSameLines(t *testing.T) {
 		t.Fatalf("엑셀 줄 오류:\n%s", all)
 	}
 	// HWPX
-	h := v.do(t, "GET", "/stats/company-weekly/export-hwpx?week=2026-10-19&org=O03&scope=team", nil, oa)
+	h := v.do(t, "GET", "/stats/company-weekly/export-hwpx?week=2026-10-26&org=O03&scope=team", nil, oa)
 	sec := zipSection205(t, h.Body.Bytes())
 	if strings.Count(sec, "신구대조표 작성 3회(이월)") != 1 || !strings.Contains(sec, "제안서 작성(10/20~10/22)") {
 		t.Fatalf("HWPX 줄 오류 이월=%d", strings.Count(sec, "신구대조표 작성 3회(이월)"))
@@ -185,7 +185,7 @@ func TestHTTP95_205_ReaggregateKeepsManualAndHidden(t *testing.T) {
 	oa := jwtCookieOrg(t, model.RoleOrgAdmin, "O03")
 	save := func(extra url.Values) {
 		t.Helper()
-		form := url.Values{"week": {"2026-10-19"}, "org": {"O03"}, "edit": {"1"}}
+		form := url.Values{"week": {"2026-10-26"}, "org": {"O03"}, "edit": {"1"}}
 		for k, vs := range extra {
 			form[k] = vs
 		}

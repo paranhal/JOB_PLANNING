@@ -52,11 +52,11 @@ func TestWeeklyKPIClippedAndDedupedByProject95_227(t *testing.T) {
 		return as, len(v.Cards)
 	}
 	// 11/23 주(오늘 11/27): 11/25 완료 1건만, 두 행이어도 1건
-	if as, cards := kpi("2026-11-23"); as != 1 || cards != 2 {
-		t.Fatalf("11/23 주 AS=%d 카드=%d want 1/2", as, cards)
+	if as, cards := kpi("2026-11-30"); as != 1 || cards != 2 {
+		t.Fatalf("회의일 11/30(실적 11/23 주) AS=%d 카드=%d want 1/2", as, cards)
 	}
 	// 11/30 주(아직 시작 전): 11/30 완료 입력은 집계에서 빠져 0건
-	if as, _ := kpi("2026-11-30"); as != 0 {
+	if as, _ := kpi("2026-12-07"); as != 0 {
 		t.Fatalf("시작 전 주 AS=%d want 0", as)
 	}
 }

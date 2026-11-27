@@ -75,7 +75,7 @@ func TestVisitProjectLinkAndCompleteTable95_218(t *testing.T) {
 			return p
 		}
 		// ① 보고서에서 사업 연결
-		rec := v.do(t, "POST", "/stats/company-weekly/tasks/project", url.Values{"week": {"2026-10-19"}, "org": {"O03"}, "item": {"maintenance_visit:V1"}, "project_id": {c.linkTo}}, oa)
+		rec := v.do(t, "POST", "/stats/company-weekly/tasks/project", url.Values{"week": {"2026-10-26"}, "org": {"O03"}, "item": {"maintenance_visit:V1"}, "project_id": {c.linkTo}}, oa)
 		linked := rec.Code == 303 && pidOf("V1") == c.linkTo
 		if linked != c.wantLink {
 			t.Errorf("%s: 연결 허용=%v want %v (code=%d %s)", c.name, linked, c.wantLink, rec.Code, strings.TrimSpace(rec.Body.String()))

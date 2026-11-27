@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
 const base = process.env.BASE_URL, cookie = process.env.AUTH_COOKIE, shotDir = process.env.SCREENSHOT_DIR || '.';
-const W = '/stats/company-weekly?week=2026-10-19&org=O03';
+const W = '/stats/company-weekly?week=2026-10-26&org=O03';
 async function launch() {
   const { chromium } = require('playwright'); let last = null;
   for (const extra of [{ channel: 'chrome' }, {}]) { try { return await chromium.launch(Object.assign({ headless: true }, extra)); } catch (e) { last = e; } }

@@ -69,7 +69,7 @@ func Test95_146_T1T3T5_WeeklyStatBoxesHTML(t *testing.T) {
 
 	get := func(q string) string {
 		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodGet, "/stats/company-weekly?week=2026-08-10&org=O03"+q, nil)
+		req := httptest.NewRequest(http.MethodGet, "/stats/company-weekly?week=2026-08-17&org=O03"+q, nil)
 		req.AddCookie(ck)
 		e.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {

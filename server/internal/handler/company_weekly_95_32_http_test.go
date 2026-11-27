@@ -122,7 +122,7 @@ func TestWeeklyLinkASReceiptReproMissingTask(t *testing.T) {
 	mountWeekly28(e, h)
 
 	rec := postWeeklyLink(t, e, url.Values{
-		"task_id": {"AS-NP"}, "project_id": {"WP-P1"}, "org": {"O03"}, "week": {"2026-08-10"},
+		"task_id": {"AS-NP"}, "project_id": {"WP-P1"}, "org": {"O03"}, "week": {"2026-08-17"},
 	}, jwtCookieOrg(t, model.RoleOrgAdmin, "O03"))
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("code=%d body=%s", rec.Code, rec.Body.String())
@@ -232,7 +232,7 @@ func TestWeeklyLinkKindsAssigneeIsolateAndPopup(t *testing.T) {
 	// 95-151: 사업 연결은 조치 내용이 아니라서 완료 AS 도 잠금 해제 없이 연결된다(조치 화면과 같은 규칙).
 	asOK := postWeeklyLink(t, e, url.Values{
 		"kind": {"as_receipt"}, "id": {"AS-NP"}, "project_id": {"WP-P1"},
-		"org": {"O03"}, "week": {"2026-08-17"}, "assignee_keep": {"1"},
+		"org": {"O03"}, "week": {"2026-08-24"}, "assignee_keep": {"1"},
 	}, ck)
 	locAS, _ := url.QueryUnescape(asOK.Header().Get("Location"))
 	if asOK.Code != http.StatusSeeOther || !strings.Contains(locAS, "연결했습니다") {
@@ -256,7 +256,7 @@ func TestWeeklyLinkKindsAssigneeIsolateAndPopup(t *testing.T) {
 
 	taskOK := postWeeklyLink(t, e, url.Values{
 		"kind": {"work_task"}, "id": {"T-NP32"}, "project_id": {"WP-P1"},
-		"org": {"O03"}, "week": {"2026-08-17"}, "assignee_keep": {"1"},
+		"org": {"O03"}, "week": {"2026-08-24"}, "assignee_keep": {"1"},
 	}, ck)
 	if taskOK.Code != http.StatusSeeOther {
 		t.Fatalf("업무 %d", taskOK.Code)
@@ -268,7 +268,7 @@ func TestWeeklyLinkKindsAssigneeIsolateAndPopup(t *testing.T) {
 
 	mnt := postWeeklyLink(t, e, url.Values{
 		"item": {"maintenance_visit:V32"}, "project_id": {"WP-P1"},
-		"org": {"O03"}, "week": {"2026-08-17"},
+		"org": {"O03"}, "week": {"2026-08-24"},
 	}, ck)
 	locM, _ := url.QueryUnescape(mnt.Header().Get("Location"))
 	if mnt.Code != http.StatusSeeOther || !strings.Contains(locM, "연결했습니다") {
@@ -359,7 +359,7 @@ func TestWeeklyLinkKindsAssigneeIsolateAndPopup(t *testing.T) {
 
 	mix := postWeeklyLink(t, e, url.Values{
 		"item":       {"work_task:T-NP32", "as_receipt:AS-OPEN", "maintenance_visit:V32"},
-		"project_id": {"WP-P2"}, "org": {"O03"}, "week": {"2026-08-17"}, "assignee_keep": {"1"},
+		"project_id": {"WP-P2"}, "org": {"O03"}, "week": {"2026-08-24"}, "assignee_keep": {"1"},
 	}, ck)
 	locMix, _ := url.QueryUnescape(mix.Header().Get("Location"))
 	if mix.Code != http.StatusSeeOther {

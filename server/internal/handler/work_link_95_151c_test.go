@@ -35,7 +35,7 @@ func Test95_151C_WeeklyLinkCompletedTaskWithoutUnlock(t *testing.T) {
 
 	rec := postWeeklyLink(t, e, url.Values{
 		"kind": {"work_task"}, "id": {"T-NP32"}, "project_id": {"WP-P1"},
-		"org": {"O03"}, "week": {"2026-08-10"}, "assignee_keep": {"1"},
+		"org": {"O03"}, "week": {"2026-08-17"}, "assignee_keep": {"1"},
 	}, ck)
 	loc, _ := url.QueryUnescape(rec.Header().Get("Location"))
 	if rec.Code != http.StatusSeeOther || !strings.Contains(loc, "연결했습니다") || strings.Contains(loc, "잠금") {
@@ -51,7 +51,7 @@ func Test95_151C_WeeklyLinkCompletedTaskWithoutUnlock(t *testing.T) {
 	}
 	rec = postWeeklyLink(t, e, url.Values{
 		"kind": {"work_task"}, "id": {"T-NP32"}, "project_id": {"WP-P2"},
-		"org": {"O03"}, "week": {"2026-08-10"}, "assignee_keep": {"1"},
+		"org": {"O03"}, "week": {"2026-08-17"}, "assignee_keep": {"1"},
 	}, ck)
 	loc, _ = url.QueryUnescape(rec.Header().Get("Location"))
 	if rec.Code != http.StatusSeeOther || strings.Contains(loc, "잠금") {
@@ -63,7 +63,7 @@ func Test95_151C_WeeklyLinkCompletedTaskWithoutUnlock(t *testing.T) {
 	}
 	rec = postWeeklyLink(t, e, url.Values{
 		"kind": {"work_task"}, "id": {"T-NP32"}, "project_id": {"WP-P1"},
-		"org": {"O03"}, "week": {"2026-08-10"}, "assignee_keep": {"1"},
+		"org": {"O03"}, "week": {"2026-08-17"}, "assignee_keep": {"1"},
 	}, ck)
 	loc, _ = url.QueryUnescape(rec.Header().Get("Location"))
 	if strings.Contains(loc, "연결했습니다") {

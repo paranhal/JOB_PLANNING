@@ -57,7 +57,7 @@ func TestReportsPageStaysLegacyNoRedirect(t *testing.T) {
 	}
 
 	ui := httptest.NewRecorder()
-	ureq := httptest.NewRequest(http.MethodGet, "/stats/company-weekly?week=2026-10-19&org=O03", nil)
+	ureq := httptest.NewRequest(http.MethodGet, "/stats/company-weekly?week=2026-10-26&org=O03", nil)
 	ureq.AddCookie(ck)
 	e.ServeHTTP(ui, ureq)
 	if ui.Code != http.StatusOK {

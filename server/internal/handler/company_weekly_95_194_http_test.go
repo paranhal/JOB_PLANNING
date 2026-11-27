@@ -88,7 +88,7 @@ func TestHTTP95_194_SaveStillAcceptsHiddenProject(t *testing.T) {
 	v.e.POST("/stats/company-weekly/tasks/project", v.h.Stats.LinkWeeklyTasksProject, v.h.Auth.AuthMiddleware)
 	oa := jwtCookieOrg(t, model.RoleOrgAdmin, "O03")
 	r := v.do(t, "POST", "/stats/company-weekly/tasks/project", url.Values{
-		"item": {"work_task:T193-N"}, "project_id": {"WPT-SALES"}, "org": {"O03"}, "week": {"2026-10-19"},
+		"item": {"work_task:T193-N"}, "project_id": {"WPT-SALES"}, "org": {"O03"}, "week": {"2026-10-26"},
 	}, oa)
 	if r.Code != 303 {
 		t.Fatalf("숨은 사업(WP-011)으로 연결 %d %s", r.Code, r.Body.String())

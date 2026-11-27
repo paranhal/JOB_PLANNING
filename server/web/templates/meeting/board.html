@@ -26,7 +26,7 @@
   <div class="flex flex-wrap items-end justify-between gap-3">
     <div>
       <h1 class="text-xl font-bold text-ink">업무 회의</h1>
-      <p class="text-ui-sm text-ink-muted mt-1">{{.ScopeNote}} · {{.From}} ~ {{.To}} · <a class="btn btn-secondary btn-sm" href="/stats/company-weekly?week={{.From}}" data-board-to-weekly>같은 주 주간 업무 보고서</a></p>
+      <p class="text-ui-sm text-ink-muted mt-1">{{.ScopeNote}} · {{.From}} ~ {{.To}} · <a class="btn btn-secondary btn-sm" href="/stats/company-weekly?week={{.WeeklyWeek}}" data-board-to-weekly>같은 주 주간 업무 보고서</a></p>
       {{if .ReadOnly}}<p class="text-ui-sm text-ink-muted mt-1">조회 전용입니다. 이 화면에서 수정할 수 없습니다.</p>{{end}}
       <details class="mt-2 text-ui-xs text-ink-muted" data-board-vs-weekly>
         <summary class="cursor-pointer">주간 업무 보고서와 건수가 다른 이유</summary>

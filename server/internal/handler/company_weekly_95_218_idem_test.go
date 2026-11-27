@@ -16,7 +16,7 @@ import (
 var re218TA = regexp.MustCompile(`(?s)<textarea[^>]*name="((?:done|plan)_[^"]+)"[^>]*>(.*?)</textarea>`)
 
 func form218(body string) url.Values {
-	f := url.Values{"week": {"2026-10-19"}, "org": {"O03"}, "edit": {"1"}}
+	f := url.Values{"week": {"2026-10-26"}, "org": {"O03"}, "edit": {"1"}}
 	for _, m := range re218TA.FindAllStringSubmatch(body, -1) {
 		f.Set(m[1], strings.TrimLeft(html.UnescapeString(m[2]), "\n"))
 	}

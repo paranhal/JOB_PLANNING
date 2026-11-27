@@ -65,7 +65,7 @@ func TestHTTP95_212_CloseIndicator(t *testing.T) {
 		t.Fatal("읽기 전용은 마감 시각만, 다시 집계 안내 없음")
 	}
 	// 지난 주(마감 기록 없음)는 표시하지 않는다
-	body = v.do(t, "GET", "/stats/company-weekly?week=2026-10-12&org=O03&edit=0", nil, oa).Body.String()
+	body = v.do(t, "GET", "/stats/company-weekly?week=2026-10-19&org=O03&edit=0", nil, oa).Body.String()
 	if strings.Contains(body, "data-weekly-close") {
 		t.Fatal("기록 없는 과거 주에는 마감 표시가 없어야 한다")
 	}

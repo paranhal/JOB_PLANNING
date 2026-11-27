@@ -83,7 +83,7 @@ func TestHTTP95_197_OrgIsolationAndEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 	oa1 := jwtCookieOrg(t, model.RoleOrgAdmin, "O01")
-	body := v.do(t, "GET", "/stats/company-weekly?week=2026-10-19&org=O01&edit=0", nil, oa1).Body.String()
+	body := v.do(t, "GET", "/stats/company-weekly?week=2026-10-26&org=O01&edit=0", nil, oa1).Body.String()
 	for _, no := range []string{"경영지원활동", "영업활동"} {
 		if cardTitleIdx(body, no) >= 0 {
 			t.Fatalf("다른 조직 업무가 O01 보고서에 보인다(%s)", no)
@@ -95,7 +95,7 @@ func TestHTTP95_197_LinkActivityAndRelink(t *testing.T) {
 	v := seed197(t)
 	oa := jwtCookieOrg(t, model.RoleOrgAdmin, "O03")
 	next := w190
-	form := url.Values{"week": {"2026-10-19"}, "org": {"O03"}, "next": {next}, "item": {"work_task:T197-N"}, "activity_kind": {"service"}}
+	form := url.Values{"week": {"2026-10-26"}, "org": {"O03"}, "next": {next}, "item": {"work_task:T197-N"}, "activity_kind": {"service"}}
 	r := v.do(t, "POST", "/stats/company-weekly/tasks/project", form, oa)
 	if r.Code != http.StatusSeeOther {
 		t.Fatalf("활동 연결 %d %s", r.Code, r.Body.String())
@@ -123,7 +123,7 @@ func TestHTTP95_197_LinkActivityAndRelink(t *testing.T) {
 		t.Fatalf("활동 변경 저장 %q", ak)
 	}
 	// 활동 → 사업으로 변경하면 활동 분류가 해제된다
-	pf := url.Values{"week": {"2026-10-19"}, "org": {"O03"}, "next": {next}, "item": {"work_task:T197-N"}, "project_id": {"WPT197"}}
+	pf := url.Values{"week": {"2026-10-26"}, "org": {"O03"}, "next": {next}, "item": {"work_task:T197-N"}, "project_id": {"WPT197"}}
 	if r := v.do(t, "POST", "/stats/company-weekly/tasks/project", pf, oa); r.Code != http.StatusSeeOther {
 		t.Fatalf("사업 변경 %d %s", r.Code, r.Body.String())
 	}
@@ -141,7 +141,7 @@ func TestHTTP95_197_LinkActivityAndRelink(t *testing.T) {
 		t.Fatalf("복귀 뒤 %q/%q", ak, pid)
 	}
 	// 잘못된 분류·타 조직·권한 없음
-	bad := url.Values{"week": {"2026-10-19"}, "org": {"O03"}, "next": {next}, "item": {"work_task:T197-N"}, "activity_kind": {"nope"}}
+	bad := url.Values{"week": {"2026-10-26"}, "org": {"O03"}, "next": {next}, "item": {"work_task:T197-N"}, "activity_kind": {"nope"}}
 	if r := v.do(t, "POST", "/stats/company-weekly/tasks/project", bad, oa); r.Code != http.StatusBadRequest {
 		t.Fatalf("잘못된 분류 %d", r.Code)
 	}

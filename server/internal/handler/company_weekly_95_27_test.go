@@ -138,7 +138,7 @@ func TestWeeklyProgressManualAndAutoHTTP(t *testing.T) {
 	h := New(db)
 	mountWeeklyUI(e, h)
 
-	form := url.Values{"week": {"2026-10-19"}, "org": {"O03"}, "done": {"120"}, "total": {"199"}, "cycle": {"반기"}}
+	form := url.Values{"week": {"2026-10-26"}, "org": {"O03"}, "done": {"120"}, "total": {"199"}, "cycle": {"반기"}}
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/stats/company-weekly/progress", strings.NewReader(form.Encode()))
 	req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationForm)
@@ -156,7 +156,7 @@ func TestWeeklyProgressManualAndAutoHTTP(t *testing.T) {
 		t.Fatalf("자동 %% %+v", doc.Progress)
 	}
 
-	bad := url.Values{"week": {"2026-10-19"}, "org": {"O03"}, "pct": {"101"}}
+	bad := url.Values{"week": {"2026-10-26"}, "org": {"O03"}, "pct": {"101"}}
 	br := httptest.NewRecorder()
 	breq := httptest.NewRequest(http.MethodPost, "/stats/company-weekly/progress", strings.NewReader(bad.Encode()))
 	breq.Header.Set(echo.HeaderContentType, echo.MIMEApplicationForm)
@@ -185,7 +185,7 @@ func TestWeeklyProgressManualAndAutoHTTP(t *testing.T) {
 	}
 
 	get := httptest.NewRecorder()
-	greq := httptest.NewRequest(http.MethodGet, "/stats/company-weekly?week=2026-10-19&org=O03", nil)
+	greq := httptest.NewRequest(http.MethodGet, "/stats/company-weekly?week=2026-10-26&org=O03", nil)
 	greq.AddCookie(jwtCookieOrg(t, model.RoleOrgAdmin, "O03"))
 	e.ServeHTTP(get, greq)
 	if get.Code != 200 || !strings.Contains(get.Body.String(), "작성자 입력") {
@@ -196,7 +196,7 @@ func TestWeeklyProgressManualAndAutoHTTP(t *testing.T) {
 	}
 
 	lib := httptest.NewRecorder()
-	lreq := httptest.NewRequest(http.MethodGet, "/stats/company-weekly?week=2026-10-19&org=O01", nil)
+	lreq := httptest.NewRequest(http.MethodGet, "/stats/company-weekly?week=2026-10-26&org=O01", nil)
 	lreq.AddCookie(jwtCookieOrg(t, model.RoleOrgAdmin, model.OrgIDLibrary))
 	e.ServeHTTP(lib, lreq)
 	if lib.Code != 200 || !strings.Contains(lib.Body.String(), "자동 집계") {
@@ -207,7 +207,7 @@ func TestWeeklyProgressManualAndAutoHTTP(t *testing.T) {
 	}
 
 	x := httptest.NewRecorder()
-	xreq := httptest.NewRequest(http.MethodGet, "/stats/company-weekly?week=2026-10-19&org=O01", nil)
+	xreq := httptest.NewRequest(http.MethodGet, "/stats/company-weekly?week=2026-10-26&org=O01", nil)
 	xreq.AddCookie(jwtCookieOrg(t, model.RoleOrgAdmin, "O03"))
 	e.ServeHTTP(x, xreq)
 	if x.Code != http.StatusNotFound && x.Code != http.StatusForbidden {
@@ -230,7 +230,7 @@ func TestWeeklyReportViewEqualsExcelRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	v, err := buildWeeklyReportView(repository.NewStatsRepo(db), model.OrgIDLibrary, time.Date(2026, 8, 10, 0, 0, 0, 0, time.Local), false)
+	v, err := buildWeeklyReportView(repository.NewStatsRepo(db), model.OrgIDLibrary, time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +270,7 @@ func TestWeeklyReportMemberReadAndExport403(t *testing.T) {
 	mountWeeklyUI(e, h)
 
 	get := httptest.NewRecorder()
-	greq := httptest.NewRequest(http.MethodGet, "/stats/company-weekly?week=2026-10-19&org=O03", nil)
+	greq := httptest.NewRequest(http.MethodGet, "/stats/company-weekly?week=2026-10-26&org=O03", nil)
 	greq.AddCookie(jwtCookieOrg(t, model.RoleTech, "O03"))
 	e.ServeHTTP(get, greq)
 	if get.Code != 200 {
@@ -287,7 +287,7 @@ func TestWeeklyReportMemberReadAndExport403(t *testing.T) {
 	}
 
 	x := httptest.NewRecorder()
-	xreq := httptest.NewRequest(http.MethodGet, "/stats/company-weekly/export?week=2026-10-19&org=O01&scope=team", nil)
+	xreq := httptest.NewRequest(http.MethodGet, "/stats/company-weekly/export?week=2026-10-26&org=O01&scope=team", nil)
 	xreq.AddCookie(jwtCookieOrg(t, model.RoleOrgAdmin, "O03"))
 	e.ServeHTTP(x, xreq)
 	if x.Code != http.StatusForbidden && x.Code != http.StatusNotFound {
@@ -295,7 +295,7 @@ func TestWeeklyReportMemberReadAndExport403(t *testing.T) {
 	}
 
 	ok := httptest.NewRecorder()
-	oreq := httptest.NewRequest(http.MethodGet, "/stats/company-weekly/export?week=2026-10-19&org=O03&scope=team", nil)
+	oreq := httptest.NewRequest(http.MethodGet, "/stats/company-weekly/export?week=2026-10-26&org=O03&scope=team", nil)
 	oreq.AddCookie(jwtCookieOrg(t, model.RoleOrgAdmin, "O03"))
 	e.ServeHTTP(ok, oreq)
 	if ok.Code != 200 {
@@ -313,7 +313,7 @@ func TestWeeklyReportMemberReadAndExport403(t *testing.T) {
 	}
 
 	cl := httptest.NewRecorder()
-	creq := httptest.NewRequest(http.MethodGet, "/stats/company-weekly?week=2026-10-19&org=O03", nil)
+	creq := httptest.NewRequest(http.MethodGet, "/stats/company-weekly?week=2026-10-26&org=O03", nil)
 	creq.AddCookie(jwtCookieRole(t, model.RoleCLevel))
 	e.ServeHTTP(cl, creq)
 	if cl.Code != 200 {
@@ -322,7 +322,7 @@ func TestWeeklyReportMemberReadAndExport403(t *testing.T) {
 
 	save := httptest.NewRecorder()
 	sreq := httptest.NewRequest(http.MethodPost, "/stats/company-weekly/save", strings.NewReader(url.Values{
-		"week": {"2026-10-19"}, "org": {"O03"},
+		"week": {"2026-10-26"}, "org": {"O03"},
 	}.Encode()))
 	sreq.Header.Set(echo.HeaderContentType, echo.MIMEApplicationForm)
 	sreq.AddCookie(jwtCookieOrg(t, model.RoleTech, "O03"))
@@ -350,7 +350,7 @@ func TestWeeklyProgressModeSwitch(t *testing.T) {
 	e.Renderer = NewRenderer()
 	h := New(db)
 	mountWeeklyUI(e, h)
-	form := url.Values{"week": {"2026-10-19"}, "org": {"O03"}, "pct": {"50"}}
+	form := url.Values{"week": {"2026-10-26"}, "org": {"O03"}, "pct": {"50"}}
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/stats/company-weekly/progress", strings.NewReader(form.Encode()))
 	req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationForm)

@@ -16,7 +16,7 @@ import (
 // ⚠ 이 시험은 게이트에 들어 있다. company_weekly.html 의 「팀 전체」 영역을 조건(`{{if …}}`)으로 감싸거나 분기 안으로 옮기면
 //   아래 상태 조합 중 하나가 실패한다. 템플릿을 고칠 때 이 시험이 걸리면 규칙 R(95-211)을 먼저 읽을 것.
 
-const w211 = "/stats/company-weekly?week=2026-10-19&org=O03"
+const w211 = "/stats/company-weekly?week=2026-10-26&org=O03"
 
 // TestWeeklyTeamBoxAlwaysRendered {보기/편집} × {확정/작성 중} × {카드 있음/0개} × {팀 전체 내용 있음/없음} × {쓰기 가능/읽기 전용}
 func TestWeeklyTeamBoxAlwaysRendered(t *testing.T) {
@@ -48,12 +48,12 @@ func TestWeeklyTeamBoxAlwaysRendered(t *testing.T) {
 				done, plan = "팀 금주 가", "팀 차주 나"
 			}
 			// 보고서를 저장해 둔다(touch_team=1 로 팀 전체를 값 또는 빈 칸으로)
-			form := url.Values{"week": {"2026-10-19"}, "org": {"O03"}, "edit": {"1"}, "touch_team": {"1"}, "team_done": {done}, "team_plan": {plan}}
+			form := url.Values{"week": {"2026-10-26"}, "org": {"O03"}, "edit": {"1"}, "touch_team": {"1"}, "team_done": {done}, "team_plan": {plan}}
 			if r := v.do(t, "POST", "/stats/company-weekly/save", form, oa); r.Code != http.StatusSeeOther {
 				t.Fatalf("저장 %d", r.Code)
 			}
 			if c.confirmed {
-				if r := v.do(t, "POST", "/stats/company-weekly/ui-confirm", url.Values{"week": {"2026-10-19"}, "org": {"O03"}}, oa); r.Code != http.StatusSeeOther {
+				if r := v.do(t, "POST", "/stats/company-weekly/ui-confirm", url.Values{"week": {"2026-10-26"}, "org": {"O03"}}, oa); r.Code != http.StatusSeeOther {
 					t.Fatalf("확정 %d", r.Code)
 				}
 			}
@@ -114,7 +114,7 @@ func TestWeeklyTeamEditWithZeroCardsSaves95_211(t *testing.T) {
 	v := setup190(t, false)
 	oa := jwtCookieOrg(t, model.RoleOrgAdmin, "O03")
 	// 보고서를 한 번 만든다(내용 없음)
-	if r := v.do(t, "POST", "/stats/company-weekly/generate", url.Values{"week": {"2026-10-19"}, "org": {"O03"}}, oa); r.Code != http.StatusSeeOther {
+	if r := v.do(t, "POST", "/stats/company-weekly/generate", url.Values{"week": {"2026-10-26"}, "org": {"O03"}}, oa); r.Code != http.StatusSeeOther {
 		t.Fatalf("생성 %d", r.Code)
 	}
 	body := v.do(t, "GET", w211+"&edit=1", nil, oa).Body.String()
@@ -124,7 +124,7 @@ func TestWeeklyTeamEditWithZeroCardsSaves95_211(t *testing.T) {
 	if !strings.Contains(body, `data-weekly-save`) || !strings.Contains(body, `name="reaggregate"`) {
 		t.Fatal("카드 0개에서도 저장 버튼과 다시 집계가 있어야 한다")
 	}
-	form := url.Values{"week": {"2026-10-19"}, "org": {"O03"}, "edit": {"1"}, "touch_team": {"1"}, "team_done": {"0카드 금주\n둘째 줄"}, "team_plan": {"0카드 차주"}}
+	form := url.Values{"week": {"2026-10-26"}, "org": {"O03"}, "edit": {"1"}, "touch_team": {"1"}, "team_done": {"0카드 금주\n둘째 줄"}, "team_plan": {"0카드 차주"}}
 	if r := v.do(t, "POST", "/stats/company-weekly/save", form, oa); r.Code != http.StatusSeeOther {
 		t.Fatalf("저장 %d", r.Code)
 	}
@@ -153,7 +153,7 @@ func TestWeeklyTeamEditWithZeroCardsSaves95_211(t *testing.T) {
 func TestWeeklyTeamKeptByOtherPaths95_211(t *testing.T) {
 	v := setup190(t, true)
 	oa := jwtCookieOrg(t, model.RoleOrgAdmin, "O03")
-	if r := v.do(t, "POST", "/stats/company-weekly/save", url.Values{"week": {"2026-10-19"}, "org": {"O03"}, "touch_team": {"1"}, "team_done": {"유지 금주"}, "team_plan": {"유지 차주"}}, oa); r.Code != http.StatusSeeOther {
+	if r := v.do(t, "POST", "/stats/company-weekly/save", url.Values{"week": {"2026-10-26"}, "org": {"O03"}, "touch_team": {"1"}, "team_done": {"유지 금주"}, "team_plan": {"유지 차주"}}, oa); r.Code != http.StatusSeeOther {
 		t.Fatalf("저장 %d", r.Code)
 	}
 	check := func(step string) {
@@ -168,10 +168,10 @@ func TestWeeklyTeamKeptByOtherPaths95_211(t *testing.T) {
 		name, path string
 		form       url.Values
 	}{
-		{"생성", "/stats/company-weekly/generate", url.Values{"week": {"2026-10-19"}, "org": {"O03"}}},
-		{"행 저장(touch_team 없음)", "/stats/company-weekly/save", url.Values{"week": {"2026-10-19"}, "org": {"O03"}, "touch_" + v.key: {"1"}, "done_" + v.key: {"행 금주"}}},
-		{"다시 집계(touch_team 없음)", "/stats/company-weekly/save", url.Values{"week": {"2026-10-19"}, "org": {"O03"}, "reaggregate": {"1"}}},
-		{"확정", "/stats/company-weekly/ui-confirm", url.Values{"week": {"2026-10-19"}, "org": {"O03"}}},
+		{"생성", "/stats/company-weekly/generate", url.Values{"week": {"2026-10-26"}, "org": {"O03"}}},
+		{"행 저장(touch_team 없음)", "/stats/company-weekly/save", url.Values{"week": {"2026-10-26"}, "org": {"O03"}, "touch_" + v.key: {"1"}, "done_" + v.key: {"행 금주"}}},
+		{"다시 집계(touch_team 없음)", "/stats/company-weekly/save", url.Values{"week": {"2026-10-26"}, "org": {"O03"}, "reaggregate": {"1"}}},
+		{"확정", "/stats/company-weekly/ui-confirm", url.Values{"week": {"2026-10-26"}, "org": {"O03"}}},
 	} {
 		if r := v.do(t, "POST", step.path, step.form, oa); r.Code != http.StatusSeeOther {
 			t.Fatalf("%s %d", step.name, r.Code)

@@ -32,7 +32,7 @@ const page = await browser.newPage();
 await page.context().addCookies([{ name: 'token', value: token, url: base.endsWith('/') ? base : base + '/' }]);
 await page.setExtraHTTPHeaders({ Cookie: 'token=' + token });
 await page.setViewportSize({ width: 390, height: 844 });
-const url = base + '/stats/company-weekly?week=2026-08-10&org=O03';
+const url = base + '/stats/company-weekly?week=2026-08-17&org=O03';
 await page.goto(url, { waitUntil: 'networkidle' });
 await page.evaluate((t) => { document.cookie = 'token=' + t + '; path=/'; }, token);
 
