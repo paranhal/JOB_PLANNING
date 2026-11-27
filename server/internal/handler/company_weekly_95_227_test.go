@@ -119,7 +119,7 @@ func TestHTTP95_246_KPIBoxListsProjects(t *testing.T) {
 	v := setup205(t)
 	oa := jwtCookieOrg(t, model.RoleOrgAdmin, "O03")
 	body := v.do(t, "GET", w205+"&edit=0", nil, oa).Body.String()
-	for _, want := range []string{"data-weekly-kpi-toggle", "data-weekly-kpi-modal", "data-weekly-kpi-table", `href="/projects/WP-A"`, `id="wc-`} {
+	for _, want := range []string{"data-weekly-kpi-toggle", "data-weekly-kpi-modal", "data-weekly-kpi-project", "data-weekly-kpi-sub", "data-weekly-kpi-table", `href="/projects/WP-A"`, `id="wc-`} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("KPI 박스 목록에 %q 가 없다", want)
 		}

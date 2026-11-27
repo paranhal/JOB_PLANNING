@@ -125,51 +125,75 @@
     </div>
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5 mt-4">
       {{range .View.KPI}}
-      <div class="rounded-card border p-4 {{if .Mnt}}bg-success-soft border-success{{else}}border-line bg-canvas{{end}}" x-data="{ modalOpen: false }" data-weekly-kpi="{{.Label}}">
+      <div class="rounded-card border p-4 {{if .Mnt}}bg-success-soft border-success{{else}}border-line bg-canvas{{end}}" x-data="{ modalOpen: false, sub: -1 }" data-weekly-kpi="{{.Label}}">
         <button type="button" class="block w-full text-left" @click="modalOpen = true" aria-haspopup="dialog" data-weekly-kpi-toggle>
           <small class="text-ui-xs text-ink-muted">{{.Label}}{{if .Mnt}} <span class="badge {{if .Auto}}badge-success{{else}}badge-info{{end}}">{{.Source}}</span>{{end}}</small>
           <b class="block text-3xl text-ink my-1">{{.Value}}</b>
           <em class="not-italic text-ui-xs {{if .Mnt}}text-success font-bold{{else}}text-ink-subtle{{end}}">{{.Hint}}</em>
           {{if .Warn}}<span class="badge-warning">완료가 계획보다 큼</span>{{end}}
-          <span class="block text-ui-xs text-ink-muted mt-1" x-text="'▶ 사업 목록 보기'">▶ 사업 목록 보기</span>
+          <span class="block text-ui-xs text-ink-muted mt-1">▶ 사업 목록 보기</span>
         </button>
+        {{/* 1단계 팝업: 사업과 건수 */}}
         <div class="fixed inset-0 z-50 flex items-start justify-center p-4 overflow-y-auto bg-ink/50" x-show="modalOpen" x-cloak
-             @click.self="modalOpen = false" @keydown.escape.window="modalOpen = false" role="dialog" aria-modal="true" data-weekly-kpi-modal>
-          <div class="bg-surface rounded-card w-full max-w-5xl my-8 shadow-xl border border-line">
+             @click.self="modalOpen = false" @keydown.escape.window="if (sub >= 0) { sub = -1 } else { modalOpen = false }"
+             role="dialog" aria-modal="true" data-weekly-kpi-modal>
+          <div class="bg-surface rounded-card w-full max-w-3xl my-8 shadow-xl border border-line">
             <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-line">
               <h3 class="text-lg font-bold text-ink">{{.Label}} <span class="text-ink-muted font-normal">{{.Value}}</span></h3>
               <button type="button" class="btn btn-secondary btn-sm" @click="modalOpen = false" data-weekly-kpi-close>닫기</button>
             </div>
-            {{if .Items}}
-            <div class="px-5 pt-3 flex flex-wrap gap-2" data-weekly-kpi-list>
-              {{range .Items}}
-              {{if .Href}}<a class="btn-secondary btn-sm" href="{{.Href}}" data-weekly-kpi-link @click="modalOpen = false">{{.Name}} · {{.Count}}건 · {{.HrefLabel}}</a>{{else}}<span class="badge badge-neutral">{{.Name}} · {{.Count}}건</span>{{end}}
-              {{end}}
+            <div class="p-5">
+              <p class="text-ui-xs text-ink-muted mb-3">사업을 누르면 그 사업의 작업 목록이 열립니다.</p>
+              <ul class="divide-y divide-line border border-line rounded-card" data-weekly-kpi-list>
+                {{range $i, $it := .Items}}
+                <li>
+                  <button type="button" class="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-hover" @click="sub = {{$i}}" data-weekly-kpi-project>
+                    <span class="text-ink font-medium">{{$it.Name}}</span>
+                    <span class="shrink-0 text-ink-muted">{{$it.Count}}건 ▶</span>
+                  </button>
+                </li>
+                {{else}}
+                <li class="px-4 py-10 text-center text-ink-muted">데이터가 잡힌 사업이 없습니다.</li>
+                {{end}}
+              </ul>
             </div>
-            {{end}}
+          </div>
+        </div>
+        {{/* 2단계 팝업: 사업 하나의 작업 목록 */}}
+        {{range $i, $it := .Items}}
+        <div class="fixed inset-0 z-50 flex items-start justify-center p-4 overflow-y-auto bg-ink/60" x-show="sub === {{$i}}" x-cloak
+             @click.self="sub = -1" role="dialog" aria-modal="true" data-weekly-kpi-sub>
+          <div class="bg-surface rounded-card w-full max-w-5xl my-8 shadow-xl border border-line">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-line">
+              <h3 class="text-lg font-bold text-ink">{{$it.Name}} <span class="text-ink-muted font-normal">{{$it.Count}}건</span></h3>
+              <div class="flex gap-2">
+                {{if $it.Href}}<a class="btn btn-secondary btn-sm" href="{{$it.Href}}" data-weekly-kpi-link>{{$it.HrefLabel}}</a>{{end}}
+                <button type="button" class="btn btn-secondary btn-sm" @click="sub = -1" data-weekly-kpi-back>← 사업 목록</button>
+              </div>
+            </div>
             <div class="overflow-x-auto p-5">
-              <table class="w-full min-w-[40rem] text-ui" data-weekly-kpi-table data-table-cols-skip>
+              <table class="w-full min-w-[36rem] text-ui" data-weekly-kpi-table data-table-cols-skip>
                 <thead class="text-left text-ui-xs text-ink-muted bg-canvas"><tr>
-                  <th class="px-3 py-2 w-14">번호</th><th class="px-3 py-2">사업</th><th class="px-3 py-2 whitespace-nowrap">날짜</th><th class="px-3 py-2">작업</th><th class="px-3 py-2 whitespace-nowrap">담당자</th><th class="px-3 py-2 whitespace-nowrap">상태</th>
+                  <th class="px-3 py-2 w-14">번호</th><th class="px-3 py-2 whitespace-nowrap">날짜</th><th class="px-3 py-2">작업</th><th class="px-3 py-2 whitespace-nowrap">담당자</th><th class="px-3 py-2 whitespace-nowrap">상태</th>
                 </tr></thead>
                 <tbody data-weekly-kpi-rows>
-                  {{range .Flat}}
+                  {{range $j, $r := $it.Rows}}
                   <tr class="border-t border-line align-top">
-                    <td class="px-3 py-2 text-ink-muted">{{.No}}</td>
-                    <td class="px-3 py-2 text-ink">{{.Project}}</td>
-                    <td class="px-3 py-2 whitespace-nowrap text-ink-muted">{{.Date}}</td>
-                    <td class="px-3 py-2">{{if .Href}}<a class="text-primary hover:text-primary-hover" href="{{.Href}}" data-weekly-kpi-row-link>{{.Title}}</a>{{else}}{{.Title}}{{end}}</td>
-                    <td class="px-3 py-2 whitespace-nowrap text-ink-muted">{{.Assignee}}</td>
-                    <td class="px-3 py-2 whitespace-nowrap">{{if .Status}}<span class="badge badge-neutral">{{.Status}}</span>{{end}}</td>
+                    <td class="px-3 py-2 text-ink-muted">{{$r.No}}</td>
+                    <td class="px-3 py-2 whitespace-nowrap text-ink-muted">{{$r.Date}}</td>
+                    <td class="px-3 py-2">{{if $r.Href}}<a class="text-primary hover:text-primary-hover" href="{{$r.Href}}" data-weekly-kpi-row-link>{{$r.Title}}</a>{{else}}{{$r.Title}}{{end}}</td>
+                    <td class="px-3 py-2 whitespace-nowrap text-ink-muted">{{$r.Assignee}}</td>
+                    <td class="px-3 py-2 whitespace-nowrap">{{if $r.Status}}<span class="badge badge-neutral">{{$r.Status}}</span>{{end}}</td>
                   </tr>
                   {{else}}
-                  <tr><td colspan="6" class="px-3 py-10 text-center text-ink-muted">데이터가 잡힌 사업이 없습니다.</td></tr>
+                  <tr><td colspan="5" class="px-3 py-10 text-center text-ink-muted">개별 항목이 없습니다(보고서 줄로만 집계됩니다).</td></tr>
                   {{end}}
                 </tbody>
               </table>
             </div>
           </div>
         </div>
+        {{end}}
       </div>
       {{end}}
     </div>
