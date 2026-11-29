@@ -344,7 +344,28 @@ func (r *StatsRepo) fillWeeklyStatTaskSites(taskIDs []string, qn *int, items []m
 		}
 		items[i].Site = strings.Join(names, ", ")
 	}
-	return nil
+	// 사이트가 없는 업무는 업무에 적은 고객(기관) 이름을 보여 준다.
+	crows, err := r.weeklyStatQuery(qn, `SELECT task_id, COALESCE(TRIM(customer_name),'') FROM work_tasks WHERE task_id IN (`+ph+`)`, args...)
+	if err != nil {
+		return err
+	}
+	defer crows.Close()
+	cust := map[string]string{}
+	for crows.Next() {
+		var id, name string
+		if err := crows.Scan(&id, &name); err != nil {
+			return err
+		}
+		if name != "" {
+			cust[id] = name
+		}
+	}
+	for i := range items {
+		if (items[i].BoxKey == weeklyStatBoxWork || items[i].BoxKey == weeklyStatBoxAdmin || items[i].BoxKey == weeklyStatBoxSales) && items[i].Site == "" {
+			items[i].Site = cust[items[i].ID]
+		}
+	}
+	return crows.Err()
 }
 
 // GroupCompanyWeeklyStatBoxes 저장된 project_id(95-145 현행 귀속)로 카드에 붙인다. 통칭 행은 미연결.

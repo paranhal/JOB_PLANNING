@@ -14,6 +14,7 @@ var companyWeeklySheetHeads = []string{
 	"월", "주차", "시작일", "종료일", "팀", "부문/실", "담당자 (필요시)", "No",
 	"프로젝트 이름 or 업무활동 (선택만 가능)", "고객(사용자)", "추진내역", "추진계획",
 	"지원 필요사항", "주요 의사결정 (주간업무보고 시간 의사결정 내역 기록)",
+	"회의일(보조)", // 95-250: 월·주차 열은 실적 주 기준이고, 회의일 주차는 이 열에만 적는다
 }
 
 type companyWeeklySheetRow struct {
@@ -31,6 +32,7 @@ type companyWeeklySheetRow struct {
 	Plan     string
 	Need     string
 	Decision string
+	Meeting  string // 회의일 주차 보조 문구
 }
 
 // weeklyActivityName 활동 행 이름을 「## 활동명」으로 한 번만 접두한다(95-205). 시드 이름이 이미 「##」로 시작해도 이중이 되지 않는다.
@@ -46,6 +48,7 @@ func weeklyReportToSheetRows(v weeklyReportView) []companyWeeklySheetRow {
 	wi := v.WeekInfo
 	start := companyWeekDayLabel(wi.Monday)
 	end := companyWeekDayLabel(wi.Sunday)
+	meet := companyWeeklyMeetingNote(v.Draft.Period)
 	var out []companyWeeklySheetRow
 	// 95-192: 팀 전체 금주 추진내역·차주 추진계획은 첫 행에 적는다.
 	if len(v.TeamDone) > 0 || len(v.TeamPlan) > 0 {
@@ -53,6 +56,7 @@ func weeklyReportToSheetRows(v weeklyReportView) []companyWeeklySheetRow {
 			Month: wi.Month, WeekN: wi.WeekN, Start: start, End: end,
 			Team: v.OrgShort, Name: "팀 전체",
 			Done: excelPlain(bulletLines(v.TeamDone)), Plan: excelPlain(bulletLines(v.TeamPlan)),
+			Meeting: meet,
 		})
 	}
 	for _, c := range v.Cards {
@@ -71,6 +75,7 @@ func weeklyReportToSheetRows(v weeklyReportView) []companyWeeklySheetRow {
 			Plan:     excelPlain(bulletLines(c.Plan)),
 			Need:     excelPlain(c.Need),
 			Decision: excelPlain(c.Decision),
+			Meeting:  meet,
 		})
 	}
 	return out
@@ -158,9 +163,9 @@ func writeCompanyWeeklySheet(f *excelize.File, sheet string, rows []companyWeekl
 		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
 		_ = f.SetCellStr(sheet, cell, h)
 	}
-	_ = f.SetCellStyle(sheet, "A1", "N1", headStyle)
+	_ = f.SetCellStyle(sheet, "A1", "O1", headStyle)
 	_ = f.SetPanes(sheet, &excelize.Panes{Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"})
-	widths := []float64{6, 6, 14, 14, 14, 10, 12, 6, 42, 18, 48, 48, 28, 28}
+	widths := []float64{6, 6, 14, 14, 14, 10, 12, 6, 42, 18, 48, 48, 28, 28, 22}
 	for i, w := range widths {
 		col, _ := excelize.ColumnNumberToName(i + 1)
 		_ = f.SetColWidth(sheet, col, col, w)
@@ -169,12 +174,12 @@ func writeCompanyWeeklySheet(f *excelize.File, sheet string, rows []companyWeekl
 		ri := r + 2
 		_ = f.SetCellInt(sheet, fmt.Sprintf("A%d", ri), row.Month)
 		_ = f.SetCellInt(sheet, fmt.Sprintf("B%d", ri), row.WeekN)
-		vals := []string{row.Start, row.End, row.Team, row.Division, row.Assignee, row.No, row.Name, row.Customer, row.Done, row.Plan, row.Need, row.Decision}
+		vals := []string{row.Start, row.End, row.Team, row.Division, row.Assignee, row.No, row.Name, row.Customer, row.Done, row.Plan, row.Need, row.Decision, row.Meeting}
 		for i, val := range vals {
 			cell, _ := excelize.CoordinatesToCellName(i+3, ri)
 			_ = f.SetCellStr(sheet, cell, val)
 		}
-		_ = f.SetCellStyle(sheet, fmt.Sprintf("C%d", ri), fmt.Sprintf("N%d", ri), wrapStyle)
+		_ = f.SetCellStyle(sheet, fmt.Sprintf("C%d", ri), fmt.Sprintf("O%d", ri), wrapStyle)
 	}
 	return nil
 }

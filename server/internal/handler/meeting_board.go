@@ -11,6 +11,7 @@ import (
 
 	"github.com/labstack/echo/v4"
 
+	"customer-support/internal/appclock"
 	"customer-support/internal/model"
 	"customer-support/internal/repository"
 )
@@ -81,6 +82,7 @@ type boardPage struct {
 	PeopleN         int
 	ProjectN        int
 	ItemN           int
+	Facts           meetingFactsView // 95-250: 공용 집계 결과(보고서 미포함 표시 등)
 	CancelledN      int // 95-227: 목록에 포함된 취소 건수(주간 업무 보고서는 취소를 뺀다)
 	SchedN          int
 	Mnt             boardMntStat
@@ -190,6 +192,7 @@ func (h *MeetingHandler) loadBoard(c echo.Context) (*boardPage, error) {
 	projects, needSel, siteN := h.groupWorkItemsByProject(items)
 	h.fillProjectProgress(projects, from, to)
 	attachMeetingProjectStatBoxes(projects)
+	factsView := h.applyWeeklyFacts(c, &projects, orgScope, from, to)
 	unlinkedN, unlinkedNoSite := meetingUnlinkedCounts(projects, needSel)
 
 	lastFrom, lastTo := model.LastISOWeekRange(from)
@@ -197,8 +200,8 @@ func (h *MeetingHandler) loadBoard(c echo.Context) (*boardPage, error) {
 	if err != nil {
 		return nil, err
 	}
-	mon, fri := meetingWeekMonFri(from)
-	planned, err := h.collectScheduledRange(mon, fri, mineUID, mineKeys)
+	mon, sun := meetingWeekMonSun(from) // 95-250: 업무 회의 한 주는 월~일(주말 근무 포함)
+	planned, err := h.collectScheduledRange(mon, sun, mineUID, mineKeys)
 	if err != nil {
 		return nil, err
 	}
@@ -246,7 +249,8 @@ func (h *MeetingHandler) loadBoard(c echo.Context) (*boardPage, error) {
 		SiteBasedN:      siteN,
 		UnlinkedN:       unlinkedN,
 		UnlinkedNoSiteN: unlinkedNoSite,
-		KindSummary:     meetingKindSummary(items),
+		KindSummary:     meetingKindSummaryFor(items, factsView),
+		Facts:           factsView,
 		Src:             "",
 		ExecView:        "",
 		ExecOrg:         "",
@@ -302,6 +306,7 @@ func (p *boardPage) tplData(c echo.Context) map[string]interface{} {
 		"ProjectN":        p.ProjectN,
 		"ItemN":           p.ItemN,
 		"CancelledN":      p.CancelledN,
+		"Facts":           p.Facts,
 		"WeeklyWeek":      weeklyWeekForBoard(p.From),
 		"SchedN":          p.SchedN,
 		"Mnt":             p.Mnt,
@@ -472,7 +477,7 @@ func parseBoardRange(c echo.Context) (time.Time, time.Time) {
 	fromS := strings.TrimSpace(c.QueryParam("from"))
 	toS := strings.TrimSpace(c.QueryParam("to"))
 	if fromS == "" && toS == "" {
-		return meetingWeekMonFri(parseMeetingAnchor(c.QueryParam("date")))
+		return meetingWeekMonSun(parseMeetingAnchor(c.QueryParam("date")))
 	}
 	if fromS == "" {
 		fromS = toS
@@ -818,4 +823,102 @@ func weeklyWeekForBoard(from string) string {
 		return ""
 	}
 	return model.CalendarMonday(t).AddDate(0, 0, 7).Format("2006-01-02")
+}
+
+// meetingWeekMonSun 업무 회의 기본 구간: 그 주 월요일~일요일.
+func meetingWeekMonSun(anchor time.Time) (time.Time, time.Time) {
+	mon := model.CalendarMonday(anchor)
+	return mon, mon.AddDate(0, 0, 6)
+}
+
+// meetingFactsView 업무 회의가 주간 업무 보고서와 같은 공용 집계를 썼는지, 보고서에 빠진 사업은 무엇인지.
+type meetingFactsView struct {
+	Used          bool
+	To            string   // 집계 종료일(오늘로 자른 값)
+	Clipped       bool     // 구간 끝이 오늘 이후라 오늘까지만 집계했다
+	NoRowNames    []string // 집계에는 있으나 보고서에 사업 행이 없는 사업
+	NoRowItemN    int      // 위 사업의 항목 수
+	UnlinkedItemN int      // 사업이 연결되지 않은 항목 수
+	MissingN      int      // 보고서 미포함 건수(= NoRowItemN + UnlinkedItemN)
+	Kinds         map[string]int // 종류별 전체 건수(정기점검·AS·작업·행정/지원·영업)
+}
+
+// applyWeeklyFacts 사업별 통계 박스·건수를 공용 집계로 바꾼다(주간 업무 보고서와 같은 쿼리). 조직이 정해진 화면에서만 쓴다.
+func (h *MeetingHandler) applyWeeklyFacts(c echo.Context, groups *[]meetingProjectGroup, orgScope string, from, to time.Time) meetingFactsView {
+	var v meetingFactsView
+	org := strings.TrimSpace(orgScope)
+	if h == nil || h.stats == nil || org == "" || org == repository.OrgAll {
+		return v
+	}
+	toS := to.Format("2006-01-02")
+	today := appclock.Now().Format("2006-01-02")
+	if toS > today {
+		toS, v.Clipped = today, true
+	}
+	facts, err := h.stats.CollectWeeklyFacts(org, from.Format("2006-01-02"), toS)
+	if err != nil {
+		return v
+	}
+	v.Used, v.To = true, toS
+	v.Kinds = facts.KindTotals()
+	have := map[string]bool{}
+	for i := range *groups {
+		g := &(*groups)[i]
+		if g.Unlinked || strings.TrimSpace(g.ProjectID) == "" {
+			continue
+		}
+		have[g.ProjectID] = true
+		fb := facts.Boxes(g.ProjectID)
+		if g.SiteBased && boxesItemCount(fb) == 0 {
+			continue // 사이트 등록으로만 짐작한 묶음(저장된 사업 연결이 없음)은 보고서가 세지 않는다. 목록 항목 그대로 둔다.
+		}
+		g.StatBoxes = meetingBoxesFromFacts(fb)
+		if n := boxesTotal(g.StatBoxes); n > 0 {
+			g.Count = n
+		}
+	}
+	// 집계에는 있는데 업무 회의 목록에 없는 사업(예: 지난주에서 넘어온 진행 중 AS)도 같은 건수로 보여 준다.
+	for _, pid := range facts.ProjectIDs() {
+		if have[pid] {
+			continue
+		}
+		boxes := meetingBoxesFromFacts(facts.Boxes(pid))
+		*groups = append(*groups, meetingProjectGroup{ProjectID: pid, Label: facts.Names[pid], Count: boxesTotal(boxes), StatBoxes: boxes})
+	}
+	v.UnlinkedItemN = facts.UnlinkedCount()
+	if rowIDs, err := h.stats.ReportProjectIDs(org); err == nil {
+		for _, pid := range facts.ProjectIDs() {
+			if rowIDs[pid] {
+				continue
+			}
+			v.NoRowNames = append(v.NoRowNames, firstNonEmptyStr(facts.Names[pid], pid))
+			v.NoRowItemN += boxesTotal(meetingBoxesFromFacts(facts.Boxes(pid)))
+		}
+	}
+	v.MissingN = v.NoRowItemN + v.UnlinkedItemN
+	return v
+}
+
+func firstNonEmptyStr(a, b string) string {
+	if strings.TrimSpace(a) != "" {
+		return a
+	}
+	return b
+}
+
+// meetingKindSummaryFor 공용 집계를 썼으면 그 합계로, 아니면 목록 항목으로 종류별 건수를 만든다.
+func meetingKindSummaryFor(items []model.WorkListItem, v meetingFactsView) string {
+	if !v.Used {
+		return meetingKindSummary(items)
+	}
+	k := v.Kinds
+	return fmt.Sprintf("정기점검 %d · AS %d · 작업 %d · 행정/지원 %d · 영업 %d", k["mnt"], k["as"], k["work"], k["admin"], k["sales"])
+}
+
+func boxesItemCount(boxes []model.CompanyWeeklyStatBox) int {
+	n := 0
+	for _, b := range boxes {
+		n += len(b.Items)
+	}
+	return n
 }

@@ -477,6 +477,9 @@ func buildWeeklySummaryHWPX(views []weeklyReportView, all bool) ([]byte, error) 
 		title = views[0].OrgShort + " 주간 업무 발표 요약"
 	}
 	period := fmt.Sprintf("%d년 %d월 %d주차 (%s ~ %s)", wi.Year, wi.Month, wi.WeekN, wi.Monday.Format("2006-01-02"), wi.Sunday.Format("2006-01-02"))
+	if note := companyWeeklyMeetingNote(views[0].Draft.Period); note != "" {
+		period += " · " + note // 95-250: 회의일 주차 보조 문구
+	}
 	var teams []hwpx.SummaryTeam
 	for _, v := range views {
 		t := hwpx.SummaryTeam{Name: v.OrgName}

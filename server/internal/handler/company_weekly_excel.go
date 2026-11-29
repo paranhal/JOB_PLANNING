@@ -8,6 +8,7 @@ import (
 	"io"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/xuri/excelize/v2"
 
@@ -231,6 +232,12 @@ func fillCompanyWeeklySheet(f *excelize.File, sheet string, p model.CompanyWeekl
 	}
 	if err := f.SetCellStr(sheet, "G1", p.ThisRangeLabel); err != nil {
 		return err
+	}
+	// 95-250: 제목은 실적 주차 기준이고, 회의일 주차는 보조 문구로만 적는다.
+	if note := companyWeeklyMeetingNote(p); note != "" {
+		if err := f.SetCellStr(sheet, "H1", note); err != nil {
+			return err
+		}
 	}
 	headers := []struct{ cell, text string }{
 		{"A2", "부문/실"}, {"B2", "팀"}, {"C2", "고객(사용자)"}, {"D2", "No"},
@@ -681,4 +688,13 @@ func applyCompanyWeeklyFormEdits(rows []model.CompanyWeeklyRow, form func(string
 		out[i].DecisionText = form("decision_" + k)
 	}
 	return out
+}
+
+// companyWeeklyMeetingNote 「회의일 12월 1주차(11/30)」 보조 문구. 실적 주차 제목 옆에만 붙는다.
+func companyWeeklyMeetingNote(p model.CompanyWeeklyPeriod) string {
+	t, err := time.ParseInLocation("2006-01-02", p.Anchor, time.Local)
+	if err != nil || strings.TrimSpace(p.WeekLabelMeeting) == "" {
+		return ""
+	}
+	return fmt.Sprintf("회의일 %s(%d/%d)", p.WeekLabelMeeting, int(t.Month()), t.Day())
 }

@@ -248,10 +248,15 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 		}
 	}
 
-	statItems, _, err := repo.ListCompanyWeeklyStatItems(draft.Period, orgID)
+	// 95-250: 업무 회의와 같은 공용 집계(CollectWeeklyFacts)를 쓴다. 구간은 실적 시작~집계 종료일.
+	facts, err := repo.CollectWeeklyFacts(orgID, draft.Period.PrevFrom, draft.Period.EffectiveTo)
+	if draft.Period.Future {
+		facts, err = repository.WeeklyFacts{}, nil
+	}
 	if err != nil {
 		return v, err
 	}
+	statItems := facts.Items
 	statByRow := repository.GroupCompanyWeeklyStatBoxes(draft.Rows, statItems)
 
 	var cards []weeklyReportCard

@@ -139,3 +139,58 @@ func meetingUnlinkedKindLine(items []model.WorkListItem) string {
 	}
 	return fmt.Sprintf("정기점검 %d · AS %d · 일반 %d", mnt, as, gen)
 }
+
+// meetingBoxesFromFacts 공용 집계(CollectWeeklyFacts) 박스를 업무 회의 박스로 옮긴다. 건수·목록이 주간 업무 보고서와 같다.
+func meetingBoxesFromFacts(boxes []model.CompanyWeeklyStatBox) []meetingStatBox {
+	out := make([]meetingStatBox, len(meetingStatBoxMeta))
+	byKey := map[string]model.CompanyWeeklyStatBox{}
+	for _, b := range boxes {
+		byKey[b.Key] = b
+	}
+	for i, m := range meetingStatBoxMeta {
+		b := byKey[m.Key]
+		box := meetingStatBox{Key: m.Key, Label: m.Label, Done: b.Done, Total: b.Total}
+		for _, it := range b.Items {
+			prefix := factPrefix(m.Key, it.WorkType)
+			mapped := model.WBTaskWaiting
+			if it.Done {
+				mapped = model.WBTaskComplete
+			}
+			wl := model.WorkListItem{
+				Prefix: prefix, RefID: it.ID, Title: it.Title, OrgName: it.Site, Assignee: it.Assignee,
+				Status: it.Status, StatusLabel: it.Status, MappedStatus: mapped, Href: it.Href, ScheduledDate: it.Date,
+				ProjectID: it.ProjectID,
+			}
+			box.Items = append(box.Items, meetingStatItem{WorkListItem: wl, Date: it.Date, Kind: model.WorkPrefixLabel(prefix), Site: strings.TrimSpace(it.Site), Done: it.Done})
+		}
+		box.Rate = model.SiteCheckRateLabel(box.Done, box.Total)
+		box.Line = meetingStatLine(m.Key, box.Done, box.Total)
+		out[i] = box
+	}
+	return out
+}
+
+func factPrefix(boxKey, workType string) string {
+	switch boxKey {
+	case "mnt":
+		return model.WorkPrefixMaintenance
+	case "as":
+		return model.WorkPrefixAS
+	case "work":
+		return model.WorkPrefixProjectWork
+	case "sales":
+		return model.WorkPrefixSales
+	}
+	if strings.TrimSpace(workType) == model.WBWorkSupport {
+		return model.WorkPrefixSupport
+	}
+	return model.WorkPrefixGeneral
+}
+
+func boxesTotal(boxes []meetingStatBox) int {
+	n := 0
+	for _, b := range boxes {
+		n += b.Total
+	}
+	return n
+}

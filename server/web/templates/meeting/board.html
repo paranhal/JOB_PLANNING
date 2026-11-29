@@ -184,7 +184,7 @@
       {{template "meeting_board_table" dict "ID" "people" "Title" "담당자별 보기" "Groups" .PeopleGroups "Empty" "이 기간 업무가 없습니다." "LeaveNames" .LeaveNames "Mode" "people"}}
       {{end}}
       {{if eq .View "project"}}
-      {{template "meeting_board_project" dict "Groups" .ProjectGroups "LeaveNames" .LeaveNames "NeedSelectN" .NeedSelectN "SiteBasedN" .SiteBasedN "UnlinkedN" .UnlinkedN "UnlinkedNoSiteN" .UnlinkedNoSiteN "KindSummary" .KindSummary}}
+      {{template "meeting_board_project" dict "Groups" .ProjectGroups "LeaveNames" .LeaveNames "NeedSelectN" .NeedSelectN "SiteBasedN" .SiteBasedN "UnlinkedN" .UnlinkedN "UnlinkedNoSiteN" .UnlinkedNoSiteN "KindSummary" .KindSummary "Facts" .Facts "WeeklyWeek" .WeeklyWeek "ViewOrgID" .ViewOrgID}}
       {{end}}
       {{if or (eq .View "weekly") .WithWeekly}}
       <p class="text-ui-sm text-ink-muted mb-2">주간 회의 자료표 (읽기 전용)</p>
@@ -246,6 +246,17 @@
 <div class="card overflow-hidden" data-board-table="project">
   <div class="card-header">사업별 보기</div>
   <p class="px-4 pt-3 text-ui-sm text-ink-muted" data-project-summary="1">사업 {{len .Groups}}개 · {{.KindSummary}}</p>
+  {{if .Facts.Used}}
+  <p class="px-4 pt-1 text-ui-xs text-ink-muted" data-board-facts-note>건수는 주간 업무 보고서와 같은 집계입니다(완료일 기준, 취소·시험 사업 제외{{if .Facts.Clipped}}, {{.Facts.To}}까지{{end}}).</p>
+  {{if gt .Facts.MissingN 0}}
+  <div class="mx-4 mt-2 rounded-control flash-warning text-ui-sm px-3 py-2" data-board-weekly-missing>
+    보고서 미포함 <b>{{.Facts.MissingN}}건</b>
+    {{if .Facts.NoRowNames}}· 보고서에 사업 행이 없는 사업: {{range $i, $n := .Facts.NoRowNames}}{{if $i}}, {{end}}{{$n}}{{end}} ({{.Facts.NoRowItemN}}건){{end}}
+    {{if .Facts.UnlinkedItemN}}· 사업 미연결 {{.Facts.UnlinkedItemN}}건{{end}}
+    <a class="btn btn-secondary btn-sm ml-2" href="/stats/company-weekly?week={{.WeeklyWeek}}&org={{.ViewOrgID}}#weekly-unassigned" data-board-add-row>사업 행 추가</a>
+  </div>
+  {{end}}
+  {{end}}
   {{if or .UnlinkedN .SiteBasedN}}
   <div class="mx-4 mt-2 mb-1 rounded-control border border-line bg-canvas px-3 py-2 text-ui-sm text-ink"
        data-project-hint="1"

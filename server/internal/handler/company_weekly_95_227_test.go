@@ -62,7 +62,7 @@ func TestHTTP95_227_VsNotes(t *testing.T) {
 	v := setup205(t)
 	oa := jwtCookieOrg(t, model.RoleOrgAdmin, "O03")
 	body := v.do(t, "GET", "/stats/company-weekly?week=2026-10-26&org=O03&edit=0", nil, oa).Body.String()
-	if !strings.Contains(body, "data-weekly-vs-board") || !strings.Contains(body, "/meeting/board?date=2026-10-19") {
+	if !strings.Contains(body, "data-weekly-vs-board") || !strings.Contains(body, "/meeting/board?from=2026-10-19") || !strings.Contains(body, "to=2026-10-25") {
 		t.Fatal("보고서에 업무 회의와 다른 이유 안내·링크가 없다")
 	}
 	if n := countCancelledBoardItems([]model.WorkListItem{{Status: "cancelled"}, {StatusLabel: "취소"}, {Status: "complete"}}); n != 2 {
