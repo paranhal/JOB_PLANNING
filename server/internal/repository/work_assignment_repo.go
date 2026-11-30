@@ -160,7 +160,7 @@ func (r *AssignmentRepo) Create(taskID, targetType, targetID, fromUserID, toUser
 		return nil, fmt.Errorf("배정받을 사용자를 확인하세요")
 	}
 	var projectID, activity string
-	if err := r.db.QueryRow(`SELECT COALESCE(project_id,''), COALESCE(activity_kind,'') FROM work_tasks WHERE task_id=?`, taskID).Scan(&projectID, &activity); err != nil {
+	if err := r.db.QueryRow(`SELECT COALESCE(project_id,''), COALESCE(category_code,'') FROM work_tasks WHERE task_id=?`, taskID).Scan(&projectID, &activity); err != nil {
 		return nil, ErrAssignInvalid
 	}
 	label, open, err := r.targetInfo(taskID, targetType, targetID)

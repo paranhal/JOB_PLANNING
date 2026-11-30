@@ -75,7 +75,7 @@ func TestListBadge95_224(t *testing.T) {
 	t.Cleanup(func() { db.Close() })
 	for _, q := range []string{
 		`INSERT INTO work_tasks(task_id,work_type,title,status,org_id) VALUES('B1','admin','분류 없음','waiting','O01')`,
-		`INSERT INTO work_tasks(task_id,work_type,title,status,org_id,activity_kind) VALUES('B2','admin','구분 있음','waiting','O01','tech')`,
+		`INSERT INTO work_tasks(task_id,work_type,title,status,org_id,category_code) VALUES('B2','admin','구분 있음','waiting','O01','tech')`,
 		`INSERT INTO work_projects(project_id,name,status,org_id) VALUES('PB','사업','active','O01')`,
 		`INSERT INTO work_tasks(task_id,work_type,title,status,org_id,project_id) VALUES('B3','admin','사업 있음','waiting','O01','PB')`,
 		`INSERT INTO work_tasks(task_id,work_type,title,status,org_id,source_type,source_id) VALUES('B4','admin','[AS]원본','waiting','O01','as','AS-X')`,

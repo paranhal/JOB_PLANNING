@@ -656,7 +656,7 @@ func (d DeferredItem) Heading() string {
 
 // ListDeferred 대기 업무. 보이는 범위는 userID 기준: 등록자·담당·참여·공동 작업 범위·수락한 배정만(관리자급은 orgID 전체).
 func (r *WBRepo) ListDeferred(orgID, userID string, wide bool) []DeferredItem {
-	q := `SELECT t.task_id, t.title, COALESCE(t.project_id,''), COALESCE(p.name,''), COALESCE(t.activity_kind,''),
+	q := `SELECT t.task_id, t.title, COALESCE(t.project_id,''), COALESCE(p.name,''), COALESCE(t.category_code,''),
 	             COALESCE(t.defer_from_date,''), COALESCE(t.deferred_at,''), COALESCE(t.remain_count,0), COALESCE(t.assignee,'')
 	        FROM work_tasks t LEFT JOIN work_projects p ON p.project_id=t.project_id
 	       WHERE COALESCE(t.deferred_at,'')<>'' AND t.status NOT IN ('complete','cancelled')`
@@ -673,7 +673,7 @@ func (r *WBRepo) ListDeferred(orgID, userID string, wide bool) []DeferredItem {
 		        OR EXISTS (SELECT 1 FROM work_assignments a WHERE a.task_id=t.task_id AND a.to_user_id=? AND a.status='accepted'))`
 		args = append(args, userID, userID, userID, userID, userID)
 	}
-	q += ` ORDER BY COALESCE(NULLIF(p.name,''), t.activity_kind), t.deferred_at DESC`
+	q += ` ORDER BY COALESCE(NULLIF(p.name,''), t.category_code), t.deferred_at DESC`
 	rows, err := r.db.Query(q, args...)
 	if err != nil {
 		return nil

@@ -86,7 +86,7 @@ func syncTaskProjectsFromSource(db *sql.DB, sourceType, sourceID string, clear b
 	n := 0
 	for _, c := range list {
 		if _, err := db.Exec(`UPDATE work_tasks SET project_id=NULLIF(?,''),
-			activity_kind=CASE WHEN ?<>'' THEN NULL ELSE activity_kind END,
+			category_code=CASE WHEN ?<>'' THEN NULL ELSE category_code END,
 			updated_at=datetime('now','localtime') WHERE task_id=?`, pid, pid, c.id); err != nil {
 			return n, err
 		}

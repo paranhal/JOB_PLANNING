@@ -70,7 +70,7 @@ func (r *StatsRepo) listCompanyAdminWeekStatus(projectID, weekFrom, weekToEx, pl
 		       COALESCE(t.action_taken,''), COALESCE(t.action_remark,''), COALESCE(t.action_start_at,'')
 		FROM work_tasks t
 		LEFT JOIN work_tasks pt ON pt.task_id = t.parent_task_id
-		WHERE TRIM(COALESCE(t.activity_kind,''))='' AND `+companyWeeklyAdminTypesSQL+SQLRecurrenceWorkUnit+adminSQL+`
+		WHERE TRIM(COALESCE(t.category_code,''))='' AND `+companyWeeklyAdminTypesSQL+SQLRecurrenceWorkUnit+adminSQL+`
 		  AND t.status != 'complete'
 		  AND TRIM(COALESCE(t.project_id,'')) = ?
 		ORDER BY `+d+`, t.title`, append(append([]interface{}{}, adminArgs...), projectID)...)

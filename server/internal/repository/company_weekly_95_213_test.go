@@ -202,7 +202,7 @@ func TestCompanyWeekly95_213_ActivityRowProgress(t *testing.T) {
 	s := seed213(t)
 	for _, q := range []string{
 		`INSERT INTO weekly_report_rows(row_key,sheet_row,display_name,project_id,row_kind,is_active,org_id,sort_order,activity_kind) VALUES ('R-ACT',21,'기술영업','','activity',1,'O03',2,'tech')`,
-		`INSERT INTO work_tasks(task_id,work_type,title,status,org_id,work_date,activity_kind) VALUES ('f','admin','활동미완료','open','O03','2026-11-11','tech'),('g','admin','활동구간밖','open','O03','2026-11-20','tech')`,
+		`INSERT INTO work_tasks(task_id,work_type,title,status,org_id,work_date,category_code) VALUES ('f','admin','활동미완료','open','O03','2026-11-11','tech'),('g','admin','활동구간밖','open','O03','2026-11-20','tech')`,
 	} {
 		if _, err := s.db.Exec(q); err != nil {
 			t.Fatal(err)

@@ -65,7 +65,7 @@ func (h *ASHandler) attachASProjectCandidates(as *model.ASReceipt, data map[stri
 	}
 	db := h.wbRepo.DB()
 	var kind string
-	_ = db.QueryRow(`SELECT COALESCE(activity_kind,'') FROM work_tasks WHERE source_type IN ('as','as_work') AND (source_id=? OR source_id IN (SELECT work_id FROM as_work_items WHERE as_id=?)) AND COALESCE(activity_kind,'')<>'' LIMIT 1`,
+	_ = db.QueryRow(`SELECT COALESCE(category_code,'') FROM work_tasks WHERE source_type IN ('as','as_work') AND (source_id=? OR source_id IN (SELECT work_id FROM as_work_items WHERE as_id=?)) AND COALESCE(category_code,'')<>'' LIMIT 1`,
 		as.ASID, as.ASID).Scan(&kind)
 	data["ASActivityLabel"] = model.WeeklyActivityLabel(kind)
 	if !data["ASNoProject"].(bool) {

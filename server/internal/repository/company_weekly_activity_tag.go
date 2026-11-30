@@ -27,7 +27,7 @@ func (r *StatsRepo) listTaggedActivityTaskLines(kind string, p model.CompanyWeek
 	if done {
 		dateSQL := `COALESCE(NULLIF(TRIM(t.complete_date),''), NULLIF(TRIM(t.work_date),''), NULLIF(TRIM(t.due_date),''))`
 		q = `SELECT t.task_id, t.title FROM work_tasks t
-			WHERE t.activity_kind=? AND t.status='complete'
+			WHERE t.category_code=? AND t.status='complete'
 			  AND TRIM(COALESCE(` + dateSQL + `,'')) != ''
 			  AND date(` + dateSQL + `) >= date(?) AND date(` + dateSQL + `) < date(?)` + orgSQL + `
 			ORDER BY ` + dateSQL + `, t.title`
@@ -35,7 +35,7 @@ func (r *StatsRepo) listTaggedActivityTaskLines(kind string, p model.CompanyWeek
 	} else {
 		dateSQL := `COALESCE(NULLIF(TRIM(t.work_date),''), NULLIF(TRIM(t.due_date),''))`
 		q = `SELECT t.task_id, t.title FROM work_tasks t
-			WHERE t.activity_kind=? AND t.status NOT IN ('complete','cancelled')
+			WHERE t.category_code=? AND t.status NOT IN ('complete','cancelled')
 			  AND (TRIM(COALESCE(` + dateSQL + `,'')) = '' OR date(` + dateSQL + `) < date(?))` + orgSQL + `
 			ORDER BY ` + dateSQL + `, t.title`
 		args = append([]interface{}{kind, p.ThisToEx}, orgArgs...)
@@ -126,7 +126,7 @@ func (r *WBRepo) SetTaskActivity(orgID, taskID, kind string) (beforeLabel, after
 		return "", "", fmt.Errorf("알 수 없는 활동 분류입니다")
 	}
 	var beforeKind, beforePID string
-	if err := r.db.QueryRow(`SELECT COALESCE(activity_kind,''), COALESCE(project_id,'') FROM work_tasks WHERE task_id=? AND org_id=?`,
+	if err := r.db.QueryRow(`SELECT COALESCE(category_code,''), COALESCE(project_id,'') FROM work_tasks WHERE task_id=? AND org_id=?`,
 		taskID, orgID).Scan(&beforeKind, &beforePID); err != nil {
 		if err == sql.ErrNoRows {
 			return "", "", fmt.Errorf("업무가 없습니다")
@@ -142,10 +142,10 @@ func (r *WBRepo) SetTaskActivity(orgID, taskID, kind string) (beforeLabel, after
 	}
 	afterLabel = model.WeeklyActivityLabel(kind)
 	if kind != "" {
-		_, err = r.db.Exec(`UPDATE work_tasks SET activity_kind=?, project_id=NULL, updated_at=datetime('now','localtime') WHERE task_id=? AND org_id=?`,
+		_, err = r.db.Exec(`UPDATE work_tasks SET category_code=?, project_id=NULL, updated_at=datetime('now','localtime') WHERE task_id=? AND org_id=?`,
 			kind, taskID, orgID)
 	} else {
-		_, err = r.db.Exec(`UPDATE work_tasks SET activity_kind=NULL, updated_at=datetime('now','localtime') WHERE task_id=? AND org_id=?`,
+		_, err = r.db.Exec(`UPDATE work_tasks SET category_code=NULL, updated_at=datetime('now','localtime') WHERE task_id=? AND org_id=?`,
 			taskID, orgID)
 	}
 	if err != nil {
@@ -186,7 +186,7 @@ func (r *WBRepo) TaskActivityKind(taskID string) string {
 		return ""
 	}
 	var k string
-	_ = r.db.QueryRow(`SELECT COALESCE(activity_kind,'') FROM work_tasks WHERE task_id=?`, taskID).Scan(&k)
+	_ = r.db.QueryRow(`SELECT COALESCE(category_code,'') FROM work_tasks WHERE task_id=?`, taskID).Scan(&k)
 	return strings.TrimSpace(k)
 }
 
@@ -210,7 +210,7 @@ func (r *StatsRepo) listActivityProgressLines(kind string, p model.CompanyWeekly
 	}
 	var qs []q
 	if model.IsWeeklyActivityKind(kind) {
-		qs = append(qs, q{cond: ` AND t.activity_kind=?`, args: []interface{}{kind}})
+		qs = append(qs, q{cond: ` AND t.category_code=?`, args: []interface{}{kind}})
 	}
 	switch kind {
 	case "tech":
@@ -267,7 +267,7 @@ func (r *WBRepo) TaskActivityKinds(ids []string) map[string]string {
 		for _, id := range part {
 			args = append(args, id)
 		}
-		rows, err := r.db.Query(`SELECT task_id, COALESCE(activity_kind,'') FROM work_tasks WHERE task_id IN (`+placeholders(len(part))+`)`, args...)
+		rows, err := r.db.Query(`SELECT task_id, COALESCE(category_code,'') FROM work_tasks WHERE task_id IN (`+placeholders(len(part))+`)`, args...)
 		if err != nil {
 			continue
 		}

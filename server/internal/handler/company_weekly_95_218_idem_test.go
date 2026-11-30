@@ -49,10 +49,10 @@ func setup218Plan(t *testing.T, withPlan bool) env190 {
 			sql string
 			a   []interface{}
 		}{
-			{`INSERT INTO work_tasks(task_id,work_type,title,status,org_id,work_date,complete_date,activity_kind) VALUES (?,?,?,?,?,?,?,?)`, []interface{}{"BD" + string(rune('0'+i)), "admin", ti, "complete", "O03", "2026-10-20", "2026-10-20", "biz_support"}},
-			{`INSERT INTO work_tasks(task_id,work_type,title,status,org_id,work_date,activity_kind) VALUES (?,?,?,?,?,?,?)`, []interface{}{"BP" + string(rune('0'+i)), "admin", ti + "(계획)", "open", "O03", "2026-10-27", "biz_support"}},
+			{`INSERT INTO work_tasks(task_id,work_type,title,status,org_id,work_date,complete_date,category_code) VALUES (?,?,?,?,?,?,?,?)`, []interface{}{"BD" + string(rune('0'+i)), "admin", ti, "complete", "O03", "2026-10-20", "2026-10-20", "biz_support"}},
+			{`INSERT INTO work_tasks(task_id,work_type,title,status,org_id,work_date,category_code) VALUES (?,?,?,?,?,?,?)`, []interface{}{"BP" + string(rune('0'+i)), "admin", ti + "(계획)", "open", "O03", "2026-10-27", "biz_support"}},
 		} {
-			if !withPlan && strings.HasPrefix(q.sql, "INSERT INTO work_tasks(task_id,work_type,title,status,org_id,work_date,activity_kind)") {
+			if !withPlan && strings.HasPrefix(q.sql, "INSERT INTO work_tasks(task_id,work_type,title,status,org_id,work_date,category_code)") {
 				continue
 			}
 			if _, err := v.db.Exec(q.sql, q.a...); err != nil {

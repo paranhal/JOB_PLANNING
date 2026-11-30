@@ -836,7 +836,7 @@ func (r *StatsRepo) listCompanyAdminDone(projectID, from, toEx, orgID string) ([
 		       COALESCE(t.work_type,''), COALESCE(pt.title,'')
 		FROM work_tasks t
 		LEFT JOIN work_tasks pt ON pt.task_id = t.parent_task_id
-		WHERE TRIM(COALESCE(t.activity_kind,''))='' AND `+companyWeeklyAdminTypesSQL+SQLRecurrenceWorkUnit+adminSQL+`
+		WHERE TRIM(COALESCE(t.category_code,''))='' AND `+companyWeeklyAdminTypesSQL+SQLRecurrenceWorkUnit+adminSQL+`
 		  AND t.status = 'complete'
 		  AND `+adminTaskCompleteDateSQL+` >= date(?) AND `+adminTaskCompleteDateSQL+` < date(?)
 		  AND TRIM(COALESCE(t.project_id,'')) = ?
@@ -881,7 +881,7 @@ func (r *StatsRepo) listCompanyAdminPlanX(projectID, from, toEx, recurToEx, orgI
 		       COALESCE(t.work_type,''), COALESCE(pt.title,'')
 		FROM work_tasks t
 		LEFT JOIN work_tasks pt ON pt.task_id = t.parent_task_id
-		WHERE TRIM(COALESCE(t.activity_kind,''))='' AND `+companyWeeklyAdminTypesSQL+SQLRecurrenceWorkUnit+adminSQL+`
+		WHERE TRIM(COALESCE(t.category_code,''))='' AND `+companyWeeklyAdminTypesSQL+SQLRecurrenceWorkUnit+adminSQL+`
 		  AND t.status NOT IN ('complete','cancelled')
 		  AND TRIM(COALESCE(`+d+`,'')) != ''
 		  AND `+d+` >= ? AND `+d+` < ?`+recurSQL+`
@@ -920,7 +920,7 @@ func (r *StatsRepo) listCompanyAdminCarry(projectID, weekFrom, planFrom, orgID s
 		       COALESCE(t.work_type,''), COALESCE(pt.title,'')
 		FROM work_tasks t
 		LEFT JOIN work_tasks pt ON pt.task_id = t.parent_task_id
-		WHERE TRIM(COALESCE(t.activity_kind,''))='' AND `+companyWeeklyAdminTypesSQL+SQLRecurrenceWorkUnit+adminSQL+`
+		WHERE TRIM(COALESCE(t.category_code,''))='' AND `+companyWeeklyAdminTypesSQL+SQLRecurrenceWorkUnit+adminSQL+`
 		  AND t.status NOT IN ('complete','cancelled')
 		  AND TRIM(COALESCE(t.project_id,'')) = ?
 		  AND (
@@ -1155,7 +1155,7 @@ func (r *StatsRepo) listCompanyUnassigned(p model.CompanyWeeklyPeriod, mapped ma
 		       COALESCE(t.project_match_pending,0)
 		FROM work_tasks t
 		LEFT JOIN work_projects p ON p.project_id = t.project_id
-		WHERE TRIM(COALESCE(t.activity_kind,''))='' AND `+companyWeeklyAdminTypesSQL+SQLRecurrenceWorkUnit+adminDoneSQL+`
+		WHERE TRIM(COALESCE(t.category_code,''))='' AND `+companyWeeklyAdminTypesSQL+SQLRecurrenceWorkUnit+adminDoneSQL+`
 		  AND t.status = 'complete'
 		  AND `+adminTaskCompleteDateSQL+` >= date(?) AND `+adminTaskCompleteDateSQL+` < date(?)`,
 		append(append([]interface{}{}, adminDoneArgs...), p.PrevFrom, p.PrevToEx)...)
@@ -1221,7 +1221,7 @@ func (r *StatsRepo) listCompanyUnassigned(p model.CompanyWeeklyPeriod, mapped ma
 		       COALESCE(t.project_match_pending,0)
 		FROM work_tasks t
 		LEFT JOIN work_projects p ON p.project_id = t.project_id
-		WHERE TRIM(COALESCE(t.activity_kind,''))='' AND `+companyWeeklyAdminTypesSQL+SQLRecurrenceWorkUnit+adminPlanSQL+`
+		WHERE TRIM(COALESCE(t.category_code,''))='' AND `+companyWeeklyAdminTypesSQL+SQLRecurrenceWorkUnit+adminPlanSQL+`
 		  AND t.status NOT IN ('complete','cancelled')
 		  AND (
 		        TRIM(COALESCE(`+companyAdminPlanDateSQL()+`,'')) = ''

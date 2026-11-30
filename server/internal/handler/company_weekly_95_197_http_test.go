@@ -26,7 +26,7 @@ func seed197(t *testing.T) env190 {
 	db := repo.DB()
 	for _, q := range []string{
 		`INSERT INTO work_projects(project_id,name,status,org_id) VALUES ('WPT197','연결할 사업','active','O03')`,
-		`INSERT INTO work_tasks(task_id,work_type,title,status,project_id,org_id,complete_date,work_date,source_type,activity_kind) VALUES
+		`INSERT INTO work_tasks(task_id,work_type,title,status,project_id,org_id,complete_date,work_date,source_type,category_code) VALUES
 			('T197-M','admin','경영 회의 준비','complete',NULL,'O03','2026-10-21','2026-10-21','','mgmt'),
 			('T197-T','admin','제안서 검토','complete',NULL,'O03','2026-10-22','2026-10-22','','tech'),
 			('T197-N','admin','분류 없는 업무','complete',NULL,'O03','2026-10-22','2026-10-22','',NULL)`,
@@ -102,7 +102,7 @@ func TestHTTP95_197_LinkActivityAndRelink(t *testing.T) {
 	}
 	db := v.h.Stats.repo.DB()
 	var ak, pid string
-	_ = db.QueryRow(`SELECT COALESCE(activity_kind,''), COALESCE(project_id,'') FROM work_tasks WHERE task_id='T197-N'`).Scan(&ak, &pid)
+	_ = db.QueryRow(`SELECT COALESCE(category_code,''), COALESCE(project_id,'') FROM work_tasks WHERE task_id='T197-N'`).Scan(&ak, &pid)
 	if ak != "service" || pid != "" {
 		t.Fatalf("활동 분류 저장 %q/%q", ak, pid)
 	}
@@ -118,7 +118,7 @@ func TestHTTP95_197_LinkActivityAndRelink(t *testing.T) {
 	if r := v.do(t, "POST", "/stats/company-weekly/tasks/project", form, oa); r.Code != http.StatusSeeOther {
 		t.Fatalf("활동 변경 %d", r.Code)
 	}
-	_ = db.QueryRow(`SELECT COALESCE(activity_kind,'') FROM work_tasks WHERE task_id='T197-N'`).Scan(&ak)
+	_ = db.QueryRow(`SELECT COALESCE(category_code,'') FROM work_tasks WHERE task_id='T197-N'`).Scan(&ak)
 	if ak != "growth" {
 		t.Fatalf("활동 변경 저장 %q", ak)
 	}
@@ -127,7 +127,7 @@ func TestHTTP95_197_LinkActivityAndRelink(t *testing.T) {
 	if r := v.do(t, "POST", "/stats/company-weekly/tasks/project", pf, oa); r.Code != http.StatusSeeOther {
 		t.Fatalf("사업 변경 %d %s", r.Code, r.Body.String())
 	}
-	_ = db.QueryRow(`SELECT COALESCE(activity_kind,''), COALESCE(project_id,'') FROM work_tasks WHERE task_id='T197-N'`).Scan(&ak, &pid)
+	_ = db.QueryRow(`SELECT COALESCE(category_code,''), COALESCE(project_id,'') FROM work_tasks WHERE task_id='T197-N'`).Scan(&ak, &pid)
 	if ak != "" || pid != "WPT197" {
 		t.Fatalf("사업 변경 뒤 %q/%q", ak, pid)
 	}
@@ -136,7 +136,7 @@ func TestHTTP95_197_LinkActivityAndRelink(t *testing.T) {
 	if r := v.do(t, "POST", "/stats/company-weekly/tasks/project", form, oa); r.Code != http.StatusSeeOther {
 		t.Fatalf("활동으로 복귀 %d", r.Code)
 	}
-	_ = db.QueryRow(`SELECT COALESCE(activity_kind,''), COALESCE(project_id,'') FROM work_tasks WHERE task_id='T197-N'`).Scan(&ak, &pid)
+	_ = db.QueryRow(`SELECT COALESCE(category_code,''), COALESCE(project_id,'') FROM work_tasks WHERE task_id='T197-N'`).Scan(&ak, &pid)
 	if ak != "mgmt" || pid != "" {
 		t.Fatalf("복귀 뒤 %q/%q", ak, pid)
 	}

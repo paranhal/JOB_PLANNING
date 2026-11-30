@@ -64,3 +64,34 @@ func TestMigration128CategoryCode(t *testing.T) {
 		t.Fatalf("down 후 activity_kind=%q want growth", ak)
 	}
 }
+
+// 95-224 §1: 구분 지정·해제는 category_code 에만 기록하고(activity_kind 는 더 쓰지 않는다), 사업 연결 시 구분은 비운다.
+func TestSetTaskActivityWritesCategoryCode(t *testing.T) {
+	db, err := InitDB(filepath.Join(t.TempDir(), "cc.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	if _, err := db.Exec(`INSERT INTO work_tasks(task_id,title,work_type,status,org_id) VALUES ('C1','구분','admin','todo','O01')`); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewWBRepo(db)
+	if _, _, err := repo.SetTaskActivity("O01", "C1", "mgmt"); err != nil {
+		t.Fatal(err)
+	}
+	var cc, ak *string
+	_ = db.QueryRow(`SELECT category_code, activity_kind FROM work_tasks WHERE task_id='C1'`).Scan(&cc, &ak)
+	if cc == nil || *cc != "mgmt" || ak != nil {
+		t.Fatalf("category_code=%v activity_kind=%v", cc, ak)
+	}
+	if got := repo.TaskActivityKind("C1"); got != "mgmt" {
+		t.Fatalf("TaskActivityKind=%q", got)
+	}
+	// 해제
+	if _, _, err := repo.SetTaskActivity("O01", "C1", ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := repo.TaskActivityKind("C1"); got != "" {
+		t.Fatalf("해제 뒤 %q", got)
+	}
+}

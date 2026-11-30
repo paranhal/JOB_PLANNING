@@ -64,7 +64,7 @@ func (r *WBRepo) SetTaskProject(orgID, taskID, projectID string) (beforeName, af
 	}
 	// 95-197: 사업을 연결하면 활동 분류는 해제한다(사업과 활동은 함께 가질 수 없다).
 	if _, err := r.db.Exec(`UPDATE work_tasks SET project_id=?,
-		activity_kind=CASE WHEN TRIM(?)<>'' THEN NULL ELSE activity_kind END,
+		category_code=CASE WHEN TRIM(?)<>'' THEN NULL ELSE category_code END,
 		project_match_pending=CASE WHEN TRIM(?)<>'' THEN 0 ELSE COALESCE(project_match_pending,0) END,
 		updated_at=datetime('now','localtime') WHERE task_id=? AND org_id=?`,
 		emptyToNullStr(projectID), projectID, projectID, taskID, orgID); err != nil {
