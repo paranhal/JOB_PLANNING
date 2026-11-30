@@ -19,7 +19,20 @@ type Snapshot struct {
 	Balance      leavecalc.Balance
 }
 
-func UnregisteredRemain() string { return "— (연차 미등록)" }
+func UnregisteredRemain() string { return "— (기초 잔액 등록 필요)" }
+
+// 95-230: 연차 계산·목록 대상이 아닌 역할 계정. 조직관리자·비전관리자는 실제 개인이 아니고 C-Level 은 목록에 둘 필요가 없다.
+// 팀 휴가·휴가 관리·미등록 명단·기초 잔액·결근 목록이 모두 이 한 곳의 판정을 쓴다.
+const leaveSubjectSQL = `COALESCE(u.role,'') NOT IN ('org_admin','vision_admin','c_level')`
+
+// IsLeaveSubject 연차 대상 여부(역할 계정·C-Level 은 아니다).
+func IsLeaveSubject(role string) bool {
+	switch strings.TrimSpace(role) {
+	case "org_admin", "vision_admin", "c_level":
+		return false
+	}
+	return true
+}
 
 func (s *Service) Snapshot(userID, asOf string) (Snapshot, error) {
 	if asOf == "" {
@@ -32,8 +45,14 @@ func (s *Service) Snapshot(userID, asOf string) (Snapshot, error) {
 	}
 	out.Registered = ok
 	if !ok {
+		// 95-230: 기초 잔액이 없어도 결재 완료 휴가(사용)·결재 중 휴가(예약)는 일수로 보인다. 발생·잔여만 「—」. 원장은 바꾸지 않는다.
+		used, pending, e := s.leaveMinutesThisYear(userID, asOf)
+		if e != nil {
+			return out, e
+		}
 		out.RemainLabel = UnregisteredRemain()
-		out.GrantedLabel, out.UsedLabel, out.PendingLabel = "—", "—", "—"
+		out.GrantedLabel = "—"
+		out.UsedLabel, out.PendingLabel = leavecalc.FormatDays(used), leavecalc.FormatDays(pending)
 		return out, nil
 	}
 	bal, err := s.Balance(userID, asOf)
@@ -52,6 +71,39 @@ func (s *Service) Snapshot(userID, asOf string) (Snapshot, error) {
 	out.PendingLabel = leavecalc.FormatDays(bal.PendingMinutes)
 	out.RemainLabel = leavecalc.FormatDays(bal.AvailableMinutes)
 	return out, nil
+}
+
+// leaveMinutesThisYear 올해(asOf 의 연도) 연차를 차감하는 구분의 승인 분(사용)·결재 중 분(예약). 반려·철회·취소 문서는 합산하지 않는다.
+// 미등록자는 문서의 deduct_minutes 가 0 이라 환산 분(work_minutes)을 쓴다.
+func (s *Service) leaveMinutesThisYear(userID, asOf string) (used, pending int, err error) {
+	year := asOf
+	if len(year) >= 4 {
+		year = year[:4]
+	} else {
+		year = s.asOf()[:4]
+	}
+	rows, err := s.DB.Query(`SELECT type_key, status, COALESCE(work_minutes,0) FROM leave_requests
+		WHERE user_id=? AND substr(start_date,1,4)=? AND status IN ('pending','approved')`, userID, year)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var key, st string
+		var m int
+		if err := rows.Scan(&key, &st, &m); err != nil {
+			return 0, 0, err
+		}
+		if !leavecalc.DeductsBalance(key) {
+			continue
+		}
+		if st == "approved" {
+			used += m
+		} else {
+			pending += m
+		}
+	}
+	return used, pending, rows.Err()
 }
 
 func fiscalExpire(asOf string) string {
@@ -117,6 +169,8 @@ type MemberRow struct {
 	UserID, Name, OrgID, OrgName, HireDate string
 	AutoEnabled                            bool
 	Snapshot                               Snapshot
+	// Schedule 95-230: 올해 승인된 휴가 일정 요약(예: 11/13 연차 · 11/30 반차). 연차 등록과 무관하게 채운다.
+	Schedule string
 }
 
 func (s *Service) OrgMemberRows(orgID, asOf string) ([]MemberRow, error) {
@@ -128,7 +182,7 @@ func (s *Service) OrgMemberRows(orgID, asOf string) ([]MemberRow, error) {
 		FROM users u
 		LEFT JOIN employee_profiles p ON p.user_id=u.user_id
 		LEFT JOIN orgs o ON o.org_id=u.org_id
-		WHERE COALESCE(u.is_active,1)=1`
+		WHERE COALESCE(u.is_active,1)=1 AND u.deleted_at IS NULL AND ` + leaveSubjectSQL
 	args := []any{}
 	if strings.TrimSpace(orgID) != "" {
 		q += ` AND u.org_id=?`
@@ -140,6 +194,10 @@ func (s *Service) OrgMemberRows(orgID, asOf string) ([]MemberRow, error) {
 		return nil, err
 	}
 	defer rows.Close()
+	sched, err := s.approvedSchedules(orgID, asOf)
+	if err != nil {
+		return nil, err
+	}
 	var out []MemberRow
 	for rows.Next() {
 		var r MemberRow
@@ -153,9 +211,61 @@ func (s *Service) OrgMemberRows(orgID, asOf string) ([]MemberRow, error) {
 			return nil, err
 		}
 		r.Snapshot = sn
+		r.Schedule = sched[r.UserID]
 		out = append(out, r)
 	}
 	return out, rows.Err()
+}
+
+// approvedSchedules 95-230: 올해 승인된 휴가를 사용자별 「11/13 연차 · 11/30 반차」 문자열로 만든다. 조직을 지정하면 그 조직 사용자만(조직 격리).
+func (s *Service) approvedSchedules(orgID, asOf string) (map[string]string, error) {
+	year := s.asOf()[:4]
+	if len(asOf) >= 4 {
+		year = asOf[:4]
+	}
+	q := `SELECT l.user_id, l.type_key, l.start_date, COALESCE(l.end_date,'')
+		FROM leave_requests l JOIN users u ON u.user_id=l.user_id
+		WHERE l.status='approved' AND substr(l.start_date,1,4)=?`
+	args := []any{year}
+	if strings.TrimSpace(orgID) != "" {
+		q += ` AND u.org_id=?`
+		args = append(args, orgID)
+	}
+	q += ` ORDER BY l.start_date, l.created_at`
+	rows, err := s.DB.Query(q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	parts := map[string][]string{}
+	for rows.Next() {
+		var uid, key, start, end string
+		if err := rows.Scan(&uid, &key, &start, &end); err != nil {
+			return nil, err
+		}
+		label := key
+		if td, ok := leavecalc.TypeByKey(key); ok && td.Label != "" {
+			label = td.Label
+		}
+		d := scheduleDay(start)
+		if end != "" && end != start {
+			d += "~" + scheduleDay(end)
+		}
+		parts[uid] = append(parts[uid], d+" "+label)
+	}
+	out := map[string]string{}
+	for uid, p := range parts {
+		out[uid] = strings.Join(p, " · ")
+	}
+	return out, rows.Err()
+}
+
+func scheduleDay(d string) string {
+	d = strings.TrimSpace(d)
+	if len(d) >= 10 {
+		return strings.TrimLeft(d[5:7], "0") + "/" + strings.TrimLeft(d[8:10], "0")
+	}
+	return d
 }
 
 type GapRow struct {
@@ -193,7 +303,7 @@ func (s *Service) AbsenceRows(orgID, month string) ([]AbsenceRow, error) {
 		COALESCE(a.leave_req_id,''), a.minutes, a.kind, COALESCE(a.note,''), IFNULL(a.created_at,'')
 		FROM leave_absence_records a
 		JOIN users u ON u.user_id=a.user_id
-		WHERE 1=1`
+		WHERE ` + leaveSubjectSQL
 	args := []any{}
 	if strings.TrimSpace(orgID) != "" {
 		q += ` AND u.org_id=?`

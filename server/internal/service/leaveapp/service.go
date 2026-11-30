@@ -27,6 +27,9 @@ func New(db *sql.DB, eng *approval.Engine) *Service {
 	return &Service{DB: db, Eng: eng, Ledger: leaveledger.New(db)}
 }
 
+// RoleAccountBlockedMsg 95-230: 역할 계정(조직관리자·비전관리자)이 휴가를 신청할 때의 안내.
+const RoleAccountBlockedMsg = "조직관리자 계정은 연차 대상이 아닙니다. 개인 계정으로 신청하세요"
+
 func (s *Service) now() time.Time {
 	if s != nil && s.Now != nil {
 		return s.Now()
@@ -54,6 +57,9 @@ func (s *Service) Submit(a approval.Actor, in Input) (string, error) {
 	}
 	if !a.CanProcess() {
 		return "", fmt.Errorf("신청할 수 없다")
+	}
+	if !leaveledger.IsLeaveSubject(a.Role) { // 95-230
+		return "", fmt.Errorf("%s", RoleAccountBlockedMsg)
 	}
 	in.TypeKey = strings.TrimSpace(in.TypeKey)
 	in.Reason = strings.TrimSpace(in.Reason)

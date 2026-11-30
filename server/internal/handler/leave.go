@@ -49,6 +49,10 @@ func (h *LeaveHandler) requireLeaveWrite(c echo.Context) error {
 	if currentRole(c) == model.RoleCLevel {
 		return echo.ErrForbidden
 	}
+	// 95-230: 조직관리자·비전관리자 계정은 연차 대상이 아니다. 신청 화면·상신 모두 막는다(결재 승인은 그대로).
+	if !leaveledger.IsLeaveSubject(currentRole(c)) {
+		return echo.NewHTTPError(http.StatusForbidden, leaveapp.RoleAccountBlockedMsg)
+	}
 	return nil
 }
 
@@ -75,15 +79,17 @@ func (h *LeaveHandler) List(c echo.Context) error {
 		used, military, _ = h.svc.Ledger.YearUsage(currentUserID(c), year)
 	}
 	return c.Render(http.StatusOK, "leave/list.html", map[string]interface{}{
-		"Title":    "내 휴가",
-		"Active":   NavLeaves,
-		"Items":    items,
-		"Snap":     sn,
-		"Used":     used,
-		"Military": military,
-		"CanTeam":  h.canTeamView(c),
-		"OK":       strings.TrimSpace(c.QueryParam("ok")),
-		"Error":    strings.TrimSpace(c.QueryParam("err")),
+		"Title":           "내 휴가",
+		"Active":          NavLeaves,
+		"Items":           items,
+		"Snap":            sn,
+		"Used":            used,
+		"Military":        military,
+		"CanTeam":         h.canTeamView(c),
+		"CanApply":        h.requireLeaveWrite(c) == nil,
+		"ApplyBlockedMsg": leaveapp.RoleAccountBlockedMsg,
+		"OK":              strings.TrimSpace(c.QueryParam("ok")),
+		"Error":           strings.TrimSpace(c.QueryParam("err")),
 	})
 }
 

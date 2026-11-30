@@ -112,25 +112,7 @@ func TestFillHWPXSignatureOrName(t *testing.T) {
 		t.Fatalf("승인 화면 %+v", cells[2])
 	}
 
-	selfID, err := svc.Submit(headAct, Input{
-		TypeKey: leavecalc.TypeAnnual, PeriodMode: "days",
-		StartDate: "2026-08-21", EndDate: "2026-08-21", Reason: "자기결재이름",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc, _, err = svc.FillHWPX(selfID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	sec = hwpxSection0(t, doc)
-	if strings.Count(sec, "팀장") < 2 {
-		t.Fatal("자기 결재는 작성·승인 모두 본인")
-	}
-	selfCells := svc.StampCells(mustLeave(t, svc, selfID))
-	if selfCells[0].Name != "팀장" || selfCells[2].Name != "팀장" {
-		t.Fatalf("자기 결재 화면 %+v", selfCells)
-	}
+	// 95-230: 조직관리자 계정의 자기 결재 신청은 더 이상 없다(역할 계정은 연차 대상이 아니다).
 }
 
 func TestFillHWPXCorruptAndMissingNameUsesUsername(t *testing.T) {

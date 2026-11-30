@@ -77,25 +77,7 @@ func Test95_160_StampTimesFourApprovePaths(t *testing.T) {
 	}
 	assertStampHWPX(t, svc, id2, "대리인", want, "(대결)")
 
-	selfID, err := svc.Submit(headAct, Input{
-		TypeKey: leavecalc.TypeAnnual, PeriodMode: "days",
-		StartDate: "2026-08-12", EndDate: "2026-08-12", Reason: "자기결재일시",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	self := svc.StampCells(mustLeave(t, svc, selfID))
-	if self[0].Name != "팀장" || self[2].Name != "팀장" || self[2].ActedAt != want {
-		t.Fatalf("자기 결재 %+v", self)
-	}
-	doc, _, err := svc.FillHWPX(selfID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	sec := hwpxSection0(t, doc)
-	if strings.Count(sec, want) < 2 {
-		t.Fatalf("자기 결재 HWPX 일시 %s", sec)
-	}
+	// 95-230: 조직관리자 계정의 자기 결재 신청은 더 이상 없다.
 
 	if err := svc.Eng.RevokeDelegation(headAct, delID); err != nil {
 		t.Fatal(err)

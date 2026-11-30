@@ -65,7 +65,7 @@ func Test95_161B_ListUnregisteredDash(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/leaves", nil)
 	req.AddCookie(jwtCookieUserClaims(t, staff))
 	e.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "— (연차 미등록)") {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "— (기초 잔액 등록 필요)") {
 		t.Fatalf("%d %s", rec.Code, rec.Body.String())
 	}
 }

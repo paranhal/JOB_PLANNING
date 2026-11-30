@@ -104,25 +104,20 @@ func TestStaffLeaveSubmitAndApproveWithOrgAdminFallback(t *testing.T) {
 	}
 }
 
-func TestHeadSelfApproveAndOverlap(t *testing.T) {
+// 95-230: 조직관리자 계정은 연차 대상이 아니어서 신청할 수 없다(D-45 대체). 결재 승인 기능은 그대로.
+func TestHeadAccountCannotApply(t *testing.T) {
 	svc, head, _ := testSvc(t)
-	id, err := svc.Submit(approval.Actor{UserID: head, OrgID: "O01", Role: model.RoleOrgAdmin, Name: "팀장"}, Input{
+	_, err := svc.Submit(approval.Actor{UserID: head, OrgID: "O01", Role: model.RoleOrgAdmin, Name: "팀장"}, Input{
 		TypeKey: leavecalc.TypeAnnual, PeriodMode: "days",
-		StartDate: "2026-08-11", EndDate: "2026-08-11", Reason: "자기 결재",
+		StartDate: "2026-08-11", EndDate: "2026-08-11", Reason: "역할 계정",
 	})
-	if err != nil {
-		t.Fatal(err)
+	if err == nil || err.Error() != RoleAccountBlockedMsg {
+		t.Fatalf("err=%v", err)
 	}
-	got, _ := svc.Get(id)
-	if got.Status != "approved" {
-		t.Fatalf("self %s", got.Status)
-	}
-	_, err = svc.Submit(approval.Actor{UserID: head, OrgID: "O01", Role: model.RoleOrgAdmin, Name: "팀장"}, Input{
-		TypeKey: leavecalc.TypeAnnual, PeriodMode: "days",
-		StartDate: "2026-08-11", EndDate: "2026-08-11", Reason: "겹침",
-	})
-	if err == nil {
-		t.Fatal("overlap")
+	var n int
+	_ = svc.DB.QueryRow(`SELECT COUNT(*) FROM leave_requests WHERE user_id=?`, head).Scan(&n)
+	if n != 0 {
+		t.Fatal("문서가 생성됨")
 	}
 }
 
@@ -141,34 +136,5 @@ func TestDeputyOptionalAndHalf(t *testing.T) {
 	}
 	if got.EndTime != "14:00" || got.HalfPart != "am" || got.StartTime != "09:00" {
 		t.Fatalf("half server %s %s %s", got.StartTime, got.EndTime, got.HalfPart)
-	}
-}
-
-func TestPolicyCRequiresDeputy(t *testing.T) {
-	svc, head, staff := testSvc(t)
-	p, _ := svc.Eng.GetPolicy("O01")
-	p.DelegWithLeave = true
-	if err := svc.Eng.SavePolicy(approval.Actor{UserID: head, OrgID: "O01", Role: model.RoleOrgAdmin}, "O01", p); err != nil {
-		t.Fatal(err)
-	}
-	_, err := svc.Submit(approval.Actor{UserID: head, OrgID: "O01", Role: model.RoleOrgAdmin, Name: "팀장"}, Input{
-		TypeKey: leavecalc.TypeAnnual, PeriodMode: "days",
-		StartDate: "2026-08-13", EndDate: "2026-08-13", Reason: "팀장휴가",
-	})
-	if err == nil {
-		t.Fatal("deputy required")
-	}
-	id, err := svc.Submit(approval.Actor{UserID: head, OrgID: "O01", Role: model.RoleOrgAdmin, Name: "팀장"}, Input{
-		TypeKey: leavecalc.TypeAnnual, PeriodMode: "days",
-		StartDate: "2026-08-13", EndDate: "2026-08-13", Reason: "팀장휴가",
-		ApproverDeputyUserID: staff,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var n int
-	_ = svc.DB.QueryRow(`SELECT COUNT(*) FROM approval_delegations WHERE leave_req_id=?`, id).Scan(&n)
-	if n != 1 {
-		t.Fatalf("delegation %d", n)
 	}
 }

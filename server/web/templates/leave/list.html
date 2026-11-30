@@ -11,7 +11,7 @@
     </div>
     <div class="flex flex-wrap gap-2 shrink-0">
       {{if .CanTeam}}<a href="/leaves/team" class="btn btn-secondary">팀 휴가</a>{{end}}
-      <a href="/leaves/new" class="btn btn-primary">근태허가원 작성</a>
+      {{if .CanApply}}<a href="/leaves/new" class="btn btn-primary">근태허가원 작성</a>{{else}}<span class="text-ui-sm text-ink-muted" data-leave-apply-blocked>{{.ApplyBlockedMsg}}</span>{{end}}
     </div>
   </div>
   {{if .OK}}<div class="flash-success rounded-control">{{.OK}}</div>{{end}}
