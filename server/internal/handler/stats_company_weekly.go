@@ -97,7 +97,8 @@ func (h *StatsHandler) CreateCompanyWeekly(c echo.Context) error {
 	if err != nil {
 		return err
 	}
-	if saved, _ := h.repo.GetCompanyWeeklyReport(orgID, draft.Period.Anchor); saved.ReportID != "" {
+	if saved, _ := h.repo.GetCompanyWeeklyReport(orgID, draft.Period.Anchor); saved.ReportID != "" &&
+		repository.ParseCompanyWeeklyDoc(saved.ContentJSON).ActualMatches(draft.Period.PrevFrom) {
 		draft.Rows = repository.ApplyCompanyWeeklySaved(draft.Rows, repository.ParseCompanyWeeklyContent(saved.ContentJSON))
 	}
 	sheetName := strings.TrimSpace(c.FormValue("sheet_name"))

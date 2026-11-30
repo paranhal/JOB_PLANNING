@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"customer-support/internal/model"
 )
@@ -37,12 +38,14 @@ type CompanyWeeklyDoc struct {
 	// 95-192: 팀 전체 금주 추진내역·차주 추진계획(사업 행과 별개로 팀이 한 번 적는다).
 	TeamDone []CompanyWeeklyLine
 	TeamPlan []CompanyWeeklyLine
+	// ActualFrom 95-228: 이 문서의 글이 어느 실적 주(시작 월요일, YYYY-MM-DD)용으로 작성됐는지. 빈 값 = 기록 전 문서(알 수 없음).
+	ActualFrom string
 	// Extra 알 수 없는 최상위 키. 앞으로 필드가 늘어도 이 코드가 저장 때 지우지 않게 그대로 돌려 쓴다.
 	Extra map[string]json.RawMessage
 }
 
 // companyWeeklyKnownKeys Parse/Encode 가 직접 다루는 최상위 키.
-var companyWeeklyKnownKeys = map[string]bool{"progress": true, "rows": true, "team_done": true, "team_plan": true}
+var companyWeeklyKnownKeys = map[string]bool{"progress": true, "rows": true, "team_done": true, "team_plan": true, "actual_from": true}
 
 func ParseCompanyWeeklyDoc(raw string) CompanyWeeklyDoc {
 	doc := CompanyWeeklyDoc{Rows: map[string]CompanyWeeklySavedRow{}}
@@ -66,6 +69,12 @@ func ParseCompanyWeeklyDoc(raw string) CompanyWeeklyDoc {
 						doc.TeamPlan = lines
 					}
 				}
+			}
+		}
+		if v, ok := top["actual_from"]; ok {
+			var af string
+			if json.Unmarshal(v, &af) == nil {
+				doc.ActualFrom = strings.TrimSpace(af)
 			}
 		}
 		for k, v := range top {
@@ -99,11 +108,12 @@ func EncodeCompanyWeeklyDoc(doc CompanyWeeklyDoc) string {
 		doc.Rows = map[string]CompanyWeeklySavedRow{}
 	}
 	payload := struct {
-		Progress *CompanyWeeklyProgress           `json:"progress,omitempty"`
-		Rows     map[string]CompanyWeeklySavedRow `json:"rows"`
-		TeamDone []CompanyWeeklyLine              `json:"team_done,omitempty"`
-		TeamPlan []CompanyWeeklyLine              `json:"team_plan,omitempty"`
-	}{Progress: doc.Progress, Rows: doc.Rows, TeamDone: doc.TeamDone, TeamPlan: doc.TeamPlan}
+		Progress   *CompanyWeeklyProgress           `json:"progress,omitempty"`
+		Rows       map[string]CompanyWeeklySavedRow `json:"rows"`
+		TeamDone   []CompanyWeeklyLine              `json:"team_done,omitempty"`
+		TeamPlan   []CompanyWeeklyLine              `json:"team_plan,omitempty"`
+		ActualFrom string                           `json:"actual_from,omitempty"`
+	}{Progress: doc.Progress, Rows: doc.Rows, TeamDone: doc.TeamDone, TeamPlan: doc.TeamPlan, ActualFrom: doc.ActualFrom}
 	b, _ := json.Marshal(payload)
 	if len(doc.Extra) == 0 {
 		return string(b)
@@ -273,4 +283,25 @@ func rowToSaved(r model.CompanyWeeklyRow) CompanyWeeklySavedRow {
 		s.PlanLines = SplitWeeklyLines(r.PlanText)
 	}
 	return s
+}
+
+// ActualMatches 95-228: 문서에 기록된 실적 시작일이 지금 보는 실적 시작일과 같은지.
+// 기록 전 문서(빈 값)는 알 수 없으므로 true(기존 동작 유지).
+func (d CompanyWeeklyDoc) ActualMatches(prevFrom string) bool {
+	af := strings.TrimSpace(d.ActualFrom)
+	return af == "" || strings.TrimSpace(prevFrom) == "" || af == strings.TrimSpace(prevFrom)
+}
+
+// StampActualFrom 기록이 없는 문서에만 실적 시작일(=키 의미상 실적 주)을 남긴다.
+func StampActualFromContent(content, weekAnchor string) string {
+	t, err := time.ParseInLocation("2006-01-02", strings.TrimSpace(weekAnchor), time.Local)
+	if err != nil || strings.TrimSpace(content) == "" {
+		return content
+	}
+	doc := ParseCompanyWeeklyDoc(content)
+	if doc.ActualFrom != "" {
+		return content
+	}
+	doc.ActualFrom = t.AddDate(0, 0, -7).Format("2006-01-02")
+	return EncodeCompanyWeeklyDoc(doc)
 }

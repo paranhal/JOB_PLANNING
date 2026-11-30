@@ -133,6 +133,9 @@ func (r *StatsRepo) UpsertCompanyWeeklyReport(orgID, weekAnchor, sheetName, cont
 	if err != nil {
 		return err
 	}
+	if mode == CompanyWeeklyUpsertSave && !(existing.ReportID != "" && content == existing.ContentJSON) {
+		content = StampActualFromContent(content, weekAnchor) // 95-228: 내용이 그대로인 재저장은 건드리지 않는다
+	}
 	status := CompanyWeeklyStatusDraft
 	confBy, confAt := "", ""
 	switch mode {

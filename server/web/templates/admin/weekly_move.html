@@ -1,0 +1,39 @@
+{{define "title"}}주간 보고서 주차 이동 · {{appName}}{{end}}
+{{define "content"}}
+<div class="max-w-5xl mx-auto space-y-4" data-weekly-move>
+  <div>
+    <h2 class="text-xl font-extrabold text-ink">주간 보고서 주차 이동</h2>
+    <p class="text-ui-sm text-ink-muted mt-1">실적 주가 시작되기 전에 마지막으로 저장된 보고서의 팀 전체 글·사람이 쓴 사업 줄을, 한 주 앞 회의일 문서로 옮깁니다. 아래 미리보기에서 고른 항목만 옮기고, 옮긴 뒤에도 기록에서 되돌릴 수 있습니다.</p>
+  </div>
+  {{if .FlashOK}}<div class="flash-success rounded-control text-ui-sm" data-wm-ok>{{.FlashOK}}</div>{{end}}
+  {{if .FlashErr}}<div class="flash-error rounded-control text-ui-sm" data-wm-err>{{.FlashErr}}</div>{{end}}
+
+  <form method="post" action="/admin/weekly-move/apply" class="card p-5 space-y-3">
+    <h3 class="text-ui font-extrabold text-ink">미리보기</h3>
+    {{if not .Plan}}<p class="text-ui-sm text-ink-subtle" data-wm-empty>옮길 후보가 없습니다.</p>{{end}}
+    {{range .Plan}}
+    <div class="flex flex-wrap items-start gap-3 border-b border-line pb-2 text-ui-sm" data-wm-row="{{.Key}}">
+      <div class="w-6 pt-0.5">{{if .Selectable}}<input type="checkbox" name="key" value="{{.Key}}" data-wm-check>{{end}}</div>
+      <div class="flex-1 min-w-[16rem]">
+        <p class="font-extrabold text-ink">{{.OrgID}} · 회의일 {{.FromAnchor}} → {{.ToAnchor}}</p>
+        <p class="text-ui-xs text-ink-muted">마지막 저장 {{.FromUpdated}} · 팀 전체 {{.TeamDoneN}}+{{.TeamPlanN}}줄 · 사업 줄(사람이 쓴 것) {{.ManualLines}}줄 이동 예정</p>
+      </div>
+      <div class="text-ui-xs {{if .Selectable}}text-success{{else}}text-ink-muted{{end}}"><span class="font-extrabold">{{index $.ActLabel .Action}}</span> · {{.Reason}}</div>
+    </div>
+    {{end}}
+    {{if .Plan}}<button type="submit" class="btn btn-primary btn-sm" data-wm-apply>선택한 항목 옮기기</button>{{end}}
+  </form>
+
+  <section class="card p-5 space-y-2">
+    <h3 class="text-ui font-extrabold text-ink">이동 기록</h3>
+    {{if not .Batches}}<p class="text-ui-sm text-ink-subtle">기록이 없습니다.</p>{{end}}
+    {{range .Batches}}
+    <form method="post" action="/admin/weekly-move/undo" class="flex flex-wrap items-center gap-3 text-ui-sm" data-wm-batch>
+      <input type="hidden" name="batch" value="{{.BatchID}}">
+      <span class="text-ink">{{.AppliedAt}} · {{.AppliedBy}} · {{.Items}}건{{if .Undone}} (되돌림 {{.Undone}}건){{end}}</span>
+      {{if lt .Undone .Items}}<button type="submit" class="btn btn-secondary btn-sm" data-wm-undo>되돌리기</button>{{end}}
+    </form>
+    {{end}}
+  </section>
+</div>
+{{end}}

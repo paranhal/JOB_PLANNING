@@ -122,7 +122,10 @@ type weeklyReportView struct {
 	Cards        []weeklyReportCard
 	Progress     *repository.CompanyWeeklyProgress
 	// 95-192: 팀 전체 금주 추진내역·차주 추진계획
-	TeamDone, TeamPlan         []repository.CompanyWeeklyLine
+	TeamDone, TeamPlan []repository.CompanyWeeklyLine
+	// 95-228: 문서에 기록된 실적 시작일이 현재 선택과 다르면 true. 사업 행 저장분은 병합하지 않고 안내만 띄운다.
+	ActualStale                bool
+	ActualStaleLabel           string
 	TeamDoneText, TeamPlanText string
 	ProgressMode               string
 	ProgressCycle              string
@@ -219,10 +222,16 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 	}
 	savedRep, _ := repo.GetCompanyWeeklyReport(orgID, draft.Period.Anchor)
 	doc := repository.ParseCompanyWeeklyDoc(savedRep.ContentJSON)
+	if savedRep.ReportID != "" && !doc.ActualMatches(draft.Period.PrevFrom) {
+		v.ActualStale = true
+		v.ActualStaleLabel = weeklyActualRangeLabel(doc.ActualFrom)
+	}
 	if savedRep.ReportID != "" {
 		v.HasReport = true
 		v.Status = savedRep.Status
-		draft.Rows = repository.ApplyCompanyWeeklySaved(draft.Rows, doc.Rows)
+		if !v.ActualStale {
+			draft.Rows = repository.ApplyCompanyWeeklySaved(draft.Rows, doc.Rows)
+		}
 	} else {
 		v.Status = repository.CompanyWeeklyStatusDraft
 	}
@@ -270,6 +279,9 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 	actKinds := map[string]int{}
 	for _, row := range draft.Rows {
 		saved := doc.Rows[row.RowKey]
+		if v.ActualStale {
+			saved = repository.CompanyWeeklySavedRow{} // 95-228: 다른 실적 주용 저장 줄은 병합하지 않는다
+		}
 		autoDone := repository.AutoToLines(row.AutoDone)
 		if len(autoDone) == 0 {
 			autoDone = repository.SplitWeeklyLinesKeyed(row.PrevText)
@@ -614,4 +626,13 @@ func lineRows(done []repository.CompanyWeeklyLine, doneLabel string, plan []repo
 		}
 	}
 	return out
+}
+
+// weeklyActualRangeLabel 95-228: 실적 시작일(YYYY-MM-DD) → "11.16~11.22" 안내용 구간.
+func weeklyActualRangeLabel(from string) string {
+	t, err := time.ParseInLocation("2006-01-02", strings.TrimSpace(from), time.Local)
+	if err != nil {
+		return from
+	}
+	return t.Format("01.02") + "~" + t.AddDate(0, 0, 6).Format("01.02")
 }

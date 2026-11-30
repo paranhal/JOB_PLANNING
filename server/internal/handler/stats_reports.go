@@ -75,7 +75,8 @@ func (h *StatsHandler) Reports(c echo.Context) error {
 	if h.repo != nil {
 		companyDraft, _ = h.repo.BuildCompanyWeeklyDraftOrg(companyAnchor, org)
 		if org != repository.OrgAll {
-			if saved, err := h.repo.GetCompanyWeeklyReport(org, companyDraft.Period.Anchor); err == nil && saved.ReportID != "" {
+			if saved, err := h.repo.GetCompanyWeeklyReport(org, companyDraft.Period.Anchor); err == nil && saved.ReportID != "" &&
+				repository.ParseCompanyWeeklyDoc(saved.ContentJSON).ActualMatches(companyDraft.Period.PrevFrom) {
 				companyDraft.Rows = repository.ApplyCompanyWeeklySaved(companyDraft.Rows, repository.ParseCompanyWeeklyContent(saved.ContentJSON))
 				companyDraft.ReportStatus = saved.Status
 			}

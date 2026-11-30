@@ -197,6 +197,11 @@ func (h *StatsHandler) SaveWeeklyReport(c echo.Context) error {
 	}
 	saved, _ := h.repo.GetCompanyWeeklyReport(orgID, draft.Period.Anchor)
 	doc := repository.ParseCompanyWeeklyDoc(saved.ContentJSON)
+	if saved.ReportID != "" && !doc.ActualMatches(draft.Period.PrevFrom) {
+		// 95-228: 다른 실적 주용으로 쓰인 사업 행 저장분은 새 주에 이어 붙이지 않는다(팀 전체 글은 화면 입력대로 유지).
+		doc.Rows = map[string]repository.CompanyWeeklySavedRow{}
+		doc.ActualFrom = draft.Period.PrevFrom
+	}
 	if doc.Rows == nil {
 		doc.Rows = map[string]repository.CompanyWeeklySavedRow{}
 	}
