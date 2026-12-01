@@ -677,6 +677,23 @@
     {{end}}
   </div>
   {{end}}
+<div x-show="sleepOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 p-4">
+  <form method="post" action="/sales/{{.Project.SalesID}}/sleep" class="bg-white rounded-xl p-4 w-full max-w-sm space-y-3">
+    <p class="font-semibold">휴면</p>
+    <p class="text-xs text-ink-muted">단계와 입찰 상태는 그대로 둡니다. 예정 업무는 취소하지 않습니다.</p>
+    <label class="block text-sm">다시 볼 연월
+      <input type="month" name="until" required value="{{.DormantUntilDefault}}" class="w-full border rounded-lg px-3 py-2">
+    </label>
+    <label class="block text-sm">사유
+      <textarea name="reason" required rows="3" class="w-full border rounded-lg px-3 py-2"></textarea>
+    </label>
+    <label class="inline-flex items-center gap-2 text-sm"><input type="checkbox" name="no_plan" value="1"> 예산 계획 없음으로 표시</label>
+    <div class="flex justify-end gap-2">
+      <button type="button" class="px-3 py-1.5 border rounded-lg text-sm" @click="sleepOpen=false">취소</button>
+      <button class="px-3 py-1.5 bg-gray-800 text-white rounded-lg text-sm">휴면</button>
+    </div>
+  </form>
+</div>
 </div>
 <script>
 function salesPartyChipsMixin() {
@@ -852,22 +869,5 @@ function salesActPanel(startOpen, tab) {
   });
 }
 </script>
-<div x-show="sleepOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 p-4">
-  <form method="post" action="/sales/{{.Project.SalesID}}/sleep" class="bg-white rounded-xl p-4 w-full max-w-sm space-y-3">
-    <p class="font-semibold">휴면</p>
-    <p class="text-xs text-ink-muted">단계와 입찰 상태는 그대로 둡니다. 예정 업무는 취소하지 않습니다.</p>
-    <label class="block text-sm">다시 볼 연월
-      <input type="month" name="until" required value="{{.DormantUntilDefault}}" class="w-full border rounded-lg px-3 py-2">
-    </label>
-    <label class="block text-sm">사유
-      <textarea name="reason" required rows="3" class="w-full border rounded-lg px-3 py-2"></textarea>
-    </label>
-    <label class="inline-flex items-center gap-2 text-sm"><input type="checkbox" name="no_plan" value="1"> 예산 계획 없음으로 표시</label>
-    <div class="flex justify-end gap-2">
-      <button type="button" class="px-3 py-1.5 border rounded-lg text-sm" @click="sleepOpen=false">취소</button>
-      <button class="px-3 py-1.5 bg-gray-800 text-white rounded-lg text-sm">휴면</button>
-    </div>
-  </form>
-</div>
 {{template "sales_dnd" .}}
 {{end}}

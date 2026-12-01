@@ -27,8 +27,7 @@ await context.addCookies([
 const page = await context.newPage();
 page.on('dialog', (d) => d.accept());
 const errs = [];
-// 기존 결함: 휴면 대화상자가 x-data 범위 밖이라 sleepOpen 참조 오류가 난다(95-236과 무관, 별도 보고).
-page.on('pageerror', (e) => { if (!String(e).includes('sleepOpen')) errs.push(String(e)); });
+page.on('pageerror', (e) => errs.push(String(e)));
 
 // 1) 등록 폼: 사이트 두 곳을 골라 저장
 await page.goto(base + '/sales/new', { waitUntil: 'networkidle' });
@@ -73,6 +72,13 @@ prog = (await page.locator('[data-sales-sites] [data-site-progress]').innerText(
 if (prog !== '1/2') fail('방문 후 진행이 1/2 가 아니다', prog);
 await page.screenshot({ path: path.join(shotDir, 'sales-sites-detail-1280.png'), fullPage: true });
 await page.locator('[data-sales-sites]').screenshot({ path: path.join(shotDir, 'sales-sites-card-1280.png') });
+
+// 3-2) 휴면 대화상자가 열리고 닫힌다(x-data 범위 안에 있어야 한다)
+await page.click('button:has-text("휴면") >> nth=0');
+const sleepDlg = page.locator('form[action$="/sleep"]');
+await sleepDlg.waitFor({ state: 'visible', timeout: 5000 });
+await sleepDlg.locator('button:has-text("취소")').click();
+await sleepDlg.waitFor({ state: 'hidden', timeout: 5000 });
 
 // 4) 390px 모바일 가로 넘침 없음
 await page.setViewportSize({ width: 390, height: 844 });
