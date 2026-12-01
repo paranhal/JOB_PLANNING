@@ -46,7 +46,7 @@ func Test95_162_AnnualDateOnlySubmit(t *testing.T) {
 
 func Test95_162_HalfServerTimesHTTP(t *testing.T) {
 	e, h, _, staff := new95_161LeaveApp(t)
-	form := url.Values{"type_key": {"half"}, "start_date": {"2026-08-11"}, "start_time": {"09:00"}, "end_time": {"18:00"}, "half_part": {"pm"}, "reason": {"반차서버"}}
+	form := url.Values{"type_key": {"half"}, "start_date": {"2026-08-11"}, "start_time": {"09:00"}, "end_time": {"11:00"}, "half_part": {"pm"}, "reason": {"반차서버"}}
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/leaves", strings.NewReader(form.Encode()))
 	req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationForm)
@@ -61,7 +61,7 @@ func Test95_162_HalfServerTimesHTTP(t *testing.T) {
 		id = id[:i]
 	}
 	got, err := h.Leave.svc.Get(id)
-	if err != nil || got == nil || got.EndTime != "14:00" || got.HalfPart != "am" {
+	if err != nil || got == nil || got.StartTime != "14:00" || got.EndTime != "18:00" || got.HalfPart != "pm" { // 95-234: 요청이 보낸 시각(09:00~11:00)은 무시하고 오후 반차 고정 시각
 		t.Fatalf("%+v err=%v id=%s", got, err, id)
 	}
 }

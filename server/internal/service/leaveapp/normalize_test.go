@@ -23,8 +23,22 @@ func Test95_162_NormalizePeriodAndHalf(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h.PeriodMode != hwpx.LeavePeriodHours || h.EndTime != "14:00" || h.HalfPart != "am" {
+	// 95-234: 선택한 오전/오후가 시각을 정한다(요청이 보낸 시각은 무시).
+	if h.PeriodMode != hwpx.LeavePeriodHours || h.StartTime != "14:00" || h.EndTime != "18:00" || h.HalfPart != "pm" {
 		t.Fatalf("server half %+v", h)
+	}
+	am, err := Normalize(Input{TypeKey: leavecalc.TypeHalf, StartDate: "2026-08-10", StartTime: "11:00", EndTime: "11:30", HalfPart: "am"})
+	if err != nil || am.StartTime != "09:00" || am.EndTime != "14:00" || am.HalfPart != "am" {
+		t.Fatalf("오전 고정 %+v err=%v", am, err)
+	}
+	if _, err := Normalize(Input{TypeKey: leavecalc.TypeHalf, StartDate: "2026-08-10"}); err == nil {
+		t.Fatal("오전/오후 선택도 시작 시각도 없으면 거부해야 한다")
+	}
+	if got := leavecalc.Format12h("14:00"); got != "오후 02:00" {
+		t.Fatalf("12시간제 %q", got)
+	}
+	if got := leavecalc.Format12h("09:00"); got != "오전 09:00" {
+		t.Fatalf("12시간제 %q", got)
 	}
 	n, err := Normalize(Input{TypeKey: leavecalc.TypeHalf, StartDate: "2026-08-10", StartTime: "12:30"})
 	if err != nil || n.StartTime != "13:00" || n.EndTime != "17:00" || n.HalfPart != "pm" {

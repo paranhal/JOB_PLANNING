@@ -42,12 +42,13 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0" data-period-half x-show="kind==='half'" x-cloak>
         <input class="input w-full min-w-0" type="date" name="start_date" data-half-start value="{{.In.StartDate}}"
                x-bind:required="kind==='half'" x-bind:disabled="kind!=='half'" @change="refresh()">
-        <input class="input w-full min-w-0" type="time" name="start_time" data-half-time value="{{.In.StartTime}}"
-               x-bind:required="kind==='half'" x-bind:disabled="kind!=='half'" @change="syncHalf()">
-        <input class="input w-full min-w-0" type="time" name="end_time" data-half-end value="{{.In.EndTime}}" readonly tabindex="-1"
-               x-bind:disabled="kind!=='half'" x-model="halfEnd">
-        <p class="text-ui sm:col-span-2" data-half-part>종료 4시간(점심 제외) · <span x-text="halfPartLabel">{{if eq .In.HalfPart "pm"}}오후{{else if eq .In.HalfPart "am"}}오전{{else}}오전/오후{{end}}</span></p>
-        <input type="hidden" name="half_part" data-half-part-value x-bind:value="halfPart" x-bind:disabled="kind!=='half'">
+        <div class="flex flex-wrap items-center gap-4 min-w-0" data-half-choice role="radiogroup" aria-label="반차 구분">
+          <label class="inline-flex items-center gap-2"><input type="radio" name="half_part" value="am" data-half-am x-model="halfPart" x-bind:disabled="kind!=='half'" @change="syncHalf()"> 오전 반차</label>
+          <label class="inline-flex items-center gap-2"><input type="radio" name="half_part" value="pm" data-half-pm x-model="halfPart" x-bind:disabled="kind!=='half'" @change="syncHalf()"> 오후 반차</label>
+        </div>
+        <input class="input w-full min-w-0" type="time" name="start_time" data-half-time readonly tabindex="-1" x-model="halfStart" x-bind:disabled="kind!=='half'">
+        <input class="input w-full min-w-0" type="time" name="end_time" data-half-end readonly tabindex="-1" x-model="halfEnd" x-bind:disabled="kind!=='half'">
+        <p class="text-ui sm:col-span-2" data-half-part><span x-text="halfPartLabel">{{if eq .In.HalfPart "pm"}}오후 반차{{else if eq .In.HalfPart "am"}}오전 반차{{else}}오전 반차 또는 오후 반차를 선택하세요{{end}}</span></p>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 min-w-0" data-period-time x-show="kind==='time'" x-cloak>
         <input class="input w-full min-w-0" type="date" name="start_date" data-time-start value="{{.In.StartDate}}"
@@ -112,24 +113,11 @@
 {{end}}
 <script>
 function leaveFormPreview() {
-  var WS = 9*60, LS = 12*60, LE = 13*60, HL = 14*60, HALF = 240;
-  function parse(t) {
-    if (!t) return null;
-    var p = t.split(':');
-    if (p.length < 2) return null;
-    return (+p[0])*60 + (+p[1]);
-  }
-  function fmt(m) {
-    var h = Math.floor(m/60), n = m%60;
-    return (h<10?'0':'')+h+':'+(n<10?'0':'')+n;
-  }
-  function addWork(start, need) {
-    var t = start, left = need;
-    while (left > 0) {
-      if (t >= LS && t < LE) { t = LE; continue; }
-      t++; left--;
-    }
-    return t;
+  var HALF_TIMES = {{toJSON .HalfTimes}};
+  function to12(t) {
+    if (!t) return '';
+    var p = t.split(':'), h = +p[0], ap = h >= 12 ? '오후' : '오전', h12 = h % 12 || 12;
+    return ap + ' ' + (h12 < 10 ? '0' : '') + h12 + ':' + p[1];
   }
   function typeKind(v) {
     if (v === 'half') return 'half';
@@ -141,9 +129,10 @@ function leaveFormPreview() {
     shortage: false,
     message: '',
     kind: 'days',
+    halfStart: {{toJSON .In.StartTime}},
     halfEnd: {{toJSON .In.EndTime}},
     halfPart: {{toJSON .In.HalfPart}},
-    halfPartLabel: {{if eq .In.HalfPart "pm"}}'오후'{{else if eq .In.HalfPart "am"}}'오전'{{else}}'오전/오후'{{end}},
+    halfPartLabel: {{if eq .In.HalfPart "pm"}}'오후 반차 · 시작 오후 02:00 · 종료 오후 06:00'{{else if eq .In.HalfPart "am"}}'오전 반차 · 시작 오전 09:00 · 종료 오후 02:00'{{else}}'오전 반차 또는 오후 반차를 선택하세요'{{end}},
     periodMode() { return this.kind === 'days' ? 'days' : 'hours'; },
     bind() { this.onType(); },
     onType() {
@@ -153,13 +142,11 @@ function leaveFormPreview() {
       this.refresh();
     },
     syncHalf() {
-      var t = parse((document.querySelector('[data-half-time]') || {}).value);
-      if (t == null) { this.halfEnd = ''; this.halfPart = ''; this.halfPartLabel = '오전/오후'; this.refresh(); return; }
-      if (t >= LS && t < LE) t = LE;
-      if (t < WS || t > HL) { this.halfEnd = ''; this.halfPart = ''; this.halfPartLabel = '시작 09:00~14:00'; this.refresh(); return; }
-      this.halfEnd = fmt(addWork(t, HALF));
-      this.halfPart = t >= LE ? 'pm' : 'am';
-      this.halfPartLabel = this.halfPart === 'pm' ? '오후' : '오전';
+      // 95-234: 오전/오후 선택이 시각을 정한다. 서버가 같은 값으로 다시 계산한다.
+      var t = HALF_TIMES[this.halfPart];
+      if (!t) { this.halfStart = ''; this.halfEnd = ''; this.halfPartLabel = '오전 반차 또는 오후 반차를 선택하세요'; this.refresh(); return; }
+      this.halfStart = t[0]; this.halfEnd = t[1];
+      this.halfPartLabel = (this.halfPart === 'pm' ? '오후 반차' : '오전 반차') + ' · 시작 ' + to12(t[0]) + ' · 종료 ' + to12(t[1]);
       this.refresh();
     },
     refresh() {
@@ -171,6 +158,7 @@ function leaveFormPreview() {
       q.set('period_mode', this.periodMode());
       f.querySelectorAll('[name="start_date"],[name="end_date"],[name="start_time"],[name="end_time"],[name="half_part"]').forEach(function(el) {
         if (el.disabled || !el.value) return;
+        if (el.type === 'radio' && !el.checked) return;
         q.set(el.name, el.value);
       });
       var self = this;

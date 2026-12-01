@@ -108,15 +108,13 @@ try {
   await page.locator('input[name="type_key"][value="half"]').check();
   await page.locator('[data-half-start]').waitFor({ state: 'visible' });
   await page.locator('[data-half-start]').fill('2026-08-12');
-  await page.locator('[data-half-time]').fill('08:00');
-  await page.locator('[data-half-time]').dispatchEvent('change');
+  // 95-234: 오전/오후 선택을 하지 않고 상신하면 오류가 나고, 입력 값(구분·날짜)은 유지된다.
   await page.locator('#reason').fill('반차유지');
   await page.getByRole('button', { name: '상신' }).click();
   await page.waitForSelector('[data-form-error]', { timeout: 8000 });
   if (!(await page.locator('input[name="type_key"][value="half"]').isChecked())) fail('반차 선택');
   if ((await page.locator('[data-half-start]').inputValue()) !== '2026-08-12') fail('반차 날짜');
-  await page.locator('[data-half-time]').fill('09:00');
-  await page.locator('[data-half-time]').dispatchEvent('change');
+  await page.locator('[data-half-am]').check();
   await page.waitForFunction(() => {
     const el = document.querySelector('[data-half-end]');
     return el && el.value === '14:00';

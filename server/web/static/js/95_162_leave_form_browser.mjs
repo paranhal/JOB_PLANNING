@@ -85,8 +85,7 @@ try {
   await staff.page.locator('input[name="type_key"][value="half"]').check();
   await staff.page.locator('[data-half-start]').waitFor({ state: 'visible' });
   await staff.page.locator('[data-half-start]').fill('2026-08-13');
-  await staff.page.locator('[data-half-time]').fill('09:00');
-  await staff.page.locator('[data-half-time]').dispatchEvent('change');
+  await staff.page.locator('[data-half-am]').check();
   await staff.page.waitForFunction(() => {
     const el = document.querySelector('[data-half-end]');
     return el && el.value === '14:00';
@@ -105,8 +104,7 @@ try {
   await staff.page.locator('input[name="type_key"][value="half"]').check();
   await staff.page.locator('[data-half-start]').waitFor({ state: 'visible' });
   await staff.page.locator('[data-half-start]').fill('2026-08-14');
-  await staff.page.locator('[data-half-time]').fill('14:00');
-  await staff.page.locator('[data-half-time]').dispatchEvent('change');
+  await staff.page.locator('[data-half-pm]').check();
   await staff.page.waitForFunction(() => {
     const el = document.querySelector('[data-half-end]');
     return el && el.value === '18:00';
@@ -125,19 +123,23 @@ try {
   await staff.page.locator('input[name="type_key"][value="half"]').check();
   await staff.page.locator('[data-half-start]').waitFor({ state: 'visible' });
   await staff.page.locator('[data-half-start]').fill('2026-08-18');
-  await staff.page.locator('[data-half-time]').fill('12:30');
-  await staff.page.locator('[data-half-time]').dispatchEvent('change');
+  // 95-234: 시작·종료 입력칸은 읽기 전용(사용자 수정 불가), 12시간제 표기를 함께 보인다.
+  if (!(await staff.page.locator('[data-half-time]').evaluate((el) => el.readOnly))) fail('시작 시각이 읽기 전용이 아니다');
+  if (!(await staff.page.locator('[data-half-end]').evaluate((el) => el.readOnly))) fail('종료 시각이 읽기 전용이 아니다');
+  await staff.page.locator('[data-half-pm]').check();
   await staff.page.waitForFunction(() => {
     const el = document.querySelector('[data-half-end]');
-    return el && el.value === '17:00';
+    return el && el.value === '18:00';
   }, null, { timeout: 5000 });
+  const pm12 = await staff.page.locator('[data-half-part]').innerText();
+  if (!pm12.includes('오후 02:00') || !pm12.includes('오후 06:00')) fail('12시간제 표기', pm12);
   await staff.page.locator('#reason').fill('반차점심보정');
   await Promise.all([
     staff.page.waitForURL(/\/leaves\/LR-/, { timeout: 15000, waitUntil: 'domcontentloaded' }),
     staff.page.getByRole('button', { name: '상신' }).click(),
   ]);
   const lunch = await staff.page.locator('body').innerText();
-  if (!lunch.includes('13:00') || !lunch.includes('17:00')) fail('12:30 보정', lunch);
+  if (!lunch.includes('14:00') || !lunch.includes('18:00')) fail('오후 반차 고정 시각', lunch);
 
   await goNew(staff.page);
   await staff.page.locator('input[name="type_key"][value="early_leave"]').check();

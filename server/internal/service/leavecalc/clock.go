@@ -11,6 +11,44 @@ const (
 	HalfLatest = 14 * 60
 )
 
+// 95-234: 반차 고정 시각(폼·미리보기·근태허가원·일일 업무 시간 환산이 모두 이 값을 쓴다).
+// 오전 반차 09:00~14:00(점심 1시간 포함, 실근무 4시간), 오후 반차 14:00~18:00.
+const (
+	HalfAMStart = "09:00"
+	HalfAMEnd   = "14:00"
+	HalfPMStart = "14:00"
+	HalfPMEnd   = "18:00"
+)
+
+// HalfTimes 오전(am)·오후(pm) 반차의 고정 시작·종료. 알 수 없는 값이면 ok=false.
+func HalfTimes(part string) (start, end string, ok bool) {
+	switch part {
+	case "am":
+		return HalfAMStart, HalfAMEnd, true
+	case "pm":
+		return HalfPMStart, HalfPMEnd, true
+	}
+	return "", "", false
+}
+
+// Format12h 24시간 HH:MM → 「오전 09:00」·「오후 02:00」 표시용.
+func Format12h(hhmm string) string {
+	m, err := parseHHMM(hhmm)
+	if err != nil {
+		return hhmm
+	}
+	h := m / 60
+	ap := "오전"
+	if h >= 12 {
+		ap = "오후"
+	}
+	h12 := h % 12
+	if h12 == 0 {
+		h12 = 12
+	}
+	return fmt.Sprintf("%s %02d:%02d", ap, h12, m%60)
+}
+
 func FormatHHMM(min int) string {
 	if min < 0 {
 		min = 0

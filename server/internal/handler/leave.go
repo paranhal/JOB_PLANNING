@@ -159,6 +159,7 @@ func (h *LeaveHandler) renderForm(c echo.Context, in leaveapp.Input, formErr str
 		"Members":      members,
 		"Phone":        phone,
 		"In":           in,
+		"HalfTimes":    map[string][]string{"am": {leavecalc.HalfAMStart, leavecalc.HalfAMEnd}, "pm": {leavecalc.HalfPMStart, leavecalc.HalfPMEnd}},
 		"NeedDeputy":   approval.RequireLeaveDeputy(p, head == a.UserID),
 		"IsHead":       head == a.UserID,
 		"ApproverName": approverName,
