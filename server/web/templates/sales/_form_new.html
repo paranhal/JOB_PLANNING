@@ -26,6 +26,10 @@
       <p class="text-ui-xs text-ink-muted mt-1">기본은 본인입니다. 비우면 본인으로 지정합니다.</p>
     </div>
   </div>
+  <div class="min-w-0" data-sales-site-picker x-show="!quickQuote" x-cloak
+       x-data="siteMultiPicker({ max: 100, idName: 'sales_site_id', searchUrl: '/sales/sites/search', sites: [] })">
+    {{template "site_multi_picker" dict "Label" "대상 사이트 (선택)" "Hint" "한 사업에서 여러 사이트를 방문해야 한다면 고르세요. 사이트별 방문 현황이 사업 화면에 생깁니다. 나중에 추가해도 됩니다. 최대 100곳."}}
+  </div>
   {{if .Project.PrevSalesID}}
   <p class="text-ui-sm text-ink-muted">이전 사업에서 이어 등록합니다.</p>
   {{end}}

@@ -17,7 +17,8 @@ const salesActivitySelect = `
 		COALESCE(a.next_action,''), COALESCE(a.next_action_date,''),
 		COALESCE(a.stage_at_time,''), COALESCE(a.created_by,''), COALESCE(a.created_at,''),
 		COALESCE(s.name,''), COALESCE(s.sales_no,''),
-		COALESCE(NULLIF(TRIM(cu.org_name),''), NULLIF(TRIM(s.prospect_name),''), '')
+		COALESCE(NULLIF(TRIM(cu.org_name),''), NULLIF(TRIM(s.prospect_name),''), ''),
+		COALESCE(a.site_customer_id,'')
 	FROM sales_activities a
 	LEFT JOIN sales_projects s ON s.sales_id = a.sales_id
 	LEFT JOIN customers cu ON cu.customer_id = s.customer_id`
@@ -148,15 +149,18 @@ func (r *SalesRepo) CreateActivity(a *model.SalesActivity, createdBy string, lin
 	}
 	a.ActivityID = fmt.Sprintf("SA-%03d", n)
 	byID, byName := stampCreatedBy()
+	if err := r.normalizeActivitySite(a); err != nil { // 95-236
+		return err
+	}
 	_, err = r.db.Exec(`
 		INSERT INTO sales_activities (
 			activity_id, sales_id, activity_date, start_time, duration_min, activity_type, activity_method,
 			title, content, place, our_members, counterparts,
-			next_action, next_action_date, stage_at_time, created_by, created_by_user_id, created_by_name)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			next_action, next_action_date, stage_at_time, created_by, created_by_user_id, created_by_name, site_customer_id)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		a.ActivityID, a.SalesID, a.ActivityDate, a.StartTime, a.DurationMin, a.ActivityType, a.ActivityMethod,
 		a.Title, a.Content, a.Place, a.OurMembers, a.Counterparts,
-		a.NextAction, a.NextActionDate, a.StageAtTime, a.CreatedBy, byID, byName)
+		a.NextAction, a.NextActionDate, a.StageAtTime, a.CreatedBy, byID, byName, nullIfEmpty(a.SiteCustomerID))
 	if err != nil {
 		return err
 	}
@@ -249,15 +253,18 @@ func (r *SalesRepo) UpdateActivity(a *model.SalesActivity) error {
 		a.StartTime = "09:00"
 	}
 	before := rowJSON(r.db, "sales_activities", "activity_id", a.ActivityID)
+	if err := r.normalizeActivitySite(a); err != nil { // 95-236
+		return err
+	}
 	if _, err := r.db.Exec(`
 		UPDATE sales_activities SET
 			activity_date=?, start_time=?, duration_min=?, activity_type=?, activity_method=?,
 			title=?, content=?, place=?, our_members=?, counterparts=?,
-			next_action=?, next_action_date=?
+			next_action=?, next_action_date=?, site_customer_id=?
 		WHERE activity_id=?`,
 		a.ActivityDate, a.StartTime, a.DurationMin, a.ActivityType, a.ActivityMethod,
 		a.Title, a.Content, a.Place, a.OurMembers, a.Counterparts,
-		a.NextAction, a.NextActionDate, a.ActivityID); err != nil {
+		a.NextAction, a.NextActionDate, nullIfEmpty(a.SiteCustomerID), a.ActivityID); err != nil {
 		return err
 	}
 	a.SalesName = p.Name
@@ -780,7 +787,7 @@ func scanSalesActivity(sc activityScanner) (*model.SalesActivity, error) {
 		&a.ActivityID, &a.SalesID, &a.ActivityDate, &a.StartTime, &a.DurationMin, &a.ActivityType, &a.ActivityMethod,
 		&a.Title, &a.Content, &a.Place, &a.OurMembers, &a.Counterparts,
 		&a.NextAction, &a.NextActionDate, &a.StageAtTime, &a.CreatedBy, &a.CreatedAt,
-		&a.SalesName, &a.SalesNo, &a.CustomerName)
+		&a.SalesName, &a.SalesNo, &a.CustomerName, &a.SiteCustomerID)
 	if err != nil {
 		return nil, err
 	}

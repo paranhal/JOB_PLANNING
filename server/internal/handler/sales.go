@@ -85,9 +85,19 @@ func (h *SalesHandler) List(c echo.Context) error {
 	}
 	stages, _ := h.repo.StagesFor(f.DealType)
 	rows := make([]map[string]interface{}, 0, len(items))
+	listIDs := make([]string, 0, len(items))
+	for i := range items {
+		listIDs = append(listIDs, items[i].SalesID)
+	}
+	siteProg := h.repo.SalesSiteProgressMap(listIDs) // 95-236: 사이트가 있는 사업만 「n/m」을 붙인다
 	for i := range items {
 		def := model.FindSalesStage(stages, items[i].Stage)
-		rows = append(rows, h.viewProject(c, &items[i], def))
+		row := h.viewProject(c, &items[i], def)
+		if pr, ok := siteProg[items[i].SalesID]; ok {
+			row["SiteProgress"] = pr.Label()
+			row["SiteComplete"] = pr.Complete()
+		}
+		rows = append(rows, row)
 	}
 	fromTask := strings.TrimSpace(c.QueryParam("from_task"))
 	dealType, buildHref, supplyHref, newHref, resetHref, filterQ := salesDealBoardLinks("/sales", view, f, fromTask)
@@ -340,6 +350,14 @@ func (h *SalesHandler) Create(c echo.Context) error {
 		return h.renderForm(c, p, false, err.Error())
 	}
 	quick := strings.TrimSpace(c.FormValue("quick_quote")) == "1"
+	siteWarn := ""
+	if !quick { // 95-236: 대상 사이트(선택). 사업은 이미 만들어졌으므로 실패해도 사업은 남기고 안내한다.
+		if ids := c.Request().Form["sales_site_id"]; len(ids) > 0 {
+			if _, err := h.repo.AddSalesSites(p.SalesID, ids, ctxString(c, "user_name")); err != nil {
+				siteWarn = err.Error()
+			}
+		}
+	}
 	if !quick {
 		_ = h.repo.ReplaceSalesGroups(p.SalesID, c.Request().Form["group_id"], ctxString(c, "user_name"))
 	}
@@ -362,6 +380,9 @@ func (h *SalesHandler) Create(c echo.Context) error {
 	}
 	if ownerSkip {
 		loc += "&owner_skip=1"
+	}
+	if siteWarn != "" {
+		loc += "&site_warn=" + url.QueryEscape(siteWarn)
 	}
 	return c.Redirect(http.StatusSeeOther, loc)
 }
@@ -435,8 +456,20 @@ func (h *SalesHandler) Show(c echo.Context) error {
 	selGroups, _ := h.repo.GroupsContaining(p)
 	stageProg := model.BuildSalesStageProgress(p, acts, quotes, time.Now().Format("2006-01-02"))
 	showStageProg := !p.IsSupply() && (p.Stage == model.SalesStage4Discover || p.Stage == model.SalesStage4Propose || p.Stage == model.SalesStage4Bid)
+	sites, _ := h.repo.ListSalesSites(p.SalesID) // 95-236
+	var activitySites []model.SalesSite
+	for _, st := range sites {
+		if !st.Excluded {
+			activitySites = append(activitySites, st)
+		}
+	}
+	siteProg := model.SalesSitesProgress(sites)
 	data := map[string]interface{}{
 		"Title": p.DisplayNo() + " · " + p.Name, "Active": NavSalesPipeline,
+		"Sites":               sites,
+		"ActivitySites":       activitySites,
+		"SiteProgress":        siteProg,
+		"SiteWarn":            strings.TrimSpace(c.QueryParam("site_warn")),
 		"Project":             h.viewProject(c, p, def),
 		"Raw":                 p,
 		"WorkProjectID":       workProjectID,
@@ -1565,6 +1598,7 @@ func (h *SalesHandler) parseActivityForm(c echo.Context) *model.SalesActivity {
 		Counterparts:   strings.TrimSpace(c.FormValue("counterparts")),
 		NextAction:     strings.TrimSpace(c.FormValue("next_action")),
 		NextActionDate: strings.TrimSpace(c.FormValue("next_action_date")),
+		SiteCustomerID: strings.TrimSpace(c.FormValue("site_customer_id")), // 95-236
 	}
 }
 

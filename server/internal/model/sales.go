@@ -1178,6 +1178,8 @@ type SalesActivity struct {
 	StageLabel     string
 	CreatedBy      string
 	CreatedAt      string
+	// 95-236: 방문 활동이 속한 사이트(고객) id. 방법이 방문일 때만 저장한다.
+	SiteCustomerID string
 
 	SalesName    string
 	SalesNo      string
@@ -1303,6 +1305,8 @@ type SalesTimelineEvent struct {
 	ActivityID     string
 	NextChipLabel  string
 	NextChipClass  string
+	SiteCustomerID string // 95-236
+	SiteName       string
 }
 
 func MergeSalesTimeline(acts []SalesActivity, hist []SalesStageHistory, changes []SalesChange) []SalesTimelineEvent {
@@ -1338,6 +1342,7 @@ func MergeSalesTimeline(acts []SalesActivity, hist []SalesStageHistory, changes 
 			Summary:        a.Content,
 			Members:        a.OurMembers,
 			Counterparts:   a.Counterparts,
+			SiteCustomerID: a.SiteCustomerID,
 			Place:          a.Place,
 			NextAction:     a.NextAction,
 			NextActionDate: a.NextActionDate,

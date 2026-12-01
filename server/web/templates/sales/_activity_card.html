@@ -16,7 +16,7 @@
     </div>
     <div class="flex items-center gap-2 shrink-0">
       <span class="text-xs text-ink-muted tabular-nums">{{$a.CardDuration}}</span>
-      {{template "sales_activity_actions" (dict "ID" $a.ActivityID "SalesID" $a.SalesID "Date" $a.ActivityDate "Type" $a.ActivityType "Method" $a.ActivityMethod "Start" $a.StartTime "Duration" $a.DurationMin "Title" $a.Title "Place" $a.Place "Counterparts" $a.Counterparts "Members" $a.OurMembers "Content" $a.Content "Next" $a.NextAction "NextDate" $a.NextActionDate "CanEdit" $canEdit "ShowLock" .ShowLock)}}
+      {{template "sales_activity_actions" (dict "ID" $a.ActivityID "SalesID" $a.SalesID "Date" $a.ActivityDate "Type" $a.ActivityType "Method" $a.ActivityMethod "Start" $a.StartTime "Duration" $a.DurationMin "Title" $a.Title "Place" $a.Place "Counterparts" $a.Counterparts "Members" $a.OurMembers "Content" $a.Content "Next" $a.NextAction "NextDate" $a.NextActionDate "Site" $a.SiteCustomerID "CanEdit" $canEdit "ShowLock" .ShowLock)}}
     </div>
   </div>
   {{if not $hide}}
@@ -48,7 +48,7 @@
     <div class="flex items-center gap-2 shrink-0">
       {{if $e.CardDuration}}<span class="text-xs text-ink-muted tabular-nums">{{$e.CardDuration}}</span>{{end}}
       {{if eq $e.Kind "activity"}}
-      {{template "sales_activity_actions" (dict "ID" $e.ActivityID "SalesID" $e.SalesID "Date" $e.Date "Type" $e.Type "Method" $e.Method "Start" $e.Time "Duration" $e.DurationMin "Title" $e.Title "Place" $e.Place "Counterparts" $e.Counterparts "Members" $e.Members "Content" $e.Summary "Next" $e.NextAction "NextDate" $e.NextActionDate "CanEdit" .CanEdit "ShowLock" .ShowLock)}}
+      {{template "sales_activity_actions" (dict "ID" $e.ActivityID "SalesID" $e.SalesID "Date" $e.Date "Type" $e.Type "Method" $e.Method "Start" $e.Time "Duration" $e.DurationMin "Title" $e.Title "Place" $e.Place "Counterparts" $e.Counterparts "Members" $e.Members "Content" $e.Summary "Next" $e.NextAction "NextDate" $e.NextActionDate "Site" $e.SiteCustomerID "CanEdit" .CanEdit "ShowLock" .ShowLock)}}
       {{end}}
     </div>
   </div>
@@ -75,7 +75,7 @@
           data-id="{{.ID}}" data-sales-id="{{.SalesID}}" data-date="{{.Date}}" data-type="{{.Type}}" data-method="{{.Method}}"
           data-start="{{.Start}}" data-duration="{{.Duration}}" data-title="{{.Title}}" data-place="{{.Place}}"
           data-counterparts="{{.Counterparts}}" data-members="{{.Members}}" data-content="{{.Content}}"
-          data-next="{{.Next}}" data-next-date="{{.NextDate}}"
+          data-next="{{.Next}}" data-next-date="{{.NextDate}}" data-site="{{.Site}}"
           @click="editFrom($el)">수정</button>
   <form method="post" action="/sales/activities/{{.ID}}/delete" class="inline"
         onsubmit="return confirm('이 활동을 삭제할까요? 되돌릴 수 없습니다.');">

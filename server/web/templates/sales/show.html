@@ -366,6 +366,61 @@
       </dl>
   </div>
 
+  {{if or .Sites .CanManage}}
+  <section id="sales-sites" class="card p-4 space-y-3 min-w-0" data-sales-sites>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="min-w-0">
+        <h3 class="text-ui font-semibold text-ink">사이트별 방문</h3>
+        <p class="text-ui-xs text-ink-muted">활동 등록에서 방법을 「방문」으로 하고 사이트를 고르면 방문 완료로 칩니다. 제외한 사이트는 계산에서 빠집니다.</p>
+      </div>
+      <span class="text-ui-lg font-bold text-ink" data-site-progress>{{.SiteProgress.Label}}</span>
+    </div>
+    {{if .SiteProgress.Complete}}
+    <div class="rounded-lg bg-success-soft text-success text-sm px-3 py-2 border border-success" data-sites-complete>모든 사이트를 방문했습니다.</div>
+    {{end}}
+    {{if .SiteWarn}}<div class="rounded-lg bg-warning-soft text-warning text-sm px-3 py-2 border border-line" data-site-warn>{{.SiteWarn}}</div>{{end}}
+    {{if .Sites}}
+    <div class="overflow-x-auto">
+      <table class="w-full text-ui min-w-[30rem]" data-sites-table data-table-cols-skip>
+        <thead class="text-ink-muted text-left"><tr><th class="p-2">사이트</th><th class="p-2">상태</th><th class="p-2">첫 방문일</th><th class="p-2">방문</th>{{if $.CanManage}}<th class="p-2">관리</th>{{end}}</tr></thead>
+        <tbody>
+          {{range .Sites}}
+          <tr class="border-t border-line" data-site-row data-site-id="{{.CustomerID}}" data-site-status="{{if .Excluded}}excluded{{else if .Visited}}visited{{else}}pending{{end}}">
+            <td class="p-2">{{.Name}}{{if .ParentName}}<span class="text-ui-xs text-ink-muted"> · {{.ParentName}}</span>{{end}}</td>
+            <td class="p-2"><span class="badge {{if .Visited}}badge-success{{else}}badge-neutral{{end}}">{{.StatusLabel}}</span>{{if .ExcludedReason}}<span class="block text-ui-xs text-ink-muted">{{.ExcludedReason}}</span>{{end}}</td>
+            <td class="p-2 whitespace-nowrap">{{if .VisitedAt}}{{.VisitedAt}}{{else}}—{{end}}</td>
+            <td class="p-2">{{if .VisitCount}}{{.VisitCount}}회{{else}}—{{end}}</td>
+            {{if $.CanManage}}
+            <td class="p-2 whitespace-nowrap">
+              {{if .Excluded}}
+              <form method="post" action="/sales/{{$.Raw.SalesID}}/sites/{{.CustomerID}}/restore" class="inline"><button class="btn btn-secondary btn-sm" type="submit">제외 해제</button></form>
+              {{else if not .Visited}}
+              <form method="post" action="/sales/{{$.Raw.SalesID}}/sites/{{.CustomerID}}/exclude" class="inline-flex gap-1 items-center">
+                <input class="input w-28 min-w-0" name="reason" required placeholder="제외 사유" aria-label="제외 사유">
+                <button class="btn btn-secondary btn-sm" type="submit">제외</button>
+              </form>
+              <form method="post" action="/sales/{{$.Raw.SalesID}}/sites/{{.CustomerID}}/remove" class="inline" onsubmit="return confirm('이 사이트를 목록에서 뺄까요?');"><button class="btn btn-secondary btn-sm" type="submit">빼기</button></form>
+              {{end}}
+            </td>
+            {{end}}
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="text-ui-sm text-ink-muted">등록된 사이트가 없습니다. 사이트를 추가하면 방문 현황을 관리할 수 있습니다.</p>
+    {{end}}
+    {{if .CanManage}}
+    <form method="post" action="/sales/{{.Raw.SalesID}}/sites" class="space-y-2" data-sites-add-form
+          x-data="siteMultiPicker({ max: 100, idName: 'sales_site_id', searchUrl: '/sales/sites/search', sites: [] })">
+      {{template "site_multi_picker" dict "Label" "사이트 추가" "Hint" "여러 곳을 고른 뒤 「추가」를 누르세요."}}
+      <button class="btn btn-primary btn-sm" type="submit" :disabled="!sites.length">추가</button>
+    </form>
+    {{end}}
+  </section>
+  {{end}}
+
   <div class="bg-white rounded-xl border border-line">
     <div class="flex flex-wrap gap-1 border-b border-line px-3 pt-3">
       <button type="button" @click="tab='timeline'"
@@ -717,6 +772,7 @@ function salesActPanel(startOpen, tab) {
         this.setField(form, 'title', '');
         this.setField(form, 'place', '');
         this.setField(form, 'content', '');
+        this.setField(form, 'site_customer_id', '');
         if (!form.querySelector('[name=from_task]')) {
           this.setField(form, 'activity_date', '{{.Today}}');
         }
@@ -746,6 +802,7 @@ function salesActPanel(startOpen, tab) {
         self.setField(form, 'title', d.title);
         self.setField(form, 'place', d.place);
         self.setField(form, 'content', d.content);
+        self.setField(form, 'site_customer_id', d.site);
         if (d.salesId) self.loadPartyHints(d.salesId);
       });
     },

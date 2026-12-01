@@ -55,6 +55,18 @@
               {{end}}
             </select>
           </div>
+          {{if .ActivitySites}}
+          <div class="col-span-2" data-activity-site>
+            <label class="block text-xs text-ink-muted mb-1">방문 사이트</label>
+            <select name="site_customer_id" class="w-full border rounded-lg px-3 py-2 text-sm" aria-label="방문 사이트">
+              <option value="">사이트 선택 안 함</option>
+              {{range .ActivitySites}}
+              <option value="{{.CustomerID}}">{{.Name}}{{if .Visited}} · 방문함{{end}}</option>
+              {{end}}
+            </select>
+            <p class="text-[11px] text-ink-subtle mt-1">방법이 「방문」인 활동만 사이트 방문으로 칩니다.</p>
+          </div>
+          {{end}}
           <div>
             <label class="block text-xs text-ink-muted mb-1">시작 시간</label>
             <input type="time" name="start_time" step="900" value="{{if .FromTask}}{{.FromTask.StartTime}}{{end}}" class="w-full border rounded-lg px-3 py-2 text-sm">
