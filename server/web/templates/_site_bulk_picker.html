@@ -1,0 +1,84 @@
+{{define "site_bulk_picker"}}
+{{/* 95-258 사이트 일괄 선택기. 부모에 x-data="siteBulkPicker({ excludeSalesId: '…' })" 를 두고 이 조각을 넣는다.
+     선택한 사이트는 쉼표로 이은 hidden 필드 하나(sales_site_ids)로 전송한다. 인자: Label · Hint · FieldName(기본 sales_site_ids) */}}
+<div class="space-y-3 min-w-0" data-site-bulk>
+  <p class="block text-sm font-medium text-ink">{{if .Label}}{{.Label}}{{else}}대상 사이트{{end}}</p>
+  <input type="hidden" name="{{if .FieldName}}{{.FieldName}}{{else}}sales_site_ids{{end}}" :value="csv()" data-site-bulk-field>
+  <div class="space-y-2 rounded-lg border border-line p-3 min-w-0">
+    <div class="flex flex-wrap gap-1" role="group" aria-label="고객 구분" data-site-bulk-industry>
+      <template x-for="k in industries" :key="k.key">
+        <button type="button" class="btn btn-sm" :class="industry === k.key ? 'btn-primary' : 'btn-secondary'" @click="setIndustry(k.key)" :data-industry="k.key" x-text="k.label"></button>
+      </template>
+    </div>
+    <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <select class="select min-w-0" x-model="sido" @change="setSido($event.target.value)" aria-label="시도" data-site-bulk-sido>
+        <option value="">시도 전체</option>
+        <template x-for="r in regions" :key="r.sido"><option :value="r.sido" x-text="label(r.sido) + ' (' + r.count + ')'"></option></template>
+      </select>
+      <select class="select min-w-0" x-model="sigungu" @change="setSigungu($event.target.value)" :disabled="!sido" aria-label="시군구" data-site-bulk-sigungu>
+        <option value="">시군구 전체</option>
+        <template x-for="g in sigunguList()" :key="g.name"><option :value="g.name" x-text="label(g.name) + ' (' + g.count + ')'"></option></template>
+      </select>
+      <input type="search" class="input min-w-0" x-model="q" @input="onQuery()" @keydown.enter.prevent="page = 1; run()" placeholder="이름·지역 검색" autocomplete="off" aria-label="검색어" data-site-bulk-q>
+    </div>
+    <p class="text-ui-xs text-ink-muted" x-show="hint" x-text="hint" data-site-bulk-hint></p>
+    <p class="text-ui-sm text-danger" x-show="err" x-cloak x-text="err" role="alert"></p>
+    <div x-show="canSearch() && total > 0" x-cloak class="space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-ui-sm text-ink">조회 결과 <b x-text="total.toLocaleString()" data-site-bulk-total></b>곳 <span class="text-ui-xs text-ink-muted" x-show="loading">불러오는 중…</span></p>
+        <div class="flex flex-wrap gap-1">
+          <button type="button" class="btn btn-secondary btn-sm" @click="selectPage()" data-site-bulk-page-all>이 쪽 전체 선택</button>
+          <button type="button" class="btn btn-secondary btn-sm" @click="selectAll()" :disabled="loading" data-site-bulk-all><span x-text="'조회 결과 전체 선택 (' + total.toLocaleString() + '곳)'"></span></button>
+        </div>
+      </div>
+      <ul class="max-h-72 divide-y divide-line overflow-y-auto rounded-lg border border-line" data-site-bulk-list>
+        <template x-for="it in items" :key="it.id">
+          <li class="flex items-start gap-2 px-3 py-2 text-sm" :class="it.registered ? 'text-ink-muted' : ''">
+            <input type="checkbox" class="mt-1" :checked="isPicked(it.id)" :disabled="!!it.registered" @change="toggle(it)" :aria-label="it.name + ' 선택'" data-site-bulk-row>
+            <span class="min-w-0 flex-1">
+              <span x-text="it.name"></span>
+              <span class="badge badge-neutral ml-1" x-show="it.registered" x-cloak>등록됨</span>
+              <span class="block text-ui-xs text-ink-muted truncate" x-text="[it.parent_name, it.region, it.industry].filter(Boolean).join(' · ')"></span>
+            </span>
+          </li>
+        </template>
+      </ul>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-ui-sm" x-show="pages() > 1" x-cloak data-site-bulk-pager>
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="page <= 1" @click="goPage(page - 1)">이전</button>
+        <span><span x-text="page"></span> / <span x-text="pages()"></span> 쪽 <span class="text-ui-xs text-ink-muted" x-text="'(' + pageSize + '곳씩)'"></span></span>
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="page >= pages()" @click="goPage(page + 1)">다음</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="rounded-lg border border-line p-3 space-y-2 min-w-0" x-show="count() > 0" x-cloak data-site-bulk-selected>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <p class="text-ui-sm font-medium text-ink">선택 <b x-text="count().toLocaleString()" data-site-bulk-count></b>곳</p>
+      <div class="flex gap-1">
+        <button type="button" class="btn btn-ghost btn-sm" @click="selOpen = !selOpen" data-site-bulk-toggle><span x-text="selOpen ? '목록 접기' : '목록 펼치기'"></span></button>
+        <button type="button" class="btn btn-ghost btn-sm" @click="clearAll()" data-site-bulk-clear>전체 비우기</button>
+      </div>
+    </div>
+    <p class="text-ui-xs text-ink-muted" x-show="!selOpen" x-cloak>
+      <template x-for="(s, i) in selPreview()" :key="s.id"><span><span x-text="s.name"></span><span x-show="i < selPreview().length - 1">, </span></span></template>
+      <span x-show="count() > 20" x-text="' 외 ' + (count() - 20).toLocaleString() + '곳'"></span>
+    </p>
+    <div x-show="selOpen" x-cloak class="space-y-2">
+      <ul class="max-h-60 divide-y divide-line overflow-y-auto rounded-lg border border-line" data-site-bulk-selected-list>
+        <template x-for="s in selSlice()" :key="s.id">
+          <li class="flex items-center justify-between gap-2 px-3 py-1.5 text-sm">
+            <span class="min-w-0 truncate" x-text="s.name + (s.region ? ' · ' + s.region : '')"></span>
+            <button type="button" class="text-ink-muted" @click="unpick(s.id)" :aria-label="s.name + ' 선택 해제'">×</button>
+          </li>
+        </template>
+      </ul>
+      <div class="flex items-center justify-between text-ui-sm" x-show="selPages() > 1" x-cloak>
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="selPage <= 1" @click="selGo(selPage - 1)">이전</button>
+        <span><span x-text="selPage"></span> / <span x-text="selPages()"></span></span>
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="selPage >= selPages()" @click="selGo(selPage + 1)">다음</button>
+      </div>
+    </div>
+  </div>
+  {{if .Hint}}<p class="text-[11px] text-ink-subtle">{{.Hint}}</p>{{end}}
+</div>
+{{end}}

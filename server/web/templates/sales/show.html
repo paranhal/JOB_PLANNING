@@ -379,12 +379,24 @@
     <div class="rounded-lg bg-success-soft text-success text-sm px-3 py-2 border border-success" data-sites-complete>모든 사이트를 방문했습니다.</div>
     {{end}}
     {{if .SiteWarn}}<div class="rounded-lg bg-warning-soft text-warning text-sm px-3 py-2 border border-line" data-site-warn>{{.SiteWarn}}</div>{{end}}
+    {{if or .SiteAdded .SiteSkipped}}<div class="rounded-lg bg-success-soft text-success text-sm px-3 py-2 border border-success" data-site-added>사이트 {{.SiteAdded}}곳을 추가했습니다{{if .SiteSkipped}}. {{.SiteSkipped}}곳은 이미 등록되어 건너뛰었습니다{{end}}.</div>{{end}}
     {{if .Sites}}
+    <form method="get" action="/sales/{{.Raw.SalesID}}#sales-sites" class="flex flex-wrap items-end gap-2" data-sites-filter>
+      <input class="input w-44 min-w-0" name="site_q" value="{{.SiteQ}}" placeholder="사이트 이름 검색" aria-label="사이트 검색">
+      <select class="select w-32 min-w-0" name="site_status" aria-label="상태">
+        <option value="">전체 상태</option>
+        <option value="pending" {{if eq .SiteStatus "pending"}}selected{{end}}>미방문</option>
+        <option value="visited" {{if eq .SiteStatus "visited"}}selected{{end}}>방문 완료</option>
+        <option value="excluded" {{if eq .SiteStatus "excluded"}}selected{{end}}>제외</option>
+      </select>
+      <button class="btn btn-secondary btn-sm" type="submit">조회</button>
+      <span class="text-ui-xs text-ink-muted">총 {{.SiteTotalAll}}곳{{if ne .SiteTotalAll .SiteTotalShown}} · 조건에 맞는 {{.SiteTotalShown}}곳{{end}}</span>
+    </form>
     <div class="overflow-x-auto">
       <table class="w-full text-ui min-w-[30rem]" data-sites-table data-table-cols-skip>
         <thead class="text-ink-muted text-left"><tr><th class="p-2">사이트</th><th class="p-2">상태</th><th class="p-2">첫 방문일</th><th class="p-2">방문</th>{{if $.CanManage}}<th class="p-2">관리</th>{{end}}</tr></thead>
         <tbody>
-          {{range .Sites}}
+          {{range .SitePage}}
           <tr class="border-t border-line" data-site-row data-site-id="{{.CustomerID}}" data-site-status="{{if .Excluded}}excluded{{else if .Visited}}visited{{else}}pending{{end}}">
             <td class="p-2">{{.Name}}{{if .ParentName}}<span class="text-ui-xs text-ink-muted"> · {{.ParentName}}</span>{{end}}</td>
             <td class="p-2"><span class="badge {{if .Visited}}badge-success{{else}}badge-neutral{{end}}">{{.StatusLabel}}</span>{{if .ExcludedReason}}<span class="block text-ui-xs text-ink-muted">{{.ExcludedReason}}</span>{{end}}</td>
@@ -408,14 +420,21 @@
         </tbody>
       </table>
     </div>
+    {{if gt .SitePages 1}}
+    <div class="flex flex-wrap items-center justify-between gap-2 text-ui-sm" data-sites-pager>
+      {{if gt .SitePageNo 1}}<a class="btn btn-secondary btn-sm" href="{{.SitePrevHref}}">이전</a>{{else}}<span></span>{{end}}
+      <span>{{.SitePageNo}} / {{.SitePages}} 쪽 ({{.SitePageSize}}곳씩)</span>
+      {{if lt .SitePageNo .SitePages}}<a class="btn btn-secondary btn-sm" href="{{.SiteNextHref}}">다음</a>{{else}}<span></span>{{end}}
+    </div>
+    {{end}}
     {{else}}
     <p class="text-ui-sm text-ink-muted">등록된 사이트가 없습니다. 사이트를 추가하면 방문 현황을 관리할 수 있습니다.</p>
     {{end}}
     {{if .CanManage}}
     <form method="post" action="/sales/{{.Raw.SalesID}}/sites" class="space-y-2" data-sites-add-form
-          x-data="siteMultiPicker({ max: 100, idName: 'sales_site_id', searchUrl: '/sales/sites/search', sites: [] })">
-      {{template "site_multi_picker" dict "Label" "사이트 추가" "Hint" "여러 곳을 고른 뒤 「추가」를 누르세요."}}
-      <button class="btn btn-primary btn-sm" type="submit" :disabled="!sites.length">추가</button>
+          x-data="siteBulkPicker({ excludeSalesId: '{{.Raw.SalesID}}' })">
+      {{template "site_bulk_picker" dict "Label" "사이트 추가" "Hint" "여러 곳을 고른 뒤 「추가」를 누르세요. 이미 등록된 사이트는 건너뜁니다."}}
+      <button class="btn btn-primary btn-sm" type="submit" :disabled="!count()" data-sites-add-submit>추가</button>
     </form>
     {{end}}
   </section>
@@ -790,6 +809,7 @@ function salesActPanel(startOpen, tab) {
         this.setField(form, 'place', '');
         this.setField(form, 'content', '');
         this.setField(form, 'site_customer_id', '');
+        { const sf = form.querySelector('[data-site-find]'); if (sf) sf.dispatchEvent(new CustomEvent('site-set', { detail: '' })); }
         if (!form.querySelector('[name=from_task]')) {
           this.setField(form, 'activity_date', '{{.Today}}');
         }
@@ -820,6 +840,7 @@ function salesActPanel(startOpen, tab) {
         self.setField(form, 'place', d.place);
         self.setField(form, 'content', d.content);
         self.setField(form, 'site_customer_id', d.site);
+        { const sf = form.querySelector('[data-site-find]'); if (sf) sf.dispatchEvent(new CustomEvent('site-set', { detail: d.site || '' })); }
         if (d.salesId) self.loadPartyHints(d.salesId);
       });
     },

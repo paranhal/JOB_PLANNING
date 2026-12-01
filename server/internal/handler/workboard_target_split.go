@@ -17,8 +17,11 @@ func (h *WorkboardHandler) persistNewTask(c echo.Context, t *model.WorkTask) (bo
 	if err := validateActivityKindForm(c); err != nil {
 		return false, err
 	}
+	if sp := composeSpecOf(c); sp != nil && sp.Needed() && strings.TrimSpace(c.FormValue("split_mode")) == "each" {
+		return false, badRequest("대상별 업무 나누기와 업무 구성은 함께 쓸 수 없습니다")
+	}
 	if strings.TrimSpace(c.FormValue("split_mode")) != "each" || !canSplitWork(t) {
-		if err := h.repo.CreateTask(t); err != nil {
+		if err := h.createTaskCommon(c, t); err != nil {
 			return false, err
 		}
 		applyActivityKindForm(c, h.repo, t)
@@ -26,7 +29,7 @@ func (h *WorkboardHandler) persistNewTask(c echo.Context, t *model.WorkTask) (bo
 	}
 	targets, names, inherit := splitRequest(c)
 	if len(targets) < 2 {
-		if err := h.repo.CreateTask(t); err != nil {
+		if err := h.createTaskCommon(c, t); err != nil {
 			return false, err
 		}
 		applyActivityKindForm(c, h.repo, t)

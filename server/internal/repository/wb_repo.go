@@ -1049,6 +1049,18 @@ func (r *WBRepo) orgIDFromSource(t *model.WorkTask) string {
 }
 
 func (r *WBRepo) CreateTask(t *model.WorkTask) error {
+	if err := r.prepareNewTask(t); err != nil {
+		return err
+	}
+	if err := execWorkTaskInsert(r.db, t); err != nil {
+		return err
+	}
+	replaceTaskTags(r.db, t.TaskID, t.Tags)
+	return nil
+}
+
+// prepareNewTask 저장 전 보정(조직·날짜 검사·번호 부여·담당 연결). 쓰기는 번호 채번뿐이다. 95-257: 트랜잭션 저장도 같은 준비를 쓴다.
+func (r *WBRepo) prepareNewTask(t *model.WorkTask) error {
 	if t != nil {
 		if strings.TrimSpace(t.OrgID) == "" || t.OrgID == OrgAll {
 			if filled := r.orgIDFromSource(t); filled != "" {
@@ -1088,10 +1100,6 @@ func (r *WBRepo) CreateTask(t *model.WorkTask) error {
 	normalizeWorkTask(t)
 	t.Assignee, t.AssigneeUserID = bindStaff(r.db, t.Assignee, t.AssigneeUserID)
 	stampNewWorkTaskDates(t)
-	if err := execWorkTaskInsert(r.db, t); err != nil {
-		return err
-	}
-	replaceTaskTags(r.db, t.TaskID, t.Tags)
 	return nil
 }
 

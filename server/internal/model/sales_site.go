@@ -3,10 +3,9 @@ package model
 import "fmt"
 
 // 95-236: 영업 사업의 대상 사이트와 방문 진행.
+// 95-258: 한 사업에 둘 수 있는 사이트 수에 상한을 두지 않는다.
 // 방문 완료는 저장하지 않고 활동(방법=방문, site_customer_id=사이트)에서 매번 계산한다.
 // 그래서 활동을 고치거나 지워도 진행 상태가 어긋나지 않는다.
-
-const MaxSalesSites = 100
 
 // SalesSite 사업에 연결된 사이트 한 곳.
 type SalesSite struct {

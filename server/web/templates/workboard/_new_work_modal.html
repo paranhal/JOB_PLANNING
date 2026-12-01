@@ -13,7 +13,7 @@
      @keydown.escape.window="if (newWorkOpen) closeNewWork()" @click.self="closeNewWork()"
      role="dialog" aria-modal="true" aria-labelledby="nw-title" data-new-work-dialog>
   <div class="flex max-h-[92vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[22px] bg-surface shadow-pop"
-       :class="newWorkStep === 1 ? 'max-w-[760px]' : 'max-w-lg'">
+       :class="'max-w-[760px]'">
     <div class="flex items-start justify-between px-7 pb-4 pt-5">
       <div>
         <p class="text-[11px] font-extrabold tracking-[0.12em] text-success">NEW WORK</p>
@@ -60,7 +60,7 @@
           <p>폼을 불러오지 못했습니다. 다시 시도</p>
           <button type="button" class="mt-2 rounded-lg border border-line px-3 py-1.5 text-ui" @click="goNext()">다시 시도</button>
         </div>
-        <div id="new-work-form-slot" class="mx-auto w-full max-w-lg"></div>
+        <div id="new-work-form-slot" class="mx-auto w-full max-w-3xl"></div>
       </div>
     </div>
     <div class="flex items-center justify-between border-t border-line px-7 py-4" x-show="newWorkStep===1">

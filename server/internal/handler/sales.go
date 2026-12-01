@@ -350,10 +350,11 @@ func (h *SalesHandler) Create(c echo.Context) error {
 		return h.renderForm(c, p, false, err.Error())
 	}
 	quick := strings.TrimSpace(c.FormValue("quick_quote")) == "1"
-	siteWarn := ""
-	if !quick { // 95-236: 대상 사이트(선택). 사업은 이미 만들어졌으므로 실패해도 사업은 남기고 안내한다.
-		if ids := c.Request().Form["sales_site_id"]; len(ids) > 0 {
-			if _, err := h.repo.AddSalesSites(p.SalesID, ids, ctxString(c, "user_name")); err != nil {
+	siteWarn, siteAdded, siteSkipped := "", 0, 0
+	if !quick { // 95-236·258: 대상 사이트(선택). 사업은 이미 만들어졌으므로 실패해도 사업은 남기고 안내한다.
+		if ids := salesSiteIDsFromForm(c); len(ids) > 0 {
+			var err error
+			if siteAdded, siteSkipped, err = h.repo.AddSalesSites(p.SalesID, ids, ctxString(c, "user_name")); err != nil {
 				siteWarn = err.Error()
 			}
 		}
@@ -383,6 +384,9 @@ func (h *SalesHandler) Create(c echo.Context) error {
 	}
 	if siteWarn != "" {
 		loc += "&site_warn=" + url.QueryEscape(siteWarn)
+	}
+	if siteAdded > 0 || siteSkipped > 0 {
+		loc += "&site_added=" + strconv.Itoa(siteAdded) + "&site_skipped=" + strconv.Itoa(siteSkipped)
 	}
 	return c.Redirect(http.StatusSeeOther, loc)
 }
@@ -464,10 +468,26 @@ func (h *SalesHandler) Show(c echo.Context) error {
 		}
 	}
 	siteProg := model.SalesSitesProgress(sites)
+	sitePg := pageSalesSites(sites, strings.TrimSpace(c.QueryParam("site_q")), strings.TrimSpace(c.QueryParam("site_status")), c.QueryParam("site_page"), "/sales/"+p.SalesID)
+	siteAdded, _ := strconv.Atoi(c.QueryParam("site_added"))
+	siteSkipped, _ := strconv.Atoi(c.QueryParam("site_skipped"))
 	data := map[string]interface{}{
 		"Title": p.DisplayNo() + " · " + p.Name, "Active": NavSalesPipeline,
 		"Sites":               sites,
+		"SitePage":            sitePg.Rows,
+		"SitePageNo":          sitePg.Page,
+		"SitePages":           sitePg.Pages,
+		"SitePageSize":        sitePg.PageSize,
+		"SiteTotalAll":        len(sites),
+		"SiteTotalShown":      sitePg.Total,
+		"SiteQ":               sitePg.Q,
+		"SiteStatus":          sitePg.Status,
+		"SitePrevHref":        sitePg.PrevHref,
+		"SiteNextHref":        sitePg.NextHref,
+		"SiteAdded":           siteAdded,
+		"SiteSkipped":         siteSkipped,
 		"ActivitySites":       activitySites,
+		"ActivitySitesMany":   len(activitySites) > salesActivitySiteSelectMax,
 		"SiteProgress":        siteProg,
 		"SiteWarn":            strings.TrimSpace(c.QueryParam("site_warn")),
 		"Project":             h.viewProject(c, p, def),

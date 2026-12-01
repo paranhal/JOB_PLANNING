@@ -29,6 +29,7 @@ for (const [label, vp, pid, childName, childId] of [
   const form = page.locator('form:has(input[name="work_type"][value="project_work"])').first();
   const titleBox = form.locator('input[name="title"]').first();
   await titleBox.fill('간이팝업 시험 ' + label);
+  await form.locator('[data-compose-radio="sites"]').check(); // 95-257: 사이트는 「여러 개의 사이트」 구성에서 고른다
   const quick = form.locator('[data-site-quick]');
   await quick.evaluate((el, id) => el.dispatchEvent(new CustomEvent('project-picked', { bubbles: true, detail: { id, kind: '' } })), pid);
   const notice = form.locator('[data-site-quick-notice]');

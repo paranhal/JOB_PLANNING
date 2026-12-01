@@ -42,7 +42,11 @@ async function openForm(browser, kind, width) {
   await dlg.waitFor({ timeout: 10000 });
   await dlg.locator('[data-kind="' + kind + '"]').click();
   await dlg.getByRole('button', { name: /다음 단계/ }).click();
-  await page.waitForSelector('#new-work-form-slot [data-project-picker]', { timeout: 10000 });
+  await page.waitForSelector('#new-work-form-slot [data-project-picker]', { state: 'attached', timeout: 10000 });
+  // 95-257: 행정/지원 폼은 업무 구분이 기본이다. 사업에 연결을 고른다.
+  const lr = page.locator('#new-work-form-slot [data-link-radio="project"]');
+  if (await lr.count()) await lr.check();
+  await page.locator('#new-work-form-slot [data-project-picker] input[type="search"]').first().waitFor({ state: 'visible', timeout: 10000 });
   return { context, page };
 }
 
@@ -57,6 +61,9 @@ async function pickProject(page, id, name) {
     return true;
   }, [id, name]);
   if (!ok) fail('사업 선택 불가');
+  // 95-257: 사이트는 「여러 개의 사이트」 구성에서만 담는다.
+  const cr = page.locator('#new-work-form-slot [data-compose-radio="sites"]');
+  if (await cr.count()) await cr.check();
 }
 
 async function noOverflow(page) {

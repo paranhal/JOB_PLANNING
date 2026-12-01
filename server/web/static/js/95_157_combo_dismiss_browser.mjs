@@ -47,6 +47,8 @@ async function openAdminForm(page) {
   await dlg.waitFor({ timeout: 10000 });
   await dlg.locator('[data-kind="admin"]').click();
   await dlg.getByRole('button', { name: /다음 단계/ }).click();
+  await page.waitForTimeout(1200);
+  { const lrp = page.locator('#new-work-form-slot [data-link-radio="project"]'); if (await lrp.count()) await lrp.first().check(); await page.waitForTimeout(300); } // 95-257: 사업에 연결
   await page.locator('#new-work-form-slot [data-jp-combo]').first().waitFor({ timeout: 12000 });
 }
 

@@ -697,6 +697,9 @@ func (h *WorkboardHandler) checkPostedPackageSites(c echo.Context, projectID str
 	if h == nil || h.repo == nil || projectID == "" {
 		return nil
 	}
+	if strings.TrimSpace(c.FormValue("compose_kind")) == "subs" && strings.TrimSpace(c.FormValue("sub_source")) == "free" {
+		return nil // 95-257: 수행 구조 대신 직접 입력한 하부 작업을 쓰는 등록
+	}
 	pr := repository.NewProjectRepo(h.repo.DB())
 	pkg := formFirstNonEmpty(c, "package_id")
 	if pkg == "" && formFirstNonEmpty(c, "plan_id") == "" {

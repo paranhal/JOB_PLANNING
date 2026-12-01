@@ -250,6 +250,7 @@ func templateFiles(name string) []string {
 		"web/templates/_target_picker.html",
 		"web/templates/_target_split.html",
 		"web/templates/_site_multi_picker.html",
+		"web/templates/_site_bulk_picker.html",
 		"web/templates/_package_site_picker.html",
 		"web/templates/_industry_multi.html",
 		"web/templates/_org_picker.html",
@@ -849,6 +850,13 @@ func funcMap() template.FuncMap {
 		},
 		// 95-198: 정적 파일 주소의 ?v= 값. dict 로 호출되는 부분 템플릿에는 .AssetQuery 가 없어서 함수로도 쓴다.
 		"assetQ": AssetQuery,
+		// 95-257: 템플릿 삼항(cond 조건 참값 거짓값)
+		"cond": func(ok bool, a, b interface{}) interface{} {
+			if ok {
+				return a
+			}
+			return b
+		},
 		"roleLabel": func(s string) string {
 			return model.RoleLabel(s)
 		},

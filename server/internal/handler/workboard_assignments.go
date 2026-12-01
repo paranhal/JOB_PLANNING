@@ -117,6 +117,9 @@ func (h *WorkboardHandler) createAssignmentsFromForm(c echo.Context, taskID stri
 	if h.assign == nil || strings.TrimSpace(taskID) == "" {
 		return 0, nil
 	}
+	if sp := composeSpecOf(c); composeDone(c) && sp != nil && sp.Kind != repository.ComposeSingle {
+		return 0, nil // 95-257: 하부 작업·사이트 배정은 구성 저장에서 함께 처리했다
+	}
 	_ = c.Request().ParseForm()
 	types, targets, tos := c.Request().Form["assign_type"], c.Request().Form["assign_target"], c.Request().Form["assign_to"]
 	from := strings.TrimSpace(currentUserID(c))
@@ -135,7 +138,7 @@ func (h *WorkboardHandler) createAssignmentsFromForm(c echo.Context, taskID stri
 
 // applyCollabFromForm 등록 폼의 「공동 작업」(collab=1, collab_scope=org|members, collab_member[]=사용자 ID)을 저장한다.
 func (h *WorkboardHandler) applyCollabFromForm(c echo.Context, taskID string) error {
-	if h.assign == nil || strings.TrimSpace(c.FormValue("collab")) != "1" {
+	if h.assign == nil || strings.TrimSpace(c.FormValue("collab")) != "1" || composeDone(c) { // 95-257: 구성 저장이 이미 처리했다
 		return nil
 	}
 	scope := strings.TrimSpace(c.FormValue("collab_scope"))

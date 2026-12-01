@@ -29,7 +29,7 @@ for (const [label, vp, title, kindVal, kindLabel, st, en] of [
   await page.getByRole('button', { name: /행정 \/ 지원업무/ }).click();
   const form = page.locator('form:has([data-activity-kind-select])').first();
   // 95-224: 업무 구분은 「연결 대상」에서 「업무 구분」을 골라야 보인다.
-  await form.locator('input[name="link_target"][value="category"]').check();
+  await form.locator('[data-link-radio="category"]').check();
   const sel = form.locator('[data-activity-kind-select]');
   try { await sel.waitFor({ state: 'visible', timeout: 10000 }); } catch (e) {
     const d = await page.locator('[data-new-work-dialog]').count() ? (await page.locator('[data-new-work-dialog]').innerText()).slice(0, 500) : 'no dialog';

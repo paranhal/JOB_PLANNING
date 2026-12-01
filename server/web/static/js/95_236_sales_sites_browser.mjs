@@ -34,14 +34,12 @@ await page.goto(base + '/sales/new', { waitUntil: 'networkidle' });
 await page.fill('textarea[name=name]', '브라우저 다중 사이트 사업');
 const picker = page.locator('[data-sales-site-picker]');
 if (!(await picker.isVisible())) fail('대상 사이트 입력란이 보이지 않는다');
-for (const q of ['가나', '다라']) {
-  await picker.locator('input[type=search]').fill(q);
-  const cand = picker.locator('ul li button').first();
-  await cand.waitFor({ timeout: 8000 });
-  await cand.click();
-}
-const hidden = await picker.locator('input[name=sales_site_id]').count();
-if (hidden !== 2) fail('선택한 사이트 숨은 입력이 2개가 아니다', hidden);
+// 95-258: 고객 구분(학교)으로 찾아 이 쪽 전체 선택
+await picker.locator('[data-site-bulk-industry] [data-industry="학교"]').click();
+await picker.locator('[data-site-bulk-row]').first().waitFor({ timeout: 8000 });
+await picker.locator('[data-site-bulk-page-all]').click();
+const csv = await picker.locator('[data-site-bulk-field]').inputValue();
+if (csv.split(',').filter(Boolean).length !== 2) fail('선택한 사이트 쉼표 필드가 2개가 아니다', csv);
 await page.screenshot({ path: path.join(shotDir, 'sales-sites-form-1280.png'), fullPage: true });
 await Promise.all([page.waitForURL(/\/sales\/SP-/, { timeout: 15000 }), page.click('button[type=submit]:has-text("저장")')]);
 

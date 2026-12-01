@@ -16,7 +16,7 @@ import (
 
 func mkSite236(t *testing.T, db *sql.DB, id, name string) {
 	t.Helper()
-	if _, err := db.Exec(`INSERT INTO customers (customer_id, org_name, official_name, is_active, org_id) VALUES (?,?,?,1,'O01')`, id, name, name); err != nil {
+	if _, err := db.Exec(`INSERT INTO customers (customer_id, org_name, official_name, is_active, org_id, industry, addr_sido, addr_sigungu) VALUES (?,?,?,1,'O01','학교','충청남도','홍성군')`, id, name, name); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -49,7 +49,7 @@ func TestSalesSitesRegisterVisitComplete236(t *testing.T) {
 	mkSite236(t, db, "CS-B", "다라초등학교")
 	mkSite236(t, db, "CS-C", "마바초등학교")
 	// 등록 폼에 사이트 입력란이 있다
-	if body := doGet(t, e, "/sales/new").Body.String(); !strings.Contains(body, "data-sales-site-picker") || !strings.Contains(body, "sales_site_id") {
+	if body := doGet(t, e, "/sales/new").Body.String(); !strings.Contains(body, "data-sales-site-picker") || !strings.Contains(body, "sales_site_ids") || !strings.Contains(body, "data-site-bulk") {
 		t.Fatal("등록 폼에 대상 사이트 입력란이 없다")
 	}
 	rec := doForm(t, e, "/sales", url.Values{"name": {"도서관 장비 점검 사업"}, "sales_site_id": {"CS-A", "CS-B", "CS-C", "CS-A"}})
@@ -192,7 +192,7 @@ func TestSalesSitesAddLaterAndLimit236(t *testing.T) {
 	if !strings.Contains(rec.Header().Get("Location"), "site_warn") {
 		t.Fatalf("없는 사이트 추가 %s", rec.Header().Get("Location"))
 	}
-	// 100곳 제한
+	// 95-258: 100곳 상한이 없다. 101곳도 한 번에 추가된다.
 	var ids []string
 	for i := 0; i < 101; i++ {
 		sid := "CS-L" + strings.Repeat("0", 3-len(itoaSites(i))) + itoaSites(i)
@@ -200,13 +200,13 @@ func TestSalesSitesAddLaterAndLimit236(t *testing.T) {
 		ids = append(ids, sid)
 	}
 	rec = doForm(t, e, "/sales/"+id+"/sites", url.Values{"sales_site_id": ids})
-	if !strings.Contains(rec.Header().Get("Location"), "site_warn") {
-		t.Fatal("101곳이 추가됐다")
+	if strings.Contains(rec.Header().Get("Location"), "site_warn") {
+		t.Fatalf("101곳 추가 실패 %s", rec.Header().Get("Location"))
 	}
 	var n int
 	_ = db.QueryRow(`SELECT COUNT(*) FROM sales_project_sites WHERE sales_id=?`, id).Scan(&n)
-	if n != 2 {
-		t.Fatalf("한도 초과 시 부분 추가됨 %d", n)
+	if n != 2+101 {
+		t.Fatalf("101곳 추가 뒤 건수 %d", n)
 	}
 }
 

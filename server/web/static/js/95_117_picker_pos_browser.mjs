@@ -57,6 +57,8 @@ async function openKind(page, kind) {
   await page.waitForTimeout(200);
   await dlg.locator('[data-kind="' + kind + '"]').click();
   await dlg.getByRole('button', { name: /다음 단계/ }).click();
+  await page.waitForTimeout(1200);
+  { const lrp = page.locator('#new-work-form-slot [data-link-radio="project"]'); if (await lrp.count()) await lrp.first().check(); await page.waitForTimeout(300); } // 95-257: 사업에 연결
   await page.waitForTimeout(2200);
   if (kind === 'as') return;
   const n = await page.locator('#new-work-form-slot [data-project-picker]').count();
@@ -203,8 +205,9 @@ await withCookie(techTok, async (page) => {
     return !!(slot.querySelector('#as-register-source') || (slot.innerText || '').indexOf('AS') >= 0);
   }, null, { timeout: 8000 }).catch(() => {});
   const asPicker = await page.locator('#new-work-form-slot [data-project-picker]').count();
-  if (asPicker) fail('AS 폼에 project_picker 가 생겼음');
-  console.log('OK AS 폼 피커 없음');
+  // 95-257: AS 폼에도 공통 연결 대상(사업 선택기)이 있다. 원본에 사업이 있으면 잠기고 없으면 고를 수 있다.
+  if (!asPicker) fail('AS 폼에 공통 연결 대상(project_picker)이 없음');
+  console.log('OK AS 폼 공통 연결 대상 있음');
 
   await page.setViewportSize({ width: 390, height: 844 });
   await openKind(page, 'admin');

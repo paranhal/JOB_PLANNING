@@ -1966,6 +1966,10 @@ func (h *WorkboardHandler) CreateTask(c echo.Context) error {
 	}
 	workType := strings.TrimSpace(c.FormValue("work_type"))
 	sourceID := strings.TrimSpace(c.FormValue("source_id"))
+	// 95-257: 연결 대상·업무 구성·공동 작업 공통 필드를 저장 전에 검사한다(쓰기 없음).
+	if err := h.prepareCompose(c); err != nil {
+		return err
+	}
 	if workType == model.WBWorkProjectWork {
 		return h.createProjectWork(c)
 	}
@@ -2110,7 +2114,10 @@ func (h *WorkboardHandler) CreateTask(c echo.Context) error {
 		if requiresAssigneeChoice(c) && !assigneeFilled(t.Assignee, t.AssigneeUserID, t.WorkGroupID) {
 			return rejectAssigneeRequired(c, redirectBack(c, ""))
 		}
-		if err := h.repo.CreateTask(t); err != nil {
+		if err := h.createTaskCommon(c, t); err != nil {
+			return err
+		}
+		if err := h.applyLinkAfterSourceCreate(c, t); err != nil { // 95-257
 			return err
 		}
 		if err := h.applyPendingInterrupt(c, t.TaskID); err != nil {

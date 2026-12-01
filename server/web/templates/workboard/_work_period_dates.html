@@ -5,7 +5,7 @@
     <input type="date" name="work_date" x-model="preWork" required
            class="w-full border rounded-lg px-3 py-2 text-sm">
   </div>
-  <div>
+  <div{{if .Common}} x-show="cmpPm !== 'day'" x-cloak{{end}}>
     <label class="block text-sm font-medium text-ink mb-1">업무 종료일{{if .ShowUndetermined}} <span class="text-danger" x-show="!dueUndetermined">*</span>{{end}}</label>
     <input type="date" name="due_date" x-model="preDue"{{if .ShowUndetermined}} @change="checkMnt()" :required="!dueUndetermined" :disabled="dueUndetermined"{{end}}
            class="w-full border rounded-lg px-3 py-2 text-sm{{if .ShowUndetermined}} disabled:bg-hover{{end}}">

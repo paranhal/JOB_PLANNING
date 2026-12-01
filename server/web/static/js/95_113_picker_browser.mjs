@@ -44,6 +44,7 @@ await dlg.waitFor({ timeout: 10000 });
 await dlg.locator('[data-kind="admin"]').click();
 await dlg.getByRole('button', { name: /다음 단계/ }).click();
 await page.waitForTimeout(2500);
+{ const lrp = page.locator('#new-work-form-slot [data-link-radio="project"]'); if (await lrp.count()) await lrp.first().check(); await page.waitForTimeout(300); } // 95-257: 사업에 연결
 const slotHTML = await page.locator('#new-work-form-slot').innerHTML().catch(() => '');
 const errVis = await page.locator('text=폼을 불러오지 못했습니다').count();
 if (!(await page.locator('[data-project-picker]').count())) {

@@ -1,0 +1,87 @@
+{{define "wb_common_blocks"}}
+{{/* 95-257 새 업무 등록 공통 3블록: ① 연결 대상 ② 업무 구성(+기간) ③ 공동 작업(·배정). 5개 유형 폼이 이 조각 하나를 같이 쓴다.
+     부모 폼의 x-data 에 wbCommonState() 가 합쳐져 있어야 한다. 인자: Kind(as|maintenance|project_work|admin|sales) · D(폼 데이터) · AllowSites · DefaultCategory */}}
+{{$k := .Kind}}
+<section class="space-y-4 rounded-xl border border-line p-4 min-w-0" data-wb-common data-common-kind="{{$k}}"
+         x-effect="if (cmpPm === 'day' && preWork) preDue = preWork">
+  <div data-common-link class="space-y-2 min-w-0">
+    <p class="block text-sm font-medium text-ink">연결 대상 <span class="text-danger">*</span></p>
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+      <label class="inline-flex items-center gap-1"><input type="radio" value="project" x-model="cmpLt" :disabled="cmpLocked" data-link-radio="project"> 사업에 연결</label>
+      <label class="inline-flex items-center gap-1"><input type="radio" value="category" x-model="cmpLt" :disabled="cmpLocked" data-link-radio="category"> 업무 구분 선택</label>
+      <label class="inline-flex items-center gap-1"><input type="radio" value="later" x-model="cmpLt" :disabled="cmpLocked" data-link-radio="later"> 지금은 선택하지 않음(나중에 지정)</label>
+    </div>
+    <input type="hidden" name="link_target" :value="cmpLt" :disabled="cmpLocked">
+    <p class="rounded-lg border border-line bg-hover px-3 py-2 text-sm text-ink" x-show="cmpLocked" x-cloak data-link-locked>
+      원본에 연결된 사업: <b x-text="cmpLockName"></b> <span class="text-ui-xs text-ink-muted">(원본에서 변경하세요)</span>
+    </p>
+    <fieldset x-show="cmpLt === 'project' && !cmpLocked" x-cloak :disabled="cmpLt !== 'project' || cmpLocked" class="min-w-0" data-link-project>
+      <label class="block text-sm font-medium text-ink mb-1">사업명</label>
+      <div @project-picked="projectId=$event.detail.id; cmpPickProject($event.detail.id){{if eq $k "project_work"}}; pickedKind=$event.detail.kind; suggestKind(); refreshBadges(); search(){{end}}">
+        {{if and (eq $k "project_work") .D.ProjectPickerWork}}{{template "project_picker" .D.ProjectPickerWork}}{{else if .D.ProjectPicker}}{{template "project_picker" .D.ProjectPicker}}{{end}}
+      </div>
+    </fieldset>
+    <fieldset x-show="cmpLt === 'category' && !cmpLocked" x-cloak :disabled="cmpLt !== 'category' || cmpLocked" data-link-category>
+      {{template "activity_kind_field" dict "Selected" .DefaultCategory}}
+    </fieldset>
+    <p class="text-[11px] text-ink-subtle" x-show="cmpLt === 'later' && !cmpLocked" x-cloak>사업·업무 구분 없이 저장하면 「분류 필요」로 표시됩니다. 등록 후 업무 상세에서 지정하세요.</p>
+  </div>
+
+  <div data-common-compose class="space-y-3 min-w-0">
+    <p class="block text-sm font-medium text-ink">업무 구성 <span class="text-danger">*</span></p>
+    <input type="hidden" name="compose_kind" :value="cmpKind">
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+      <label class="inline-flex items-center gap-1"><input type="radio" value="single" x-model="cmpKind" data-compose-radio="single"> 1개 작업</label>
+      <label class="inline-flex items-center gap-1"><input type="radio" value="subs" x-model="cmpKind" @change="cmpLoadUsers(); cmpApplyAuto()" data-compose-radio="subs"> 여러 개의 하부 작업</label>
+      {{if .AllowSites}}
+      <label class="inline-flex items-center gap-1" x-show="cmpLt === 'project' && !cmpLocked && workType !== 'sales'" x-cloak><input type="radio" value="sites" x-model="cmpKind" data-compose-radio="sites"> 여러 개의 사이트</label>
+      {{end}}
+    </div>
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-common-period>
+      <span class="text-ui-xs text-ink-muted">기간</span>
+      <input type="hidden" name="period_mode" :value="cmpPm">
+      <label class="inline-flex items-center gap-1"><input type="radio" value="day" x-model="cmpPm" data-period-radio="day"> 하루</label>
+      <label class="inline-flex items-center gap-1"><input type="radio" value="multi" x-model="cmpPm" data-period-radio="multi"> 여러 날 <span class="text-ui-xs text-ink-muted">(종료일 입력)</span></label>
+    </div>
+    <p class="rounded-lg bg-info-soft px-3 py-2 text-ui-sm text-info" data-compose-guide x-text="cmpGuide()"></p>
+
+    <div x-show="cmpKind === 'subs'" x-cloak class="space-y-2 min-w-0" data-subs-editor>
+      <input type="hidden" name="sub_source" value="free" :disabled="cmpKind !== 'subs'">
+      <label class="inline-flex items-center gap-2 text-sm text-ink"><input type="checkbox" :checked="cmpAuto" @change="cmpSetAuto($event.target.checked)" data-auto-load> 부하량 자동 균등 배분</label>
+      <input type="hidden" name="auto_load" :value="cmpAuto ? '1' : ''" :disabled="cmpKind !== 'subs'">
+      <template x-for="(r, i) in cmpSubs" :key="i">
+        <div class="grid grid-cols-[minmax(0,1fr)_5rem] gap-2 items-center sm:grid-cols-[minmax(0,1fr)_5rem_minmax(0,11rem)_auto]" data-sub-row>
+          <input class="input min-w-0" :name="cmpKind === 'subs' ? 'sub_name' : ''" x-model="r.name" placeholder="하부 작업 이름" maxlength="100" data-sub-name>
+          <div class="flex items-center gap-1"><input class="input min-w-0 w-full text-right" :name="cmpKind === 'subs' ? 'load_pct' : ''" x-model="r.load" inputmode="decimal" :readonly="cmpAuto" :class="cmpAuto ? 'bg-hover' : ''" data-sub-load aria-label="부하량(%)"><span class="text-ui-xs text-ink-muted">%</span></div>
+          <select class="select min-w-0 col-span-2 sm:col-span-1" :name="cmpKind === 'subs' ? 'sub_to' : ''" x-model="r.to" @focus="cmpLoadUsers()" data-sub-to aria-label="수행자">
+            <option value="">내가 수행</option>
+            <template x-for="u in cmpUsers" :key="u.id"><option :value="u.id" x-text="u.name + (u.org_name ? ' · ' + u.org_name : '')"></option></template>
+          </select>
+          <button type="button" class="btn btn-ghost btn-sm col-span-2 sm:col-span-1" @click="cmpRemoveSub(i)" aria-label="하부 작업 삭제" :disabled="cmpSubs.length <= 1">삭제</button>
+        </div>
+      </template>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button type="button" class="btn btn-secondary btn-sm" @click="cmpAddSub()" data-sub-add>+ 하부 작업 추가</button>
+        <p class="text-sm" :class="cmpLoadOk() ? 'text-success' : 'text-danger'" data-load-sum>부하량 합계 <b x-text="cmpLoadSum()"></b>% <span x-show="!cmpLoadOk()" x-cloak>(100%가 되어야 저장됩니다)</span></p>
+      </div>
+      <p class="text-ui-xs text-ink-muted">다른 조직원을 고르면 배정 요청이 가고, 상대가 수락해야 상대 업무에 등록됩니다. 사이트 단위로 나누려면 「여러 개의 사이트」를 쓰세요.</p>
+    </div>
+
+    {{if .AllowSites}}
+    <div x-show="cmpKind === 'sites'" x-cloak class="space-y-3 min-w-0" data-sites-block>
+      <template x-if="cmpKind === 'sites'"><div class="space-y-3">
+        {{template "site_multi_picker" dict "Label" "대상 사이트" "Hint" "사업에 등록된 사이트만 고를 수 있습니다. 최대 100곳."}}
+        {{if or (eq $k "project_work") (eq $k "admin")}}{{template "site_quick_register" .D}}{{end}}
+      </div></template>
+    </div>
+    {{end}}
+  </div>
+
+  <div data-common-collab class="space-y-3 min-w-0">
+    {{template "collab_fields" .D}}
+    {{if or (eq $k "project_work") (eq $k "admin")}}
+    <div x-show="cmpKind === 'sites' || cmpKind === 'single'" x-cloak>{{template "assign_rows" .D}}</div>
+    {{end}}
+  </div>
+</section>
+{{end}}

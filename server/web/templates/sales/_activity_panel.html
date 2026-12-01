@@ -58,12 +58,23 @@
           {{if .ActivitySites}}
           <div class="col-span-2" data-activity-site>
             <label class="block text-xs text-ink-muted mb-1">방문 사이트</label>
+            {{if .ActivitySitesMany}}
+            <div x-data="salesSiteFind('{{.FixedSalesID}}')" @site-set="onSet($event.detail)" class="relative" data-site-find>
+              <input type="hidden" name="site_customer_id" x-ref="v" value="">
+              <p class="text-sm text-ink mb-1" x-show="val" x-cloak><b x-text="label || val"></b> <button type="button" class="text-xs text-ink-muted underline" @click="clear()">선택 해제</button></p>
+              <input type="search" class="w-full border rounded-lg px-3 py-2 text-sm" x-model="q" @input="find()" placeholder="사이트 이름으로 찾기" autocomplete="off" aria-label="방문 사이트 검색">
+              <ul class="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border bg-white shadow" x-show="open && results.length" x-cloak>
+                <template x-for="s in results" :key="s.id"><li><button type="button" class="w-full px-3 py-2 text-left text-sm hover:bg-hover" @click="choose(s)"><span x-text="s.name"></span><span class="text-xs text-ink-muted" x-text="s.visited ? ' · 방문함' : ''"></span></button></li></template>
+              </ul>
+            </div>
+            {{else}}
             <select name="site_customer_id" class="w-full border rounded-lg px-3 py-2 text-sm" aria-label="방문 사이트">
               <option value="">사이트 선택 안 함</option>
               {{range .ActivitySites}}
               <option value="{{.CustomerID}}">{{.Name}}{{if .Visited}} · 방문함{{end}}</option>
               {{end}}
             </select>
+            {{end}}
             <p class="text-[11px] text-ink-subtle mt-1">방법이 「방문」인 활동만 사이트 방문으로 칩니다.</p>
           </div>
           {{end}}

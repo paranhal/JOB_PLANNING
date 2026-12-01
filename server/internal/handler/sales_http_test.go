@@ -105,6 +105,8 @@ func newSalesServerDB(t *testing.T) (*echo.Echo, *sql.DB) {
 	g.POST("/sales/:id/wake", h.Sales.Wake)
 	g.POST("/sales/:id/activities", h.Sales.CreateActivity)
 	g.GET("/sales/sites/search", h.Sales.SiteSearch)
+	g.GET("/sales/sites/browse", h.Sales.SiteBrowse)
+	g.GET("/sales/:id/sites/find", h.Sales.SiteFind)
 	g.POST("/sales/:id/sites", h.Sales.AddSites)
 	g.POST("/sales/:id/sites/:cid/exclude", h.Sales.ExcludeSite)
 	g.POST("/sales/:id/sites/:cid/restore", h.Sales.RestoreSite)

@@ -26,68 +26,92 @@ func uniqueSiteIDs(ids []string) []string {
 	return out
 }
 
-// AddSalesSites 사업에 사이트를 추가한다(이미 있으면 건너뜀). 최대 MaxSalesSites 곳. 추가한 수를 돌려준다.
-func (r *SalesRepo) AddSalesSites(salesID string, customerIDs []string, by string) (int, error) {
+// AddSalesSites 사업에 사이트를 추가한다. 이미 등록된 사이트는 건너뛰고 건수를 따로 돌려준다.
+// 95-258: 상한을 두지 않는다. 한 트랜잭션으로 저장하며, 존재하지 않거나 비활성인 고객이 하나라도 있으면 전부 거부한다.
+func (r *SalesRepo) AddSalesSites(salesID string, customerIDs []string, by string) (added, skipped int, err error) {
 	salesID = strings.TrimSpace(salesID)
 	ids := uniqueSiteIDs(customerIDs)
 	if salesID == "" || len(ids) == 0 {
-		return 0, nil
+		return 0, 0, nil
 	}
 	var n int
 	if err := r.db.QueryRow(`SELECT COUNT(*) FROM sales_projects WHERE sales_id=?`, salesID).Scan(&n); err != nil || n == 0 {
-		return 0, fmt.Errorf("영업 사업을 찾을 수 없습니다")
+		return 0, 0, fmt.Errorf("영업 사업을 찾을 수 없습니다")
 	}
 	have := map[string]bool{}
 	rows, err := r.db.Query(`SELECT customer_id FROM sales_project_sites WHERE sales_id=?`, salesID)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
-	maxOrder := 0
 	for rows.Next() {
 		var id string
 		if err := rows.Scan(&id); err != nil {
 			rows.Close()
-			return 0, err
+			return 0, 0, err
 		}
 		have[id] = true
 	}
 	rows.Close()
+	maxOrder := 0
 	_ = r.db.QueryRow(`SELECT COALESCE(MAX(sort_order),0) FROM sales_project_sites WHERE sales_id=?`, salesID).Scan(&maxOrder)
-	found, err := NewCustomerRepo(r.db).LookupByIDs(ids)
-	if err != nil {
-		return 0, err
-	}
 	var add []string
 	for _, id := range ids {
 		if have[id] {
+			skipped++
 			continue
-		}
-		if _, ok := found[id]; !ok {
-			return 0, fmt.Errorf("사이트를 찾을 수 없습니다")
 		}
 		add = append(add, id)
 	}
-	if len(have)+len(add) > model.MaxSalesSites {
-		return 0, fmt.Errorf("사이트는 한 사업에 최대 %d곳까지입니다", model.MaxSalesSites)
+	if err := r.assertSiteCustomers(add); err != nil {
+		return 0, 0, err
 	}
 	tx, err := r.db.Begin()
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	defer tx.Rollback()
+	stmt, err := tx.Prepare(`INSERT INTO sales_project_sites(id, sales_id, customer_id, sort_order, created_by) VALUES(?,?,?,?,?)`)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer stmt.Close()
 	for i, id := range add {
-		if _, err := tx.Exec(`INSERT INTO sales_project_sites(id, sales_id, customer_id, sort_order, created_by) VALUES(?,?,?,?,?)`,
-			"SPS-"+uuid.NewString(), salesID, id, maxOrder+i+1, by); err != nil {
-			return 0, err
+		if _, err := stmt.Exec("SPS-"+uuid.NewString(), salesID, id, maxOrder+i+1, by); err != nil {
+			return 0, 0, err
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	if len(add) > 0 {
 		logCreate(r.db, "sales_project_sites", "sales_id", salesID, fmt.Sprintf("사이트 %d곳 추가", len(add)))
 	}
-	return len(add), nil
+	return len(add), skipped, nil
+}
+
+// assertSiteCustomers ids 가 모두 존재하는 활성 고객인지 확인한다(500개씩 끊어 조회).
+func (r *SalesRepo) assertSiteCustomers(ids []string) error {
+	for start := 0; start < len(ids); start += 500 {
+		end := start + 500
+		if end > len(ids) {
+			end = len(ids)
+		}
+		part := ids[start:end]
+		args := make([]interface{}, len(part))
+		for i, id := range part {
+			args[i] = id
+		}
+		var n int
+		if err := r.db.QueryRow(`SELECT COUNT(*) FROM customers WHERE is_active=1
+			AND COALESCE(NULLIF(TRIM(party_kind),''),'customer') IN ('customer','partner','vendor','own')
+			AND customer_id IN (`+placeholders(len(part))+`)`, args...).Scan(&n); err != nil {
+			return err
+		}
+		if n != len(part) {
+			return fmt.Errorf("사이트를 찾을 수 없습니다")
+		}
+	}
+	return nil
 }
 
 // ListSalesSites 사업의 사이트와 방문 진행(활동에서 계산).

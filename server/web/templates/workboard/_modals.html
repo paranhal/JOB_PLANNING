@@ -41,7 +41,7 @@
                 this.mntHint = j.hint || '';
               } catch (e) { this.mntHint = ''; }
             }
-          }, siteMultiPicker({ max: 100 }))">
+          }, siteMultiPicker({ max: 100 }), wbCommonState({ kind: '{{if eq .DailyKind "sales"}}sales{{else}}admin{{end}}', allowSites: true, lt: 'category', pm: 'day' }))">
       <input type="hidden" name="redirect" value="{{if .ModalRedirect}}{{.ModalRedirect}}{{else}}{{workboardHomeURL ""}}{{end}}">
       {{if .SubmitToken}}<input type="hidden" name="submit_token" value="{{.SubmitToken}}">{{end}}
       <button type="button" class="text-xs text-ink-muted hover:underline" @click="dailyKind=''; workType='admin'; newWorkStep = 1">{{if .KindBackLabel}}{{.KindBackLabel}}{{else}}← 종류 선택{{end}}</button>
@@ -71,9 +71,6 @@
           {{template "customer_combo" dict "Name" "customer_id" "Scope" "site" "Placeholder" "고객명으로 찾기"}}
         </div>
         <input name="customer_name" class="mt-2 w-full border rounded-lg px-3 py-2 text-sm" placeholder="목록에 없으면 직접입력 (예: 충남교육청)">
-        <div class="mt-3" x-show="workType !== 'sales'" x-cloak>
-          {{template "site_multi_picker" dict "Label" "대상 사이트" "Hint" "여러 사이트를 고르면 이 업무에 함께 연결됩니다. 비우면 위 거래처만 씁니다. 최대 100곳."}}
-        </div>
         <div class="mt-3">
           {{template "target_picker" dict "Name" "asset_id" "Multi" true "Label" "설치자산" "CustomerFrom" "customer" "Hint" "거래처를 고른 뒤 검색합니다. 자산이 없어도 검색 칸은 남아 있습니다."}}
         </div>
@@ -88,30 +85,13 @@
         <label class="block text-sm font-medium text-ink mb-1">업무 내용</label>
         <textarea name="description" rows="2" class="w-full border rounded-lg px-3 py-2 text-sm"></textarea>
       </div>
-      <div x-data="{ lt: 'project' }" data-link-target>
-      <div x-show="(workType === 'admin' || workType === 'support')" x-cloak>
-        <p class="block text-sm font-medium text-ink mb-1">연결 대상 <span class="text-danger">*</span></p>
-        <div class="flex flex-wrap items-center gap-4 text-sm mb-2">
-          <label class="inline-flex items-center gap-1"><input type="radio" name="link_target" value="project" x-model="lt" :disabled="!(workType === 'admin' || workType === 'support')"> 사업</label>
-          <label class="inline-flex items-center gap-1" x-show="workType === 'admin'"><input type="radio" name="link_target" value="category" x-model="lt" :disabled="!(workType === 'admin')"> 업무 구분</label>
-          <label class="inline-flex items-center gap-1" x-show="workType === 'admin'"><input type="radio" name="link_target" value="later" x-model="lt" :disabled="!(workType === 'admin')"> 나중에 지정</label>
-        </div>
-      </div>
-      <fieldset x-show="lt === 'project' || !(workType === 'admin' || workType === 'support')" :disabled="(workType === 'admin' || workType === 'support') && lt !== 'project'">
-        <label class="block text-sm font-medium text-ink mb-1">사업명 <span class="text-red-500" x-show="workType === 'support'">*</span></label>
-        <div @project-picked="projectId=$event.detail.id">
-        {{if .ProjectPicker}}{{template "project_picker" .ProjectPicker}}{{end}}
-        </div>
-      </fieldset>
-      <fieldset x-show="(workType === 'admin' || workType === 'support') && lt === 'category'" x-cloak :disabled="!((workType === 'admin' || workType === 'support') && lt === 'category')">{{template "activity_kind_field" dict "Selected" ""}}</fieldset>
-      <p class="text-[11px] text-ink-subtle" x-show="(workType === 'admin' || workType === 'support') && lt === 'later'" x-cloak>사업·업무 구분 없이 저장하면 「분류 필요」로 표시됩니다. 등록 후 업무 상세에서 지정하세요.</p>
-    </div>
-      <template x-if="workType !== 'sales'">{{template "package_site_picker" .}}</template>
+      {{template "wb_common_blocks" dict "Kind" (cond (eq .DailyKind "sales") "sales" "admin") "D" $ "AllowSites" (ne .DailyKind "sales") "DefaultCategory" (cond (eq .DailyKind "sales") "tech" "")}}
+      <template x-if="workType !== 'sales' && cmpKind !== 'subs'">{{template "package_site_picker" .}}</template>
       <div>
         <p class="block text-sm font-medium text-ink mb-1">업무 등록일</p>
         <p class="px-3 py-2 text-sm text-ink bg-hover border rounded-lg">{{if .Today}}{{.Today}}{{else}}{{.Date}}{{end}} <span class="text-xs text-ink-subtle">저장 시 자동</span></p>
       </div>
-      {{template "wb_period_dates" dict "ShowUndetermined" true "Hint" "비우면 시작일과 같은 하루. 시작일 시작시간부터 종료일 종료시간까지 이어지는 하나의 업무입니다."}}
+      {{template "wb_period_dates" dict "ShowUndetermined" true "Common" true "Hint" "비우면 시작일과 같은 하루. 시작일 시작시간부터 종료일 종료시간까지 이어지는 하나의 업무입니다."}}
       {{template "wb_track_progress" dict "Checked" true}}
       <div class="rounded-lg border border-line bg-hover p-3 space-y-2">
         <p class="text-xs font-medium text-ink">소요 예상 시간 <span class="text-red-500">*</span> <span class="text-ink-subtle font-normal">(분 단위)</span></p>
@@ -154,7 +134,7 @@
 {{define "wb_form_as"}}
     <form method="post" action="/workboard/tasks" class="js-keep-modal p-5 space-y-4" x-show="dailyKind==='as'" x-cloak
           data-focus-target="assignee"
-          x-data="Object.assign({ memberRows: [], extraCount: 0 }, siteMultiPicker({ searchUrl: '/as/open-for-apply', idName: 'extra_as_id', hint: '접수·사이트 2글자 이상' }))">
+          x-data="Object.assign({ memberRows: [], extraCount: 0 }, siteMultiPicker({ searchUrl: '/as/open-for-apply', idName: 'extra_as_id', hint: '접수·사이트 2글자 이상' }), wbCommonState({ kind: 'as', allowSites: false, lt: 'project', pm: '' }))">
       <input type="hidden" name="redirect" value="{{if .ModalRedirect}}{{.ModalRedirect}}{{else}}{{workboardHomeURL ""}}{{end}}">
       <input type="hidden" name="work_type" value="as">
       <button type="button" class="text-xs text-ink-muted hover:underline" @click="dailyKind=''; preselect=''; newWorkStep = 1">{{if .KindBackLabel}}{{.KindBackLabel}}{{else}}← 종류 선택{{end}}</button>
@@ -167,7 +147,7 @@
         <input type="search" id="as-register-q" x-model="asQ" placeholder="고객명·접수번호 검색"
                class="w-full border rounded-lg px-3 py-2 text-sm mb-2" autocomplete="off"
                oninput="window.filterASWaitingOptions && window.filterASWaitingOptions()">
-        <select id="as-register-source" name="source_id" x-model="preselect" required size="5"
+        <select id="as-register-source" name="source_id" x-model="preselect" @change="cmpCheckSource(preselect)" required size="5"
                 class="w-full border rounded-lg px-2 py-1 text-sm font-mono">
           {{range .ASCards}}
           <option value="{{.RefID}}"
@@ -188,23 +168,12 @@
         {{template "site_multi_picker" dict "Label" "추가 접수(사이트)" "Hint" "여러 접수를 고르면 아래에서 처리 방식을 선택합니다. 최대 20건."}}
         {{template "wb_multi_site_mode"}}
       </div>
+      {{template "wb_common_blocks" dict "Kind" "as" "D" $ "AllowSites" false "DefaultCategory" ""}}
       <div>
         <p class="block text-sm font-medium text-ink mb-1">업무 등록일</p>
         <p class="px-3 py-2 text-sm text-ink bg-hover border rounded-lg">{{if .Today}}{{.Today}}{{else}}{{.Date}}{{end}} <span class="text-xs text-ink-subtle">저장 시 자동</span></p>
       </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="block text-sm font-medium text-ink mb-1">업무 시작일 <span class="text-red-500">*</span></label>
-          <input type="date" name="work_date" x-model="preWork" required
-                 class="w-full border rounded-lg px-3 py-2 text-sm">
-        </div>
-        <div>
-          <label class="block text-sm font-medium text-ink mb-1">업무 종료일</label>
-          <input type="date" name="due_date" x-model="preDue"
-                 class="w-full border rounded-lg px-3 py-2 text-sm">
-          <p class="text-[11px] text-ink-subtle mt-1">드롭한 날짜 · 비우면 AS 방문예정일</p>
-        </div>
-      </div>
+      {{template "wb_period_dates" dict "ShowUndetermined" false "Common" true "Hint" "드롭한 날짜 · 비우면 AS 방문예정일"}}
       <div class="rounded-lg border border-line bg-hover p-3 space-y-2">
         <p class="text-xs font-medium text-ink">소요 예상 시간 <span class="text-red-500">*</span> <span class="text-ink-subtle font-normal">(분 단위)</span></p>
         <div class="grid grid-cols-2 gap-3">
@@ -233,7 +202,7 @@
 {{define "wb_form_maintenance"}}
     <form method="post" action="/workboard/tasks" class="js-keep-modal p-5 space-y-4" x-show="dailyKind==='maintenance'" x-cloak
           data-focus-target="assignee"
-          x-data="Object.assign({ memberRows: [], mntAdd: false, extraCount: 0 }, siteMultiPicker({}))" {{if .AssigneeRequired}}data-require-assignee="1"{{end}}>
+          x-data="Object.assign({ memberRows: [], mntAdd: false, extraCount: 0 }, siteMultiPicker({}), wbCommonState({ kind: 'maintenance', allowSites: false, lt: 'project', pm: '' }))" {{if .AssigneeRequired}}data-require-assignee="1"{{end}}>
       <input type="hidden" name="redirect" value="{{if .ModalRedirect}}{{.ModalRedirect}}{{else}}{{workboardHomeURL ""}}{{end}}">
       <input type="hidden" name="work_type" value="maintenance">
       <button type="button" class="text-xs text-ink-muted hover:underline" @click="dailyKind=''; preselect=''; newWorkStep = 1">{{if .KindBackLabel}}{{.KindBackLabel}}{{else}}← 종류 선택{{end}}</button>
@@ -241,7 +210,7 @@
         <label class="block text-sm font-medium text-ink mb-1">정기점검번호 <span class="text-red-500">*</span></label>
         <input type="search" x-model="mntQ" placeholder="고객명·점검대상 검색"
                class="w-full border rounded-lg px-3 py-2 text-sm mb-2">
-        <select id="mnt-register-source" name="source_id" x-model="preselect" required size="5"
+        <select id="mnt-register-source" name="source_id" x-model="preselect" @change="cmpCheckSource(preselect)" required size="5"
                 class="w-full border rounded-lg px-2 py-1 text-sm">
           {{range .MntCards}}
           <option value="{{.RefID}}">{{.Title}} · {{.SourceNumber}}</option>
@@ -284,23 +253,12 @@
         {{template "site_multi_picker" dict "Label" "추가 사이트" "Hint" "여러 사이트를 고르면 아래에서 처리 방식을 선택합니다. 최대 20곳."}}
         {{template "wb_multi_site_mode"}}
       </div>
+      {{template "wb_common_blocks" dict "Kind" "maintenance" "D" $ "AllowSites" false "DefaultCategory" ""}}
       <div>
         <p class="block text-sm font-medium text-ink mb-1">업무 등록일</p>
         <p class="px-3 py-2 text-sm text-ink bg-hover border rounded-lg">{{if .Today}}{{.Today}}{{else}}{{.Date}}{{end}} <span class="text-xs text-ink-subtle">저장 시 자동</span></p>
       </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="block text-sm font-medium text-ink mb-1">업무 시작일 <span class="text-red-500">*</span></label>
-          <input type="date" name="work_date" x-model="preWork" required
-                 class="w-full border rounded-lg px-3 py-2 text-sm">
-        </div>
-        <div>
-          <label class="block text-sm font-medium text-ink mb-1">업무 종료일</label>
-          <input type="date" name="due_date" x-model="preDue"
-                 class="w-full border rounded-lg px-3 py-2 text-sm">
-          <p class="text-[11px] text-ink-subtle mt-1">드롭한 날짜 · 비우면 방문예정일</p>
-        </div>
-      </div>
+      {{template "wb_period_dates" dict "ShowUndetermined" false "Common" true "Hint" "드롭한 날짜 · 비우면 방문예정일"}}
       <div class="rounded-lg border border-line bg-hover p-3 space-y-2">
         <p class="text-xs font-medium text-ink">소요 예상 시간 <span class="text-red-500">*</span> <span class="text-ink-subtle font-normal">(분 단위)</span></p>
         <div class="grid grid-cols-2 gap-3">
@@ -337,10 +295,10 @@
               if (k === 'build') this.subtype = 'build';
               else if (k === 'construction') this.subtype = 'construction';
             }
-          }, siteMultiPicker({ max: 100 }))">
+          }, siteMultiPicker({ max: 100 }), wbCommonState({ kind: 'project_work', allowSites: true, lt: 'project', pm: 'day' }))">
       <input type="hidden" name="redirect" value="{{if .ModalRedirect}}{{.ModalRedirect}}{{else}}{{workboardHomeURL ""}}{{end}}">
       <input type="hidden" name="work_type" value="project_work">
-      <input type="hidden" name="project_required" value="1">
+      <input type="hidden" name="project_required" value="1" :disabled="cmpLt !== 'project'">
       {{if .SubmitToken}}<input type="hidden" name="submit_token" value="{{.SubmitToken}}">{{end}}
       <button type="button" class="text-xs text-ink-muted hover:underline" @click="dailyKind=''; newWorkStep = 1">{{if .KindBackLabel}}{{.KindBackLabel}}{{else}}← 종류 선택{{end}}</button>
       <div>
@@ -370,22 +328,13 @@
           </label>
         </div>
       </div>
-      <div>
-        <label class="block text-sm font-medium text-ink mb-1">사업</label>
-        <div @project-picked="projectId=$event.detail.id; pickedKind=$event.detail.kind; suggestKind(); refreshBadges(); search()">
-          {{if .ProjectPickerWork}}{{template "project_picker" .ProjectPickerWork}}{{else if .ProjectPicker}}{{template "project_picker" .ProjectPicker}}{{end}}
-        </div>
-        {{template "site_quick_register" .}}
-      </div>
-      {{template "package_site_picker" .}}
-      {{template "site_multi_picker" dict "Label" "대상 사이트" "Hint" "사이트는 최대 100곳입니다."}}
-      {{template "assign_rows" .}}
-      {{template "collab_fields" .}}
+      {{template "wb_common_blocks" dict "Kind" "project_work" "D" $ "AllowSites" true "DefaultCategory" ""}}
+      <template x-if="cmpKind !== 'subs'">{{template "package_site_picker" .}}</template>
       <div class="mt-3">
         {{template "target_picker" dict "Name" "asset_id" "Multi" true "Label" "설치자산" "CustomerFrom" "site" "Hint" "선택한 사이트의 자산만 검색됩니다. 비워 두면 자산 미연결입니다."}}
       </div>
       {{template "target_split" dict "BaseTitle" ""}}
-      {{template "wb_period_dates" dict "ShowUndetermined" false "Hint" "비우면 시작일과 같은 하루. 시작일 시작시간부터 종료일 종료시간까지 이어지는 하나의 업무입니다. 날마다 같은 시간은 반복 옵션을 쓰세요."}}
+      {{template "wb_period_dates" dict "ShowUndetermined" false "Common" true "Hint" "비우면 시작일과 같은 하루. 시작일 시작시간부터 종료일 종료시간까지 이어지는 하나의 업무입니다. 날마다 같은 시간은 반복 옵션을 쓰세요."}}
       {{template "wb_track_progress" dict "Checked" true}}
       <div class="rounded-lg border border-line bg-hover p-3 space-y-2">
         <p class="text-xs font-medium text-ink">시작·종료 시간 <span class="text-ink-subtle font-normal">(지정할 때만)</span></p>
