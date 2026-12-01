@@ -65,6 +65,7 @@ func (s *Service) AfterApproved(tx *sql.Tx, req approval.Request) error {
 	if _, err := tx.Exec(`UPDATE leave_requests SET status='approved' WHERE leave_req_id=?`, leave.LeaveReqID); err != nil {
 		return err
 	}
+	s.QueueDocTx(tx, leave.LeaveReqID, DocApproved) // 95-235: 승인본 HWPX 보관 대기(생성은 커밋 후 백그라운드)
 	asOf := leave.StartDate
 	if asOf == "" {
 		asOf = s.now().Format("2006-01-02")

@@ -21,6 +21,8 @@ type Service struct {
 	Eng    *approval.Engine
 	Now    func() time.Time
 	Ledger *leaveledger.Service
+	// 95-235: 보관한 HWPX 를 두는 폴더(정적 공개되지 않는 곳). 비면 data/leave_docs.
+	DocDir string
 }
 
 func New(db *sql.DB, eng *approval.Engine) *Service {
@@ -384,6 +386,7 @@ func (s *Service) finishCancelTx(tx *sql.Tx, req *Request, by, kind, reason stri
 	if _, err = tx.Exec(`DELETE FROM approval_delegations WHERE leave_req_id=? AND source=?`, req.LeaveReqID, approval.SrcLeave); err != nil {
 		return 0, err
 	}
+	s.QueueDocTx(tx, req.LeaveReqID, DocCancelled) // 95-235: 취소본 보관 대기(원본 승인본은 그대로 둔다)
 	return expiredMin, nil
 }
 

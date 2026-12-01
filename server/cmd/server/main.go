@@ -227,6 +227,10 @@ func main() {
 	g.GET("/leaves/preview", h.Leave.Preview)
 	g.GET("/leaves/team", h.Leave.Team)
 	g.POST("/leaves", h.Leave.Create)
+	g.GET("/leaves/approved", h.Leave.ApprovedBox)
+	g.GET("/leaves/approved/backfill", h.Leave.BackfillPreview)
+	g.POST("/leaves/approved/backfill", h.Leave.BackfillApply)
+	g.POST("/leaves/:id/docs/regenerate", h.Leave.DocRegenerate)
 	g.GET("/leaves/:id/hwpx", h.Leave.Download)
 	g.POST("/leaves/:id/withdraw", h.Leave.Withdraw)
 	g.POST("/leaves/:id/cancel", h.Leave.Cancel)
@@ -1051,6 +1055,7 @@ func main() {
 	go repository.RunWorkListHousekeeping(db)
 	repository.StartWALAutocheckpoint(db)
 	repository.StartLeadSnapshots(repository.NewStatsRepo(db)) // 95-217: 리드타임 일·주·월 스냅샷 저장(첫 실행에 7월부터 채움)
+	h.Leave.StartDocWorker()                                  // 95-235: 승인·취소 근태허가원 HWPX 보관(커밋 후 백그라운드)
 	repository.StartWeeklyClose1(repository.NewStatsRepo(db)) // 95-212: 금요일 24:00 주간보고 1차 자동 마감
 
 	log.Printf("고객지원시스템 서버 시작: http://localhost:%s  version=%s commit=%s built=%s started=%s",

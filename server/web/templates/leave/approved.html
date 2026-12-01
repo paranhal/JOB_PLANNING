@@ -1,0 +1,54 @@
+{{define "title"}}결재 완료 문서함 · {{appName}}{{end}}
+{{define "content"}}
+<div class="space-y-4 min-w-0 overflow-x-hidden">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 class="text-ui-xl font-extrabold text-ink">결재 완료 문서함</h2>
+    <div class="flex flex-wrap gap-2 shrink-0">
+      <a href="/leaves" class="btn btn-secondary">내 휴가</a>
+      {{if .CanBackfill}}<a href="/leaves/approved/backfill" class="btn btn-secondary" data-backfill-link>기존 문서 보관</a>{{end}}
+    </div>
+  </div>
+  {{if .OK}}<div class="flash-success rounded-control">{{.OK}}</div>{{end}}
+  {{if .Error}}<div class="flash-danger rounded-control">{{.Error}}</div>{{end}}
+  <form method="get" action="/leaves/approved" class="card p-3 flex flex-wrap items-end gap-2" data-doc-filter>
+    <label class="text-ui-xs text-ink-muted">검색<input class="input w-40 min-w-0" name="q" value="{{.Q}}" placeholder="문서번호·이름"></label>
+    {{if .ShowOrgFilter}}<label class="text-ui-xs text-ink-muted">조직
+      <select class="input w-40 min-w-0" name="org"><option value="">전체</option>{{range .Orgs}}<option value="{{.ID}}" {{if eq $.Org .ID}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{end}}
+    <label class="text-ui-xs text-ink-muted">종류
+      <select class="input w-28 min-w-0" name="kind"><option value="">전체</option><option value="approved" {{if eq .Kind "approved"}}selected{{end}}>승인본</option><option value="cancelled" {{if eq .Kind "cancelled"}}selected{{end}}>취소본</option></select></label>
+    <label class="text-ui-xs text-ink-muted">상태
+      <select class="input w-28 min-w-0" name="status"><option value="">전체</option><option value="ok" {{if eq .Status "ok"}}selected{{end}}>보관됨</option><option value="pending" {{if eq .Status "pending"}}selected{{end}}>생성 중</option><option value="failed" {{if eq .Status "failed"}}selected{{end}}>실패</option></select></label>
+    <label class="text-ui-xs text-ink-muted">휴가 시작<input class="input w-36 min-w-0" type="date" name="from" value="{{.From}}"></label>
+    <label class="text-ui-xs text-ink-muted">휴가 종료<input class="input w-36 min-w-0" type="date" name="to" value="{{.To}}"></label>
+    <button class="btn btn-primary" type="submit">조회</button>
+  </form>
+  <div class="card min-w-0 overflow-x-auto">
+    <table class="w-full text-ui min-w-[40rem]" data-doc-box data-table-cols-skip>
+      <thead class="text-ink-muted text-left">
+        <tr><th class="p-3">문서</th>{{if .ShowOrg}}<th class="p-3">조직</th>{{end}}<th class="p-3">신청자</th><th class="p-3">구분</th><th class="p-3">기간</th><th class="p-3">종류</th><th class="p-3">보관일시</th><th class="p-3">상태</th><th class="p-3">받기</th></tr>
+      </thead>
+      <tbody>
+        {{range .Rows}}
+        <tr class="border-t border-line" data-doc-row data-doc-kind="{{.Kind}}" data-doc-status="{{.DocStatus}}">
+          <td class="p-3"><a class="text-primary" href="/leaves/{{.LeaveReqID}}">{{.DocNo}}</a></td>
+          {{if $.ShowOrg}}<td class="p-3">{{.OrgName}}</td>{{end}}
+          <td class="p-3">{{.Author}}</td>
+          <td class="p-3">{{.TypeLabel}}</td>
+          <td class="p-3 whitespace-nowrap">{{.Start}}{{if ne .End .Start}} ~ {{.End}}{{end}}</td>
+          <td class="p-3">{{.KindLabel}}</td>
+          <td class="p-3 whitespace-nowrap">{{if .GeneratedAt}}{{.GeneratedAt}}{{else}}—{{end}}</td>
+          <td class="p-3"><span class="badge {{if eq .DocStatus "ok"}}badge-neutral{{end}}">{{.DocStatusLabel}}</span>{{if .DocError}}<span class="block text-ui-xs text-ink-muted">{{.DocError}}</span>{{end}}</td>
+          <td class="p-3 whitespace-nowrap">
+            {{if eq .DocStatus "ok"}}<a class="text-primary" href="/leaves/{{.LeaveReqID}}/hwpx?kind={{.Kind}}" data-doc-download>HWPX</a>
+            {{else if .CanRegen}}<form method="post" action="/leaves/{{.LeaveReqID}}/docs/regenerate" class="inline"><input type="hidden" name="kind" value="{{.Kind}}"><button class="btn btn-secondary btn-sm" type="submit" data-doc-regen>다시 만들기</button></form>
+            {{else}}—{{end}}
+          </td>
+        </tr>
+        {{else}}
+        <tr><td class="p-3 text-ink-muted" colspan="9">보관된 문서가 없습니다.</td></tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}

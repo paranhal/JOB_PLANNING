@@ -268,3 +268,31 @@ func TestRestorePutsRowsBack(t *testing.T) {
 		t.Fatalf("복구 후 n=%d err=%v", n, err)
 	}
 }
+
+// 95-235: uploads 밖의 근태허가원 보관 폴더(leave_docs)도 백업·복구 대상이다.
+func TestSnapshotCopiesLeaveDocs235(t *testing.T) {
+	root := t.TempDir()
+	dataDir := filepath.Join(root, "data")
+	if err := os.MkdirAll(filepath.Join(dataDir, "leave_docs", "2026"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dataDir, "leave_docs", "2026", "LR-1_approved.hwpx"), []byte("PKdoc"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	db, err := repository.InitDB(filepath.Join(dataDir, "app.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	audit.Init(db)
+	loc := time.FixedZone("KST", 9*3600)
+	now := time.Date(2026, 8, 14, 1, 0, 2, 0, loc)
+	cfg := Config{DataDir: dataDir, DB: db, Now: func() time.Time { return now }, Loc: loc}
+	if err := Run(cfg); err != nil {
+		t.Fatal(err)
+	}
+	copied := filepath.Join(dataDir, "backups", "자동백업_2026-08-14", "leave_docs", "2026", "LR-1_approved.hwpx")
+	if b, err := os.ReadFile(copied); err != nil || string(b) != "PKdoc" {
+		t.Fatalf("leave_docs 백업 실패: %v %q", err, b)
+	}
+}

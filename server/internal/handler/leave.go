@@ -347,10 +347,25 @@ func (h *LeaveHandler) Download(c echo.Context) error {
 	if err != nil || req == nil {
 		return echo.ErrNotFound
 	}
-	a := h.actor(c)
-	if req.UserID != a.UserID && !isAdminRole(c) && !h.isOrgHead(a) {
+	if !h.canViewLeaveDoc(c, req) {
 		return echo.ErrForbidden
 	}
+	// 95-235: 승인(취소) 시점에 보관한 HWPX 가 있으면 그대로 내려준다. 없으면 이전처럼 즉시 생성한다.
+	kind := leaveapp.DocApproved
+	if c.QueryParam("kind") == leaveapp.DocCancelled {
+		kind = leaveapp.DocCancelled
+	}
+	served, serr := h.serveStoredDoc(c, req, kind)
+	if served {
+		return serr
+	}
+	if serr != nil {
+		return c.Redirect(http.StatusSeeOther, "/leaves/"+req.LeaveReqID+"?err="+url.QueryEscape(serr.Error()))
+	}
+	if kind == leaveapp.DocCancelled {
+		return echo.ErrNotFound
+	}
+	c.Response().Header().Set("X-Leave-Doc", "live")
 	doc, name, err := h.svc.FillHWPX(req.LeaveReqID)
 	if err != nil {
 		return c.Redirect(http.StatusSeeOther, "/leaves/"+req.LeaveReqID+"?err="+url.QueryEscape(err.Error()))

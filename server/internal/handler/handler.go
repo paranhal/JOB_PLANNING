@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"html/template"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -128,6 +129,7 @@ func New(db *sql.DB) *Handler {
 	aprEng := &approval.Engine{DB: db}
 	leaveSvc := leaveapp.New(db, aprEng)
 	aprEng.Hooks = leaveSvc
+	leaveSvc.DocDir = filepath.Join(dataDirFromEnv(), "leave_docs") // 95-235: 정적 공개(/uploads) 밖
 	projectRepo := repository.NewProjectRepo(db)
 	meetH := NewMeetingHandler(workBoardRepo, statsRepo, userRepo, asRepo, repository.NewOrgRepo(db))
 	meetH.projects = projectRepo

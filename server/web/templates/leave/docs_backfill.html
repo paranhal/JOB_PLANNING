@@ -1,0 +1,35 @@
+{{define "title"}}기존 문서 보관 · {{appName}}{{end}}
+{{define "content"}}
+<div class="space-y-4 min-w-0 overflow-x-hidden">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 class="text-ui-xl font-extrabold text-ink">기존 문서 보관(미리보기)</h2>
+    <a href="/leaves/approved" class="btn btn-secondary shrink-0">문서함</a>
+  </div>
+  {{if .Error}}<div class="flash-danger rounded-control">{{.Error}}</div>{{end}}
+  <div class="card p-4 space-y-2 text-ui">
+    <p>보관 기록이 없는 승인·취소 문서 <strong data-backfill-count>{{len .Items}}</strong>건입니다. 적용하면 보관 대기로 등록되고 잠시 후 HWPX 가 만들어집니다.</p>
+    <p class="text-ink-muted">기존 문서는 <strong>승인 당시가 아니라 지금의 서명·양식</strong>으로 만들어집니다. 서명을 바꾼 사용자의 문서는 승인 당시와 다를 수 있습니다.</p>
+  </div>
+  <div class="card min-w-0 overflow-x-auto">
+    <table class="w-full text-ui min-w-[30rem]" data-table-cols-skip>
+      <thead class="text-ink-muted text-left"><tr><th class="p-3">문서</th><th class="p-3">신청자</th><th class="p-3">기간</th><th class="p-3">상태</th><th class="p-3">만들 문서</th></tr></thead>
+      <tbody>
+        {{range .Items}}
+        <tr class="border-t border-line" data-backfill-row>
+          <td class="p-3">{{.DocNo}}</td><td class="p-3">{{.Author}}</td>
+          <td class="p-3 whitespace-nowrap">{{.Start}}{{if ne .End .Start}} ~ {{.End}}{{end}}</td>
+          <td class="p-3">{{.Status}}</td>
+          <td class="p-3">{{range .Kinds}}{{.}} {{end}}</td>
+        </tr>
+        {{else}}<tr><td class="p-3 text-ink-muted" colspan="5">대상이 없습니다.</td></tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+  {{if .Items}}
+  <form method="post" action="/leaves/approved/backfill" class="card p-4 space-y-2">
+    <label class="flex items-start gap-2 text-ui"><input type="checkbox" name="confirm" value="1" required> <span>위 문서가 현재 서명·양식으로 만들어짐을 확인했고 적용합니다.</span></label>
+    <button class="btn btn-primary" type="submit" data-backfill-apply>적용</button>
+  </form>
+  {{end}}
+</div>
+{{end}}

@@ -161,6 +161,14 @@ func Snapshot(cfg Config, kind string) (string, error) {
 		}
 	}
 
+	// 95-235: 보관한 근태허가원 HWPX(uploads 밖)도 함께 복사한다.
+	if src := filepath.Join(cfg.DataDir, "leave_docs"); dirExists(src) {
+		if err := copyDir(src, filepath.Join(tmp, "leave_docs")); err != nil {
+			_ = os.RemoveAll(tmp)
+			return "", fmt.Errorf("leave_docs 복사: %w", err)
+		}
+	}
+
 	manifest := fmt.Sprintf("backup_at=%s\nkind=%s\ndb=app.db\n", now.Format(time.RFC3339), kind)
 	if err := os.WriteFile(filepath.Join(tmp, "backup.txt"), []byte(manifest), 0644); err != nil {
 		_ = os.RemoveAll(tmp)
@@ -264,6 +272,13 @@ func Restore(cfg Config, name string) error {
 		_ = os.RemoveAll(upDst)
 		if err := copyDir(upSrc, upDst); err != nil {
 			return fmt.Errorf("uploads 복구: %w", err)
+		}
+	}
+	if src := filepath.Join(cfg.DataDir, "backups", name, "leave_docs"); dirExists(src) {
+		dst := filepath.Join(cfg.DataDir, "leave_docs")
+		_ = os.RemoveAll(dst)
+		if err := copyDir(src, dst); err != nil {
+			return fmt.Errorf("leave_docs 복구: %w", err)
 		}
 	}
 	return nil
