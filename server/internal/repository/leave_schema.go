@@ -20,7 +20,7 @@ func applyLeaveRequestsV72(db *sql.DB) {
   doc_prefix           TEXT NOT NULL DEFAULT 'VI',
   ledger_start_date    TEXT,
   half_am_start        TEXT NOT NULL DEFAULT '09:00',
-  half_am_end          TEXT NOT NULL DEFAULT '13:00',
+  half_am_end          TEXT NOT NULL DEFAULT '14:00',
   half_pm_start        TEXT NOT NULL DEFAULT '14:00',
   half_pm_end          TEXT NOT NULL DEFAULT '18:00',
   updated_at           DATETIME DEFAULT CURRENT_TIMESTAMP

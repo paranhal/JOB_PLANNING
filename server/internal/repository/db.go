@@ -1395,6 +1395,7 @@ INSERT OR IGNORE INTO codes (code_id, code_group, code_value, code_name, sort_or
 	applySITaskMoveV126(db)
 	applyASCompleteFixV127(db)
 	applyWorkTaskCategoryCodeV128(db)
+	applyLeaveCancelInfoV129(db)
 	markLocalNowSince(db)
 	applyProductCategory95_63(db)
 	applyProductGroups95_64(db)
