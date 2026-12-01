@@ -1398,6 +1398,7 @@ INSERT OR IGNORE INTO codes (code_id, code_group, code_value, code_name, sort_or
 	applyLeaveCancelInfoV129(db)
 	applyLeaveDocumentsV130(db)
 	applySalesProjectSitesV131(db)
+	applySalesActivitySiteIndexV132(db)
 	markLocalNowSince(db)
 	applyProductCategory95_63(db)
 	applyProductGroups95_64(db)
