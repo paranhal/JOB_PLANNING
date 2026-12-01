@@ -338,6 +338,26 @@ func (e *Engine) Withdraw(actor Actor, requestID string) error {
 	return tx.Commit()
 }
 
+// CloseRequestTx 95-234: 관리자 직접 취소처럼 기안자가 아닌 쪽이 진행 중이던 결재를 같은 트랜잭션에서 종료한다(회수 처리).
+// 진행 중이 아니면 아무것도 하지 않는다.
+func (e *Engine) CloseRequestTx(tx *sql.Tx, requestID, byUserID string) error {
+	if strings.TrimSpace(requestID) == "" {
+		return nil
+	}
+	req, err := loadRequestTx(tx, requestID)
+	if err != nil {
+		return nil // 요청이 없으면 정리할 것도 없다
+	}
+	if req.Status != StatusInProgress {
+		return nil
+	}
+	now := e.now().Format("2006-01-02 15:04:05")
+	if _, err := tx.Exec(`UPDATE approval_requests SET status=?, completed_at=? WHERE request_id=?`, StatusWithdrawn, now, requestID); err != nil {
+		return err
+	}
+	return insertEvent(tx, requestID, EvWithdraw, byUserID, commentJSON("관리자 직접 취소", ""))
+}
+
 func (e *Engine) Resubmit(actor Actor, requestID string) (string, error) {
 	old, err := e.GetRequest(requestID)
 	if err != nil {

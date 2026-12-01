@@ -48,10 +48,8 @@ func (s *Service) AfterApproved(tx *sql.Tx, req approval.Request) error {
 		if leave.Status != "approved" {
 			return fmt.Errorf("승인된 문서만 취소할 수 있다")
 		}
-		if err := s.ledger().RestoreApproved(tx, leave.UserID, leave.LeaveReqID); err != nil {
-			return err
-		}
-		_, err = tx.Exec(`UPDATE leave_requests SET status='cancelled' WHERE leave_req_id=?`, leave.LeaveReqID)
+		// 95-234: 취소 결재가 마무리되면 직접 취소와 같은 마무리(복구·상태·처리 정보·대결 해제)를 자동으로 한다.
+		_, err = s.finishCancelTx(tx, leave, leave.UserID, "approval", "")
 		return err
 	}
 	if req.DocType != approval.DocLeave {
@@ -98,11 +96,26 @@ func (s *Service) AfterApproved(tx *sql.Tx, req approval.Request) error {
 			if len(lid) > 64 {
 				lid = "LV-" + d + "-" + leave.LeaveReqID[len(leave.LeaveReqID)-8:]
 			}
+			// 95-234 §5-4: 같은 날짜에 이미 반영된 행이 있으면 원본을 구분한다.
+			//  - 같은 문서에서 생긴 행: 건너뛴다(승인이 막히지 않게).
+			//  - 다른 문서·직접 입력 행: 사유를 알려 주고 승인을 롤백한다(조용히 덮어쓰지 않는다).
+			var exSrc, exNote string
+			qerr := tx.QueryRow(`SELECT COALESCE(source_request_id,''), COALESCE(note,'') FROM staff_leaves WHERE user_id=? AND leave_date=?`, leave.UserID, d).Scan(&exSrc, &exNote)
+			if qerr == nil {
+				if exSrc == leave.LeaveReqID {
+					continue
+				}
+				who := exNote
+				if who == "" {
+					who = "직접 입력한 연차"
+				}
+				return fmt.Errorf("%s 에 이미 다른 휴가가 있어 승인할 수 없다(%s). 해당 휴가를 정리한 뒤 다시 승인하세요", d, who)
+			}
+			if qerr != sql.ErrNoRows {
+				return qerr
+			}
 			if _, err := tx.Exec(`INSERT INTO staff_leaves(leave_id, user_id, leave_date, leave_kind, note, created_by, source_request_id)
 				VALUES (?,?,?,?,?,?,?)`, lid, leave.UserID, d, kind, leave.DocNo+" "+typeLabel(leave.TypeKey), leave.UserID, leave.LeaveReqID); err != nil {
-				if strings.Contains(strings.ToLower(err.Error()), "unique") {
-					return fmt.Errorf("%s 에 이미 연차가 있습니다", d)
-				}
 				return err
 			}
 		}

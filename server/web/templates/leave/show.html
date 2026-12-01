@@ -46,15 +46,40 @@
     {{end}}
   </div>
   {{end}}
+  {{if eq .Item.Status "cancelled"}}
+  <div class="card p-4 text-ui space-y-1" data-leave-cancelled>
+    <p class="font-medium text-ink"><span class="badge badge-neutral">취소됨</span> {{if eq .Item.CancelKind "admin"}}관리자 취소{{else}}취소 결재 승인{{end}} · 취소 문서함에 보존된 문서입니다.</p>
+    <p><span class="text-ink-muted">사유</span> {{.Item.CancelReason}}</p>
+    <p><span class="text-ink-muted">처리</span> {{.Item.CancelledAt}}{{if .Item.CancelBy}} · {{.Item.CancelBy}}{{end}}</p>
+    {{if .ExpiredUnrestored}}<p class="text-warning" data-expired-note>{{.ExpiredUnrestored}}</p>{{end}}
+  </div>
+  {{end}}
   {{if .CanCancel}}
-  <form method="post" action="/leaves/{{.Item.LeaveReqID}}/cancel" class="card p-4 space-y-2" onsubmit="return confirm('취소를 결재 요청할까요? 승인되면 잔여가 복원됩니다.');">
+  <form method="post" action="/leaves/{{.Item.LeaveReqID}}/cancel" class="card p-4 space-y-2" onsubmit="return confirm('취소를 결재 요청할까요? 승인되면 잔여가 복원됩니다.');" data-cancel-form>
     <label class="label" for="cancel_reason">취소 사유 (필수)</label>
     <input class="input" id="cancel_reason" name="cancel_reason" required>
+    {{if .IsPast}}
+    <p class="flash-warning rounded-control text-ui-sm" data-cancel-past>{{.PastNotice}}.</p>
+    <label class="inline-flex items-center gap-2 text-ui"><input type="checkbox" name="confirm_past" value="1" required data-confirm-past> 실제로 휴가를 사용하지 않았음을 확인합니다</label>
+    {{end}}
     <p class="text-ink-muted">신청과 같은 결재 라인을 탑니다. 승인되기 전까지 차감은 유지됩니다.</p>
     <button class="btn btn-secondary" type="submit" data-cancel-leave>취소 신청</button>
   </form>
   {{else if .CancelBlock}}
   <p class="text-ink-muted" data-cancel-blocked>{{.CancelBlock}}</p>
+  {{end}}
+  {{if .CanAdminCancel}}
+  <form method="post" action="/leaves/{{.Item.LeaveReqID}}/admin-cancel" class="card p-4 space-y-2" onsubmit="return confirm('결재 없이 즉시 취소합니다. 문서는 취소 문서함에 보존됩니다. 진행할까요?');" data-admin-cancel-form>
+    <p class="font-medium text-ink">관리자 직접 취소</p>
+    <label class="label" for="admin_cancel_reason">취소 사유 (필수, 5자 이상)</label>
+    <input class="input" id="admin_cancel_reason" name="cancel_reason" required minlength="5">
+    {{if .IsPast}}
+    <p class="flash-warning rounded-control text-ui-sm">{{.PastNotice}}.</p>
+    <label class="inline-flex items-center gap-2 text-ui"><input type="checkbox" name="confirm_past" value="1" required> 실제로 휴가를 사용하지 않았음을 확인했습니다</label>
+    {{end}}
+    <p class="text-ink-muted">결재 없이 즉시 처리합니다. 원 문서와 차감 이력은 지우지 않고 「취소 문서함」에 보존합니다.</p>
+    <button class="btn btn-secondary" type="submit" data-admin-cancel>취소(삭제 처리)</button>
+  </form>
   {{end}}
 </div>
 {{end}}

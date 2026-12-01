@@ -421,22 +421,30 @@ func (s *Service) ConvertAbsence(q execer, userID, leaveReqID string, minutes in
 }
 
 func (s *Service) RestoreApproved(q execer, userID, leaveReqID string) error {
-	rows, err := q.Query(`SELECT g.grant_key, c.grant_id, c.minutes FROM leave_consumptions c
+	_, err := s.RestoreApprovedExpired(q, userID, leaveReqID)
+	return err
+}
+
+// RestoreApprovedExpired 95-234: RestoreApproved 와 같고, 원 발생분이 이미 만료돼 복구하지 않은 분(minutes)을 함께 돌려준다.
+// 만료된 발생분에 복구 기록을 넣어도 유효 잔액에 잡히지 않고 사라지므로 넣지 않는다(경영지원팀이 「조정」으로 처리).
+// 직접 취소·결재 취소가 모두 이 함수를 거치고, 이미 복구한 문서는 다시 복구하지 않는다(멱등).
+func (s *Service) RestoreApprovedExpired(q execer, userID, leaveReqID string) (expiredMin int, err error) {
+	rows, err := q.Query(`SELECT g.grant_key, c.grant_id, c.minutes, g.expires_on FROM leave_consumptions c
 		JOIN leave_grants g ON g.grant_id=c.grant_id
 		WHERE c.leave_req_id=? AND c.kind=?`, leaveReqID, leavecalc.KindUse)
 	if err != nil {
-		return err
+		return expiredMin, err
 	}
 	type row struct {
-		key, gid string
-		min      int
+		key, gid, exp string
+		min           int
 	}
 	var uses []row
 	for rows.Next() {
 		var r row
-		if err := rows.Scan(&r.key, &r.gid, &r.min); err != nil {
+		if err := rows.Scan(&r.key, &r.gid, &r.min, &r.exp); err != nil {
 			rows.Close()
-			return err
+			return expiredMin, err
 		}
 		uses = append(uses, r)
 	}
@@ -444,11 +452,16 @@ func (s *Service) RestoreApproved(q execer, userID, leaveReqID string) error {
 	var already int
 	_ = q.QueryRow(`SELECT COUNT(*) FROM leave_consumptions WHERE leave_req_id=? AND kind=?`, leaveReqID, leavecalc.KindRestore).Scan(&already)
 	if already == 0 {
+		today := s.asOf()
 		for _, u := range uses {
+			if u.exp != "" && u.exp < today {
+				expiredMin += u.min
+				continue
+			}
 			cid := "LC-" + strings.ReplaceAll(uuid.NewString(), "-", "")
 			if _, err := q.Exec(`INSERT INTO leave_consumptions(cons_id, user_id, grant_id, leave_req_id, minutes, kind)
 				VALUES (?,?,?,?,?,?)`, cid, userID, u.gid, leaveReqID, -u.min, leavecalc.KindRestore); err != nil {
-				return err
+				return expiredMin, err
 			}
 		}
 	}
@@ -461,11 +474,11 @@ func (s *Service) RestoreApproved(q execer, userID, leaveReqID string) error {
 		id := "LA-" + strings.ReplaceAll(uuid.NewString(), "-", "")
 		if _, err := q.Exec(`INSERT INTO leave_absence_records(absence_id, user_id, leave_req_id, minutes, kind, note)
 			VALUES (?,?,?,?,?,?)`, id, userID, leaveReqID, -net, leavecalc.KindRestore, "취소 상쇄"); err != nil {
-			return err
+			return expiredMin, err
 		}
 	}
 	_, err = q.Exec(`DELETE FROM staff_leaves WHERE source_request_id=?`, leaveReqID)
-	return err
+	return expiredMin, err
 }
 
 func (s *Service) ExpireAsOf(asOf string) error {
@@ -539,4 +552,17 @@ func (s *Service) UseNet(leaveReqID string) int {
 	var n int
 	_ = s.DB.QueryRow(`SELECT COALESCE(SUM(minutes),0) FROM leave_consumptions WHERE leave_req_id=?`, leaveReqID).Scan(&n)
 	return n
+}
+
+// ExpiredUnrestored 95-234: 이 문서가 소진한 발생분 중 만료돼 복구되지 않은 분(minutes). 취소된 문서 화면의 안내용.
+func (s *Service) ExpiredUnrestored(leaveReqID string) int {
+	var used, restored int
+	_ = s.DB.QueryRow(`SELECT COALESCE(SUM(CASE WHEN c.kind=? AND g.expires_on < ? THEN c.minutes ELSE 0 END),0),
+		COALESCE(SUM(CASE WHEN c.kind=? THEN -c.minutes ELSE 0 END),0)
+		FROM leave_consumptions c JOIN leave_grants g ON g.grant_id=c.grant_id WHERE c.leave_req_id=?`,
+		leavecalc.KindUse, s.asOf(), leavecalc.KindRestore, leaveReqID).Scan(&used, &restored)
+	if used <= 0 {
+		return 0
+	}
+	return used
 }

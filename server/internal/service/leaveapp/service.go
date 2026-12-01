@@ -283,7 +283,8 @@ func (s *Service) getOn(q leaveRowQuery, id string) (*Request, error) {
 		COALESCE(r.approver_deputy_user_id,''), COALESCE(r.approval_request_id,''), r.status, IFNULL(r.created_at,''),
 		COALESCE(NULLIF(TRIM(u.full_name),''), u.username, ''),
 		COALESCE(r.deduct_minutes,0), COALESCE(r.absence_minutes,0), COALESCE(r.absence_consent,0),
-		COALESCE(r.cancel_request_id,''), COALESCE(r.cancel_reason,''), COALESCE(r.cancel_requested_at,'')
+		COALESCE(r.cancel_request_id,''), COALESCE(r.cancel_reason,''), COALESCE(r.cancel_requested_at,''),
+		COALESCE(r.cancel_by,''), COALESCE(r.cancelled_at,''), COALESCE(r.cancel_kind,'')
 		FROM leave_requests r
 		LEFT JOIN users u ON u.user_id=r.user_id
 		LEFT JOIN users du ON du.user_id=r.deputy_user_id
@@ -295,7 +296,7 @@ func (s *Service) getOn(q leaveRowQuery, id string) (*Request, error) {
 		&r.Reason, &r.Destination, &r.Phone, &r.DeputyUserID, &r.DeputyName, &r.ApproverDeputyUserID,
 		&r.ApprovalRequestID, &r.Status, &r.CreatedAt, &r.AuthorName,
 		&r.DeductMinutes, &r.AbsenceMinutes, &consent,
-		&r.CancelRequestID, &r.CancelReason, &r.CancelRequestedAt)
+		&r.CancelRequestID, &r.CancelReason, &r.CancelRequestedAt, &r.CancelBy, &r.CancelledAt, &r.CancelKind)
 	r.AbsenceConsent = consent != 0
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -363,6 +364,71 @@ func (s *Service) SyncStatus(leaveID, status string) error {
 	return err
 }
 
+// finishCancelTx 95-234: 직접 취소·결재 취소가 함께 쓰는 마무리. 한 트랜잭션에서
+// ① 원장 복구(RestoreApproved: 차감·결근·업무 시스템 휴가 반영 해제) ② 상태 cancelled + 처리자·일시·종류 기록
+// ③ 이 문서에서 생긴 결재 대결 지정 해제. 문서·차감 이력은 지우지 않는다. 이미 취소된 문서는 아무 일도 하지 않는다.
+func (s *Service) finishCancelTx(tx *sql.Tx, req *Request, by, kind, reason string) (expiredMin int, err error) {
+	if req.Status == "cancelled" {
+		return 0, nil
+	}
+	expiredMin, err = s.ledger().RestoreApprovedExpired(tx, req.UserID, req.LeaveReqID)
+	if err != nil {
+		return 0, err
+	}
+	now := s.now().Format("2006-01-02 15:04:05")
+	if _, err = tx.Exec(`UPDATE leave_requests SET status='cancelled', cancel_by=?, cancelled_at=?, cancel_kind=?,
+		cancel_reason=CASE WHEN ?<>'' THEN ? ELSE cancel_reason END WHERE leave_req_id=?`,
+		by, now, kind, reason, reason, req.LeaveReqID); err != nil {
+		return 0, err
+	}
+	if _, err = tx.Exec(`DELETE FROM approval_delegations WHERE leave_req_id=? AND source=?`, req.LeaveReqID, approval.SrcLeave); err != nil {
+		return 0, err
+	}
+	return expiredMin, nil
+}
+
+// AdminCancel 95-234: 관리자 직접 취소. 결재 없이 즉시 취소하되 문서는 보존한다.
+// 권한(조직관리자·경영지원팀 관리자·vsadmin)은 호출하는 쪽이 판단한다. 승인(approved) 문서만 대상이고,
+// 진행 중이던 취소 결재 요청은 같은 트랜잭션에서 종료한다. 반환: 만료돼 복구되지 않은 분.
+func (s *Service) AdminCancel(a approval.Actor, leaveID, reason string, confirmPast bool) (int, error) {
+	reason = strings.TrimSpace(reason)
+	if len([]rune(reason)) < 5 {
+		return 0, fmt.Errorf("취소 사유를 5자 이상 입력하세요")
+	}
+	req, err := s.Get(leaveID)
+	if err != nil || req == nil {
+		return 0, fmt.Errorf("신청서가 없다")
+	}
+	switch req.Status {
+	case "cancelled":
+		return 0, fmt.Errorf("이미 취소된 문서다")
+	case "approved":
+	default:
+		return 0, fmt.Errorf("승인된 문서만 직접 취소할 수 있다. 결재 중인 문서는 회수·반려로 처리하세요")
+	}
+	if s.IsPast(req) && !confirmPast {
+		return 0, fmt.Errorf("%s. 확인란에 체크해야 취소할 수 있다", PastCancelNotice)
+	}
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if req.CancelRequestID != "" {
+		if err := s.Eng.CloseRequestTx(tx, req.CancelRequestID, a.UserID); err != nil {
+			return 0, err
+		}
+	}
+	exp, err := s.finishCancelTx(tx, req, a.UserID, "admin", reason)
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return exp, nil
+}
+
 func (s *Service) CancelApproved(leaveID string) error {
 	req, err := s.Get(leaveID)
 	if err != nil || req == nil {
@@ -376,10 +442,7 @@ func (s *Service) CancelApproved(leaveID string) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err := s.ledger().RestoreApproved(tx, req.UserID, leaveID); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`UPDATE leave_requests SET status='cancelled' WHERE leave_req_id=?`, leaveID); err != nil {
+	if _, err := s.finishCancelTx(tx, req, req.UserID, "approval", ""); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -404,15 +467,21 @@ func (s *Service) CancelBlockReason(req *Request) string {
 		return "승인된 문서만 취소 신청할 수 있다. 결재 전 문서는 회수하세요"
 	case req.CancelRequestID != "":
 		return "이미 취소 결재가 진행 중이다"
-	case s.FirstLeaveDate(req) < s.now().Format("2006-01-02"):
-		return "휴가 시작일이 지난 문서는 취소할 수 없다"
 	}
 	return ""
 }
 
+// IsPast 95-234: 휴가 첫날이 오늘보다 앞선 문서. 지난 문서도 취소할 수 있지만 「실제로 사용하지 않았음」 확인이 필요하다.
+func (s *Service) IsPast(req *Request) bool {
+	return req != nil && s.FirstLeaveDate(req) < s.now().Format("2006-01-02")
+}
+
+// PastCancelNotice 지난 휴가 취소 시 보이는 확인 문구.
+const PastCancelNotice = "이미 지난 휴가입니다. 실제로 휴가를 사용하지 않았을 때만 취소하세요"
+
 // RequestCancel 승인된 근태허가원의 취소를 같은 결재 라인으로 상신한다(95-233).
 // 승인되기 전에는 차감이 유지되고, 승인되면 잔여가 복원된다. 반려·회수되면 원 문서는 그대로다.
-func (s *Service) RequestCancel(a approval.Actor, leaveID, reason string) error {
+func (s *Service) RequestCancel(a approval.Actor, leaveID, reason string, confirmPast bool) error {
 	reason = strings.TrimSpace(reason)
 	if reason == "" {
 		return fmt.Errorf("취소 사유를 입력하세요")
@@ -426,6 +495,9 @@ func (s *Service) RequestCancel(a approval.Actor, leaveID, reason string) error 
 	}
 	if msg := s.CancelBlockReason(req); msg != "" {
 		return fmt.Errorf("%s", msg)
+	}
+	if s.IsPast(req) && !confirmPast {
+		return fmt.Errorf("%s. 확인란에 체크해야 취소 신청할 수 있다", PastCancelNotice)
 	}
 	arID, err := s.Eng.CreateDraft(req.OrgID, approval.DocLeaveCancel, req.LeaveReqID, a.UserID, "근태허가원 취소 "+req.DocNo)
 	if err != nil {

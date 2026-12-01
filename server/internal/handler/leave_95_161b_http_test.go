@@ -51,6 +51,7 @@ func new95_161LeaveApp(t *testing.T) (*echo.Echo, *Handler, *model.User, *model.
 	g.POST("/leaves", h.Leave.Create)
 	g.GET("/leaves/:id", h.Leave.Show)
 	g.POST("/leaves/:id/cancel", h.Leave.Cancel)
+	g.POST("/leaves/:id/admin-cancel", h.Leave.AdminCancel)
 	g.POST("/leaves/:id/cancel/withdraw", h.Leave.CancelWithdraw)
 	g.POST("/approvals/:id/reject", h.Leave.Reject)
 	g.GET("/approvals/inbox", h.Leave.Inbox)
@@ -238,7 +239,7 @@ func Test95_161B_ApproveReducesThenCancelRestores(t *testing.T) {
 	}
 }
 
-// 95-233: 휴가 시작일이 지난 문서는 취소 신청할 수 없다.
+// 95-234: 휴가 시작일이 지난 문서도 취소 신청할 수 있지만 「실제로 사용하지 않았음」 확인이 필수다.
 func Test95_233_CancelBlockedAfterStart(t *testing.T) {
 	e, h, head, staff := new95_161LeaveApp(t)
 	led := leaveledger.New(h.Leave.svc.DB)
@@ -266,17 +267,30 @@ func Test95_233_CancelBlockedAfterStart(t *testing.T) {
 	rq.AddCookie(jwtCookieUserClaims(t, staff))
 	e.ServeHTTP(rr, rq)
 	if !strings.Contains(rr.Header().Get("Location"), "err=") {
-		t.Fatalf("시작일이 지난 문서가 취소 신청됐다 %s", rr.Header().Get("Location"))
+		t.Fatalf("확인 없이 지난 문서가 취소 신청됐다 %s", rr.Header().Get("Location"))
 	}
 	var st string
 	_ = h.Leave.svc.DB.QueryRow(`SELECT status FROM leave_requests WHERE leave_req_id=?`, leaveID).Scan(&st)
 	if st != "approved" {
 		t.Fatalf("상태 %s", st)
 	}
-	// 시작일 당일은 취소 신청 가능
-	h.Leave.svc.Now = func() time.Time { return time.Date(2026, 8, 10, 9, 0, 0, 0, time.Local) }
-	if msg := h.Leave.svc.CancelBlockReason(mustGet(t, h, leaveID)); msg != "" {
-		t.Fatalf("시작일 당일 %s", msg)
+	// 확인 체크(confirm_past)를 하면 지난 문서도 취소 결재가 상신된다
+	rr = httptest.NewRecorder()
+	rq = httptest.NewRequest(http.MethodPost, "/leaves/"+leaveID+"/cancel", strings.NewReader(url.Values{"cancel_reason": {"늦은 취소"}, "confirm_past": {"1"}}.Encode()))
+	rq.Header.Set(echo.HeaderContentType, echo.MIMEApplicationForm)
+	rq.AddCookie(jwtCookieUserClaims(t, staff))
+	e.ServeHTTP(rr, rq)
+	if strings.Contains(rr.Header().Get("Location"), "err=") {
+		t.Fatalf("확인했는데 거부됨 %s", rr.Header().Get("Location"))
+	}
+	var cancelAR string
+	_ = h.Leave.svc.DB.QueryRow(`SELECT COALESCE(cancel_request_id,'') FROM leave_requests WHERE leave_req_id=?`, leaveID).Scan(&cancelAR)
+	if cancelAR == "" {
+		t.Fatal("취소 결재가 상신되지 않았다")
+	}
+	// 취소 결재가 진행 중이면 다시 신청할 수 없다
+	if msg := h.Leave.svc.CancelBlockReason(mustGet(t, h, leaveID)); !strings.Contains(msg, "진행 중") {
+		t.Fatalf("중복 취소 신청 차단 %q", msg)
 	}
 }
 

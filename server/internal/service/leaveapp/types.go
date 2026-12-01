@@ -28,6 +28,8 @@ type Request struct {
 	AbsenceConsent                   bool
 	CancelRequestID, CancelReason    string
 	CancelRequestedAt                string
+	// 95-234: 취소된 문서의 처리 정보(문서는 삭제하지 않고 status='cancelled' 로 보존한다).
+	CancelBy, CancelledAt, CancelKind string
 }
 
 type Snapshot struct {

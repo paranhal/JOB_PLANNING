@@ -200,10 +200,10 @@ func Test95_233_HeadSelfCancel(t *testing.T) {
 	if use == 0 {
 		t.Fatal("차감이 없다")
 	}
-	if err := svc.RequestCancel(a, id, ""); err == nil {
+	if err := svc.RequestCancel(a, id, "", false); err == nil {
 		t.Fatal("사유 없이 취소 신청됐다")
 	}
-	if err := svc.RequestCancel(a, id, "일정 변경"); err != nil {
+	if err := svc.RequestCancel(a, id, "일정 변경", false); err != nil {
 		t.Fatal(err)
 	}
 	req, _ = svc.Get(id)

@@ -230,6 +230,7 @@ func main() {
 	g.GET("/leaves/:id/hwpx", h.Leave.Download)
 	g.POST("/leaves/:id/withdraw", h.Leave.Withdraw)
 	g.POST("/leaves/:id/cancel", h.Leave.Cancel)
+	g.POST("/leaves/:id/admin-cancel", h.Leave.AdminCancel)
 	g.POST("/leaves/:id/cancel/withdraw", h.Leave.CancelWithdraw)
 	g.GET("/leaves/:id", h.Leave.Show)
 	g.GET("/approvals/inbox", h.Leave.Inbox)

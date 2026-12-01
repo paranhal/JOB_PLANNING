@@ -10,6 +10,7 @@ import (
 	"customer-support/internal/auditlog"
 	"customer-support/internal/hwpx"
 	"customer-support/internal/model"
+	"customer-support/internal/repository"
 	"customer-support/internal/service/approval"
 	"customer-support/internal/service/leaveapp"
 	"customer-support/internal/service/leavecalc"
@@ -78,10 +79,30 @@ func (h *LeaveHandler) List(c echo.Context) error {
 	if h.svc.Ledger != nil {
 		used, military, _ = h.svc.Ledger.YearUsage(currentUserID(c), year)
 	}
+	// 95-234: 취소된 문서는 「취소 문서함」 폴더로 옮겨 보인다(삭제가 아니라 상태 cancelled 로 보존). 기본 목록에는 두지 않는다.
+	folder := strings.TrimSpace(c.QueryParam("folder"))
+	var active, cancelled []leaveapp.Request
+	for _, it := range items {
+		if it.Status == "cancelled" {
+			cancelled = append(cancelled, it)
+		} else {
+			active = append(active, it)
+		}
+	}
+	shown := active
+	if folder == "cancelled" {
+		shown = cancelled
+	} else {
+		folder = ""
+	}
+	used = dropCancelled(used)
+	military = dropCancelled(military)
 	return c.Render(http.StatusOK, "leave/list.html", map[string]interface{}{
 		"Title":           "내 휴가",
 		"Active":          NavLeaves,
-		"Items":           items,
+		"Folder":          folder,
+		"CancelN":         len(cancelled),
+		"Items":           shown,
 		"Snap":            sn,
 		"Used":            used,
 		"Military":        military,
@@ -264,6 +285,10 @@ func (h *LeaveHandler) Show(c echo.Context) error {
 		"CanWithdraw":       req.UserID == a.UserID && req.Status == "pending" && !a.ReadOnly && !a.ViewAs && currentRole(c) != model.RoleCLevel,
 		"CanCancel":         req.UserID == a.UserID && h.svc.CancelBlockReason(req) == "" && !a.ReadOnly && !a.ViewAs && currentRole(c) != model.RoleCLevel,
 		"CancelBlock":       cancelBlock,
+		"IsPast":            h.svc.IsPast(req),
+		"PastNotice":        leaveapp.PastCancelNotice,
+		"CanAdminCancel":    req.Status == "approved" && h.canAdminCancel(c, req),
+		"ExpiredUnrestored": h.expiredNote(req),
 		"CancelPending":     req.CancelRequestID != "" && req.Status == "approved",
 		"CanCancelWithdraw": req.UserID == a.UserID && req.CancelRequestID != "" && req.Status == "approved" && !a.ReadOnly && !a.ViewAs && currentRole(c) != model.RoleCLevel,
 		"CancelSteps":       cancelSteps,
@@ -281,7 +306,7 @@ func (h *LeaveHandler) Cancel(c echo.Context) error {
 	if req.UserID != h.actor(c).UserID {
 		return echo.ErrForbidden
 	}
-	if err := h.svc.RequestCancel(h.actor(c), req.LeaveReqID, c.FormValue("cancel_reason")); err != nil {
+	if err := h.svc.RequestCancel(h.actor(c), req.LeaveReqID, c.FormValue("cancel_reason"), confirmPastForm(c)); err != nil {
 		return c.Redirect(http.StatusSeeOther, "/leaves/"+req.LeaveReqID+"?err="+url.QueryEscape(err.Error()))
 	}
 	after, _ := h.svc.Get(req.LeaveReqID)
@@ -487,4 +512,79 @@ func delegateID(e *approval.Engine, steps []approval.Step) string {
 		WHERE from_user_id=? AND revoked_at IS NULL AND start_date<=date('now') AND end_date>=date('now')
 		ORDER BY created_at DESC LIMIT 1`, st.ApproverID).Scan(&to)
 	return to
+}
+
+func confirmPastForm(c echo.Context) bool {
+	v := strings.TrimSpace(c.FormValue("confirm_past"))
+	return v == "1" || v == "on" || v == "true"
+}
+
+// canAdminCancel 95-234: 관리자 직접 취소 권한. 해당 조직의 조직관리자, 경영지원팀 관리자(전 조직), vsadmin.
+// 읽기 전용·대리 열람·C-Level, 일반 직원은 불가.
+func (h *LeaveHandler) canAdminCancel(c echo.Context, req *leaveapp.Request) bool {
+	if req == nil || currentUserID(c) == "" || isReadOnly(c) || viewAsActive(c) {
+		return false
+	}
+	switch currentRole(c) {
+	case model.RoleVisionAdmin:
+		return true
+	case model.RoleOrgAdmin:
+		org := currentOrg(c)
+		if org == "" || org == repository.OrgAll {
+			return false
+		}
+		if org == req.OrgID {
+			return true
+		}
+		hr := h.leaveHROrgID()
+		return hr != "" && org == hr
+	}
+	return false
+}
+
+// AdminCancel POST /leaves/:id/admin-cancel — 결재 없이 즉시 취소(문서는 cancelled 로 보존).
+func (h *LeaveHandler) AdminCancel(c echo.Context) error {
+	req, err := h.svc.Get(c.Param("id"))
+	if err != nil || req == nil {
+		return echo.ErrNotFound
+	}
+	if !h.canAdminCancel(c, req) {
+		return echo.ErrForbidden
+	}
+	back := "/leaves/" + req.LeaveReqID
+	exp, err := h.svc.AdminCancel(h.actor(c), req.LeaveReqID, c.FormValue("cancel_reason"), confirmPastForm(c))
+	if err != nil {
+		return c.Redirect(http.StatusSeeOther, back+"?err="+url.QueryEscape(err.Error()))
+	}
+	accessLog(c, auditlog.Record{
+		Action: auditlog.ActionUpdate, Result: auditlog.ResultOK,
+		TargetTable: "leave_requests", SubjectName: req.LeaveReqID,
+		Detail: "근태허가원 관리자 직접 취소 " + req.DocNo, Reason: strings.TrimSpace(c.FormValue("cancel_reason")),
+	})
+	msg := "취소했습니다. 문서는 취소 문서함에 보존됩니다."
+	if exp > 0 {
+		msg += " 이미 만료된 연차라 복구되지 않았습니다. 경영지원팀에서 조정으로 처리하세요."
+	}
+	return c.Redirect(http.StatusSeeOther, back+"?ok="+url.QueryEscape(msg))
+}
+
+// expiredNote 취소된 문서 중 원 발생분이 만료돼 복구되지 않은 분이 있으면 안내 문구.
+func (h *LeaveHandler) expiredNote(req *leaveapp.Request) string {
+	if req == nil || req.Status != "cancelled" {
+		return ""
+	}
+	if min := h.ledger().ExpiredUnrestored(req.LeaveReqID); min > 0 {
+		return "이미 만료된 연차라 복구되지 않았습니다. 경영지원팀에서 조정으로 처리하세요."
+	}
+	return ""
+}
+
+func dropCancelled(in []leaveledger.YearItem) []leaveledger.YearItem {
+	out := in[:0:0]
+	for _, it := range in {
+		if it.Status != "cancelled" {
+			out = append(out, it)
+		}
+	}
+	return out
 }
