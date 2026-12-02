@@ -1,4 +1,85 @@
 {{define "site_multi_picker"}}
+{{if .Bulk}}
+{{/* 95-258 일괄 선택 모드(부모에 siteMultiPicker({ bulk: true, max: 0 }) 필요). 선택한 사이트는 쉼표로 이은 site_ids 한 필드로 보낸다. */}}
+<div class="space-y-3 min-w-0" data-site-bulk data-site-bulk-task>
+  <p class="block text-sm font-medium text-ink">{{if .Label}}{{.Label}}{{else}}대상 사이트{{end}}</p>
+  <input type="hidden" name="site_ids" :value="csv()" data-site-bulk-field>
+  <div class="space-y-2 rounded-lg border border-line p-3 min-w-0" x-show="!pkgMode">
+    <div class="flex flex-wrap gap-1" role="group" aria-label="고객 구분" data-site-bulk-industry>
+      <template x-for="k in bIndustries" :key="k.key">
+        <button type="button" class="btn btn-sm" :class="bIndustry === k.key ? 'btn-primary' : 'btn-secondary'" @click="bSetIndustry(k.key)" :data-industry="k.key" x-text="k.label"></button>
+      </template>
+    </div>
+    <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <select class="select min-w-0" x-model="bSido" @change="bSetSido($event.target.value)" aria-label="시도" data-site-bulk-sido>
+        <option value="">시도 전체</option>
+        <template x-for="r in bRegions" :key="r.sido"><option :value="r.sido" x-text="bLabel(r.sido) + ' (' + r.count + ')'"></option></template>
+      </select>
+      <select class="select min-w-0" x-model="bSigungu" @change="bSetSigungu($event.target.value)" :disabled="!bSido" aria-label="시군구" data-site-bulk-sigungu>
+        <option value="">시군구 전체</option>
+        <template x-for="g in bSigunguList()" :key="g.name"><option :value="g.name" x-text="bLabel(g.name) + ' (' + g.count + ')'"></option></template>
+      </select>
+      <input type="search" class="input min-w-0" x-model="bQ" @input="bOnQuery()" @keydown.enter.prevent="bPage = 1; bRun()" placeholder="이름·지역 검색" autocomplete="off" aria-label="검색어" data-site-bulk-q>
+    </div>
+    <p class="text-ui-xs text-ink-muted" x-show="bHint" x-text="bHint" data-site-bulk-hint></p>
+    <p class="text-ui-sm text-danger" x-show="bErr" x-cloak x-text="bErr" role="alert"></p>
+    <div x-show="bCanSearch() && bTotal > 0" x-cloak class="space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-ui-sm text-ink">조회 결과 <b x-text="bTotal.toLocaleString()" data-site-bulk-total></b>곳 <span class="text-ui-xs text-ink-muted" x-show="bLoading">불러오는 중…</span></p>
+        <div class="flex flex-wrap gap-1">
+          <button type="button" class="btn btn-secondary btn-sm" @click="bSelectPage()" data-site-bulk-page-all>이 쪽 전체 선택</button>
+          <button type="button" class="btn btn-secondary btn-sm" @click="bSelectAll()" :disabled="bLoading" data-site-bulk-all><span x-text="'조회 결과 전체 선택 (' + bTotal.toLocaleString() + '곳)'"></span></button>
+        </div>
+      </div>
+      <ul class="max-h-72 divide-y divide-line overflow-y-auto rounded-lg border border-line" data-site-bulk-list>
+        <template x-for="it in bItems" :key="it.id">
+          <li class="flex items-start gap-2 px-3 py-2 text-sm">
+            <input type="checkbox" class="mt-1" :checked="bIsPicked(it.id)" @change="bToggle(it)" :aria-label="it.name + ' 선택'" data-site-bulk-row>
+            <span class="min-w-0 flex-1">
+              <span x-text="it.name"></span>
+              <span class="block text-ui-xs text-ink-muted truncate" x-text="[it.parent_name, it.region, it.industry].filter(Boolean).join(' · ')"></span>
+            </span>
+          </li>
+        </template>
+      </ul>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-ui-sm" x-show="bPages() > 1" x-cloak data-site-bulk-pager>
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="bPage <= 1" @click="bGo(bPage - 1)">이전</button>
+        <span><span x-text="bPage"></span> / <span x-text="bPages()"></span> 쪽 <span class="text-ui-xs text-ink-muted" x-text="'(' + bPageSize + '곳씩)'"></span></span>
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="bPage >= bPages()" @click="bGo(bPage + 1)">다음</button>
+      </div>
+    </div>
+  </div>
+  <div class="rounded-lg border border-line p-3 space-y-2 min-w-0" x-show="count() > 0" x-cloak data-site-bulk-selected>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <p class="text-ui-sm font-medium text-ink">선택 <b x-text="count().toLocaleString()" data-site-bulk-count></b>곳</p>
+      <div class="flex gap-1">
+        <button type="button" class="btn btn-ghost btn-sm" @click="selOpen = !selOpen" data-site-bulk-toggle><span x-text="selOpen ? '목록 접기' : '목록 펼치기'"></span></button>
+        <button type="button" class="btn btn-ghost btn-sm" @click="bClearAll()" data-site-bulk-clear>전체 비우기</button>
+      </div>
+    </div>
+    <p class="text-ui-xs text-ink-muted" x-show="!selOpen" x-cloak>
+      <template x-for="(s, i) in selPreview()" :key="s.site_id"><span><span x-text="s.site_name"></span><span x-show="i < selPreview().length - 1">, </span></span></template>
+      <span x-show="count() > 20" x-text="' 외 ' + (count() - 20).toLocaleString() + '곳'"></span>
+    </p>
+    <template x-if="selOpen"><div class="space-y-2">
+      <ul class="max-h-60 divide-y divide-line overflow-y-auto rounded-lg border border-line" data-site-bulk-selected-list>
+        <template x-for="s in selSlice()" :key="s.site_id">
+          <li class="flex items-center justify-between gap-2 px-3 py-1.5 text-sm">
+            <span class="min-w-0 truncate" x-text="s.site_name + (s.region ? ' · ' + s.region : '')"></span>
+            <button type="button" class="text-ink-muted" @click="removeSite(s.site_id)" :aria-label="s.site_name + ' 선택 해제'">×</button>
+          </li>
+        </template>
+      </ul>
+      <div class="flex items-center justify-between text-ui-sm" x-show="selPages() > 1" x-cloak>
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="selPage <= 1" @click="selGo(selPage - 1)">이전</button>
+        <span><span x-text="selPage"></span> / <span x-text="selPages()"></span></span>
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="selPage >= selPages()" @click="selGo(selPage + 1)">다음</button>
+      </div>
+    </div></template>
+  </div>
+  {{if .Hint}}<p class="text-[11px] text-ink-subtle">{{.Hint}}</p>{{end}}
+</div>
+{{else}}
 <div class="js-site-multi-picker">
   <label class="block text-sm font-medium text-ink mb-1">{{if .Label}}{{.Label}}{{else}}대상 사이트{{end}}</label>
   <template x-for="s in sites" :key="s.site_id">
@@ -32,4 +113,5 @@
   </ul>
   {{if .Hint}}<p class="text-[11px] text-ink-subtle mt-1">{{.Hint}}</p>{{end}}
 </div>
+{{end}}
 {{end}}

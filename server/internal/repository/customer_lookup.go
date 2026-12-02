@@ -27,6 +27,7 @@ type CustomerQuery struct {
 	Industry        string // 비면 업종 조건 없음. 「학교」면 school·학교 묶음
 	Sido            string // 95-258: 시도(addr_sido 값 그대로). SidoNone 이면 시도가 빈 고객
 	Sigungu         string // 95-258: 시군구(addr_sigungu 값 그대로). SidoNone 이면 빈 고객
+	ProjectID       string // 95-258: 이 사업에 등록된(제외되지 않은) 사이트만
 	IndustryOrEmpty bool   // true면 Industry 묶음 또는 업종 빈 값(민간업체 후보)
 	OrgID           string // 비면 조직 조건 없음(95-2E). 사업 사이트 후보는 비운다(95-167)
 	Limit           int    // 0 = 제한 없음
@@ -107,6 +108,10 @@ func (r *CustomerRepo) lookupWhere(q CustomerQuery) (string, []interface{}) {
 			b.WriteString(` AND TRIM(COALESCE(c.addr_sigungu,''))=?`)
 			args = append(args, v)
 		}
+	}
+	if pid := strings.TrimSpace(q.ProjectID); pid != "" {
+		b.WriteString(` AND c.customer_id IN (SELECT customer_id FROM project_sites WHERE project_id=? AND is_active=1 AND status != 'excluded')`)
+		args = append(args, pid)
 	}
 	if org := strings.TrimSpace(q.OrgID); org != "" && org != OrgAll {
 		b.WriteString(` AND c.org_id=?`)

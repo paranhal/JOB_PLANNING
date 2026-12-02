@@ -1,7 +1,6 @@
 package repository
 
 import (
-	"database/sql"
 	"fmt"
 	"strings"
 	"unicode/utf8"
@@ -9,8 +8,7 @@ import (
 	"customer-support/internal/model"
 )
 
-// MaxWorkTaskSites 한 업무에 연결하는 사이트 상한(95-119A). AS 추가 사이트 20과 별개.
-const MaxWorkTaskSites = 100
+// 95-258: 한 업무에 연결하는 사이트 수에 상한을 두지 않는다(AS 추가 사이트 20은 별개 규칙).
 
 type WorkTaskSite struct {
 	SiteID        string `json:"site_id"`
@@ -37,28 +35,44 @@ func (r *WBRepo) ReplaceTaskCustomers(taskID, projectID string, customerIDs []st
 	if err != nil {
 		return err
 	}
-	if _, err := r.db.Exec(`DELETE FROM work_task_sites WHERE task_id=?`, taskID); err != nil {
-		return err
-	}
-	for _, id := range ids {
-		var psid sql.NullString
-		if projectID != "" {
-			err := r.db.QueryRow(`
-				SELECT id FROM project_sites
-				WHERE project_id=? AND customer_id=? AND is_active=1 AND status != 'excluded'
-				LIMIT 1`, projectID, id).Scan(&psid)
-			if err != nil && err != sql.ErrNoRows {
+	// 95-258: 사업 사이트 연결(project_site_id)을 한 번에 읽고, 삭제·입력을 한 트랜잭션으로 한다(수천 곳도 건별 커밋 없이).
+	psIDs := map[string]string{}
+	if projectID != "" {
+		rows, err := r.db.Query(`SELECT customer_id, id FROM project_sites WHERE project_id=? AND is_active=1 AND status != 'excluded' ORDER BY sort_order, id`, projectID)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var cid, psid string
+			if err := rows.Scan(&cid, &psid); err != nil {
+				rows.Close()
 				return err
 			}
+			if _, ok := psIDs[cid]; !ok {
+				psIDs[cid] = psid
+			}
 		}
-		if _, err := r.db.Exec(
-			`INSERT INTO work_task_sites(task_id,customer_id,project_site_id) VALUES(?,?,?)`,
-			taskID, id, emptyToNullStr(psid.String),
-		); err != nil {
+		rows.Close()
+	}
+	tx, err := r.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`DELETE FROM work_task_sites WHERE task_id=?`, taskID); err != nil {
+		return err
+	}
+	stmt, err := tx.Prepare(`INSERT INTO work_task_sites(task_id,customer_id,project_site_id) VALUES(?,?,?)`)
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+	for _, id := range ids {
+		if _, err := stmt.Exec(taskID, id, emptyToNullStr(psIDs[id])); err != nil {
 			return err
 		}
 	}
-	return nil
+	return tx.Commit()
 }
 
 func emptyToNullStr(s string) any {
@@ -85,9 +99,6 @@ func uniqueCustomerIDs(ids []string, rejectDup bool) ([]string, error) {
 		}
 		seen[id] = true
 		out = append(out, id)
-	}
-	if len(out) > MaxWorkTaskSites {
-		return nil, fmt.Errorf("사이트는 최대 %d곳입니다", MaxWorkTaskSites)
 	}
 	return out, nil
 }
@@ -214,14 +225,23 @@ func (r *WBRepo) AssertCustomersActive(ids []string) error {
 	if err != nil {
 		return err
 	}
-	for _, id := range uniq {
-		var active int
-		var kind string
-		err := r.db.QueryRow(`
-			SELECT CASE WHEN is_active=1 THEN 1 ELSE 0 END,
-			       COALESCE(NULLIF(TRIM(party_kind),''),'customer')
-			FROM customers WHERE customer_id=?`, id).Scan(&active, &kind)
-		if err != nil || active != 1 || kind != "customer" {
+	// 95-258: 수천 곳도 건별 조회 없이 500개씩 묶어 확인한다(같은 규칙: 활성 + 고객 유형).
+	for start := 0; start < len(uniq); start += 500 {
+		end := start + 500
+		if end > len(uniq) {
+			end = len(uniq)
+		}
+		part := uniq[start:end]
+		args := make([]any, len(part))
+		for i, id := range part {
+			args[i] = id
+		}
+		var n int
+		if err := r.db.QueryRow(`SELECT COUNT(*) FROM customers WHERE is_active=1
+			AND COALESCE(NULLIF(TRIM(party_kind),''),'customer')='customer' AND customer_id IN (`+lookupPlaceholders(len(part))+`)`, args...).Scan(&n); err != nil {
+			return err
+		}
+		if n != len(part) {
 			return fmt.Errorf("고객을 찾을 수 없습니다")
 		}
 	}

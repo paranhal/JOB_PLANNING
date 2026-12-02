@@ -63,7 +63,7 @@
       <template x-for="(s, i) in selPreview()" :key="s.id"><span><span x-text="s.name"></span><span x-show="i < selPreview().length - 1">, </span></span></template>
       <span x-show="count() > 20" x-text="' 외 ' + (count() - 20).toLocaleString() + '곳'"></span>
     </p>
-    <div x-show="selOpen" x-cloak class="space-y-2">
+    <template x-if="selOpen"><div class="space-y-2">
       <ul class="max-h-60 divide-y divide-line overflow-y-auto rounded-lg border border-line" data-site-bulk-selected-list>
         <template x-for="s in selSlice()" :key="s.id">
           <li class="flex items-center justify-between gap-2 px-3 py-1.5 text-sm">
@@ -77,7 +77,7 @@
         <span><span x-text="selPage"></span> / <span x-text="selPages()"></span></span>
         <button type="button" class="btn btn-secondary btn-sm" :disabled="selPage >= selPages()" @click="selGo(selPage + 1)">다음</button>
       </div>
-    </div>
+    </div></template>
   </div>
   {{if .Hint}}<p class="text-[11px] text-ink-subtle">{{.Hint}}</p>{{end}}
 </div>

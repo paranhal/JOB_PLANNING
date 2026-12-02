@@ -41,7 +41,7 @@
                 this.mntHint = j.hint || '';
               } catch (e) { this.mntHint = ''; }
             }
-          }, siteMultiPicker({ max: 100 }), wbCommonState({ kind: '{{if eq .DailyKind "sales"}}sales{{else}}admin{{end}}', allowSites: true, lt: 'category', pm: 'day' }))">
+          }, siteMultiPicker({ max: 0, bulk: true }), wbCommonState({ kind: '{{if eq .DailyKind "sales"}}sales{{else}}admin{{end}}', allowSites: true, lt: 'category', pm: 'day' }))">
       <input type="hidden" name="redirect" value="{{if .ModalRedirect}}{{.ModalRedirect}}{{else}}{{workboardHomeURL ""}}{{end}}">
       {{if .SubmitToken}}<input type="hidden" name="submit_token" value="{{.SubmitToken}}">{{end}}
       <button type="button" class="text-xs text-ink-muted hover:underline" @click="dailyKind=''; workType='admin'; newWorkStep = 1">{{if .KindBackLabel}}{{.KindBackLabel}}{{else}}← 종류 선택{{end}}</button>
@@ -295,7 +295,7 @@
               if (k === 'build') this.subtype = 'build';
               else if (k === 'construction') this.subtype = 'construction';
             }
-          }, siteMultiPicker({ max: 100 }), wbCommonState({ kind: 'project_work', allowSites: true, lt: 'project', pm: 'day' }))">
+          }, siteMultiPicker({ max: 0, bulk: true }), wbCommonState({ kind: 'project_work', allowSites: true, lt: 'project', pm: 'day' }))">
       <input type="hidden" name="redirect" value="{{if .ModalRedirect}}{{.ModalRedirect}}{{else}}{{workboardHomeURL ""}}{{end}}">
       <input type="hidden" name="work_type" value="project_work">
       <input type="hidden" name="project_required" value="1" :disabled="cmpLt !== 'project'">

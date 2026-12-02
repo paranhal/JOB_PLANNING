@@ -110,7 +110,7 @@ try {
     const addBtn = panel.locator('[data-package-add]');
     if (!(await addBtn.innerText()).includes('(2)')) fail(kind + ': 담기 수', await addBtn.innerText());
     await addBtn.click();
-    const sids = await form.locator('input[name="site_id"]').count();
+    const sids = (((await form.locator('[data-site-bulk-field]').inputValue()) || '').split(',').filter(Boolean)).length; // 95-258: 쉼표 한 필드
     if (sids !== 2) fail(kind + ': 담은 사이트 숨은 입력 ' + sids);
     const pkgVal = await form.locator('input[name="package_id"]:not([disabled])').first().inputValue();
     if (!pkgVal) fail(kind + ': package_id 없음');

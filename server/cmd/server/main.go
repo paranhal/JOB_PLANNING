@@ -829,6 +829,7 @@ func main() {
 	wb.POST("/board/kanban-move", h.Workboard.BoardKanbanMove)
 	wb.GET("/new-work/form", h.Workboard.NewWorkForm)
 	wb.GET("/source-project", h.Workboard.SourceProject)
+	wb.GET("/sites/browse", h.Workboard.BrowseSites)
 	wb.GET("/new-work/as-cards", h.Workboard.NewWorkASCardsJSON)
 	wb.GET("/kanban", h.Workboard.Kanban)
 	wb.GET("/tasks", h.Workboard.List)

@@ -334,7 +334,8 @@ function taskEditSiteProjects(opts) {
       st.showAllSiteRows = true;
     },
     reload: function () {
-      var ids = this.linkIds();
+      // 95-258: 사이트가 수천 곳이어도 주소가 길어지지 않게 앞의 200곳만으로 사업 후보를 찾는다(후보 제안용).
+      var ids = this.linkIds().slice(0, 200);
       var self = this;
       if (typeof fetch !== 'function') return;
       fetch('/workboard/projects/for-site?customer_id=' + encodeURIComponent(ids.join(',')) + '&include=' + encodeURIComponent(this.include || ''), {

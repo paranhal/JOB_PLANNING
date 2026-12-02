@@ -17,7 +17,7 @@
     </p>
     <fieldset x-show="cmpLt === 'project' && !cmpLocked" x-cloak :disabled="cmpLt !== 'project' || cmpLocked" class="min-w-0" data-link-project>
       <label class="block text-sm font-medium text-ink mb-1">사업명</label>
-      <div @project-picked="projectId=$event.detail.id; cmpPickProject($event.detail.id){{if eq $k "project_work"}}; pickedKind=$event.detail.kind; suggestKind(); refreshBadges(); search(){{end}}">
+      <div @project-picked="{{if .AllowSites}}if (projectId && projectId !== $event.detail.id) { sites = [] }; {{end}}projectId=$event.detail.id; cmpPickProject($event.detail.id){{if eq $k "project_work"}}; pickedKind=$event.detail.kind; suggestKind(); refreshBadges(){{end}}{{if .AllowSites}}; search(){{end}}">
         {{if and (eq $k "project_work") .D.ProjectPickerWork}}{{template "project_picker" .D.ProjectPickerWork}}{{else if .D.ProjectPicker}}{{template "project_picker" .D.ProjectPicker}}{{end}}
       </div>
     </fieldset>
@@ -34,7 +34,7 @@
       <label class="inline-flex items-center gap-1"><input type="radio" value="single" x-model="cmpKind" data-compose-radio="single"> 1개 작업</label>
       <label class="inline-flex items-center gap-1"><input type="radio" value="subs" x-model="cmpKind" @change="cmpLoadUsers(); cmpApplyAuto()" data-compose-radio="subs"> 여러 개의 하부 작업</label>
       {{if .AllowSites}}
-      <label class="inline-flex items-center gap-1" x-show="cmpLt === 'project' && !cmpLocked && workType !== 'sales'" x-cloak><input type="radio" value="sites" x-model="cmpKind" data-compose-radio="sites"> 여러 개의 사이트</label>
+      <label class="inline-flex items-center gap-1" x-show="cmpLt === 'project' && !cmpLocked && workType !== 'sales'" x-cloak><input type="radio" value="sites" x-model="cmpKind" @change="search()" data-compose-radio="sites"> 여러 개의 사이트</label>
       {{end}}
     </div>
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-common-period>
@@ -70,7 +70,7 @@
     {{if .AllowSites}}
     <div x-show="cmpKind === 'sites'" x-cloak class="space-y-3 min-w-0" data-sites-block>
       <template x-if="cmpKind === 'sites'"><div class="space-y-3">
-        {{template "site_multi_picker" dict "Label" "대상 사이트" "Hint" "사업에 등록된 사이트만 고를 수 있습니다. 최대 100곳."}}
+        {{template "site_multi_picker" dict "Label" "대상 사이트" "Bulk" true "Hint" "사업에 등록된 사이트만 고를 수 있습니다. 고객 구분·지역으로 찾아 여러 곳을 한 번에 고르세요."}}
         {{if or (eq $k "project_work") (eq $k "admin")}}{{template "site_quick_register" .D}}{{end}}
       </div></template>
     </div>

@@ -23,6 +23,7 @@ type SiteBrowseQuery struct {
 	Q              string
 	Page, PageSize int
 	ExcludeSalesID string // 이 영업 사업에 이미 등록된 사이트를 표시한다
+	ProjectID      string // 업무 등록·상세: 이 사업에 등록된 사이트만
 	IDsOnly        bool   // 조건에 맞는 전체의 ID(와 최소 필드)만
 }
 
@@ -58,7 +59,7 @@ type SiteBrowseResult struct {
 }
 
 func (q SiteBrowseQuery) customerQuery(withRegion, withText bool) CustomerQuery {
-	cq := CustomerQuery{Scope: ScopeSite, Industry: strings.TrimSpace(q.Industry)}
+	cq := CustomerQuery{Scope: ScopeSite, Industry: strings.TrimSpace(q.Industry), ProjectID: strings.TrimSpace(q.ProjectID)}
 	if cq.Industry == model.IndustryKey("민간") {
 		cq.IndustryOrEmpty = true
 	}

@@ -308,10 +308,9 @@ func TestProjectWorkSitesAndSearch(t *testing.T) {
 		}
 		tooMany.Add("site_id", id)
 	}
-	if got := doForm(t, e, "/workboard/tasks", tooMany); got.Code != http.StatusBadRequest {
-		t.Fatalf("101곳 status=%d body=%s", got.Code, got.Body.String())
-	} else if !strings.Contains(got.Body.String(), "최대 100곳") {
-		t.Fatalf("101곳 안내 없음: %s", got.Body.String())
+	// 95-258: 한 업무에 연결하는 사이트 수에 상한이 없다. 101곳도 저장된다.
+	if got := doForm(t, e, "/workboard/tasks", tooMany); got.Code != http.StatusSeeOther || strings.Contains(got.Header().Get("Location"), "err=") {
+		t.Fatalf("101곳 status=%d loc=%s body=%s", got.Code, got.Header().Get("Location"), got.Body.String())
 	}
 	cross := doForm(t, e, "/workboard/tasks", url.Values{
 		"work_type": {"project_work"}, "title": {"타조직"}, "work_subtype": {"other"},

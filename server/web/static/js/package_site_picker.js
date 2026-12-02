@@ -176,7 +176,7 @@
 
       // 고른 사이트를 대상 사이트로 담는다(최대 maxSites).
       addPicked: function () {
-        var self = this, max = this.maxSites || 100;
+        var self = this, max = (this.maxSites === undefined || this.maxSites === null) ? Infinity : this.maxSites;
         var add = this.freeVisible().filter(function (d) { return self.picked[d.id]; });
         if (!add.length) return;
         var room = max - (this.sites || []).length, skipped = 0;
@@ -185,7 +185,7 @@
           return { site_id: d.id, site_name: d.name, region: (d.sido + ' ' + d.sigungu).trim() };
         }));
         this.picked = {};
-        this.note = add.length + '곳을 담았습니다' + (skipped ? ' · 최대 ' + max + '곳이라 ' + skipped + '곳은 담지 못했습니다' : '');
+        this.note = add.length + '곳을 담았습니다' + (skipped && isFinite(max) ? ' · 최대 ' + max + '곳이라 ' + skipped + '곳은 담지 못했습니다' : '');
         if (typeof this.$dispatch === 'function') {
           this.$dispatch('sites-changed', { ids: uniq((this.sites || []).map(function (s) { return s.site_id; })) });
         }

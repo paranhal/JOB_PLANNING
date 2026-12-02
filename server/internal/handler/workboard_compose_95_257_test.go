@@ -42,6 +42,9 @@ func setup257(t *testing.T) env257 {
 	g := e.Group("")
 	g.Use(h.Auth.AuthMiddleware)
 	g.GET("/workboard/source-project", h.Workboard.SourceProject)
+	g.GET("/workboard/sites/browse", h.Workboard.BrowseSites)
+	g.POST("/workboard/tasks/:id/action/sites", h.Workboard.ImportProjectWorkSites)
+	g.POST("/workboard/tasks/:id/update", h.Workboard.UpdateTask)
 	ex := func(q string, a ...interface{}) {
 		if _, err := db.Exec(q, a...); err != nil {
 			t.Fatal(q, err)

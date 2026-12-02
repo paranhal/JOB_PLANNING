@@ -15,6 +15,11 @@
       },
       siteList: function () {
         var f = this.form(); if (!f) return [];
+        // 95-258: 일괄 선택 모드는 사이트를 쉼표 한 필드로 보내므로 선택기 상태(sites)에서 읽는다.
+        var st = f._x_dataStack && f._x_dataStack[0];
+        if (st && st.bulk && Array.isArray(st.sites)) {
+          return st.sites.map(function (x) { return { id: x.site_id, name: x.site_name || x.site_id }; });
+        }
         return Array.prototype.map.call(f.querySelectorAll('input[name="site_id"]'), function (i) {
           var nm = i.parentElement ? i.parentElement.textContent.replace('×', '').replace(' · 사업 대상', '').trim() : i.value;
           return { id: i.value, name: nm };

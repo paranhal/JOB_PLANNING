@@ -1163,7 +1163,7 @@ func (h *WorkboardHandler) ImportProjectWorkSites(c echo.Context) error {
 	if strings.TrimSpace(t.ProjectID) == "" {
 		return h.redirectPWAction(c, t.TaskID, "project")
 	}
-	_ = c.Request().ParseForm()
+	expandSiteIDsCSV(c) // 95-258
 	if err := h.repo.AddTaskCustomers(t.TaskID, t.ProjectID, c.Request().Form["site_id"]); err != nil {
 		return err
 	}

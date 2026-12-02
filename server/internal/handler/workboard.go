@@ -1966,6 +1966,7 @@ func (h *WorkboardHandler) CreateTask(c echo.Context) error {
 	}
 	workType := strings.TrimSpace(c.FormValue("work_type"))
 	sourceID := strings.TrimSpace(c.FormValue("source_id"))
+	expandSiteIDsCSV(c) // 95-258: 일괄 선택한 사이트(site_ids)를 site_id 로 푼다
 	// 95-257: 연결 대상·업무 구성·공동 작업 공통 필드를 저장 전에 검사한다(쓰기 없음).
 	if err := h.prepareCompose(c); err != nil {
 		return err
@@ -2384,6 +2385,7 @@ func (h *WorkboardHandler) SaveTaskAssets(c echo.Context) error {
 
 // UpdateTask 업무 화면에서 배정일·시간·상태 등 수정
 func (h *WorkboardHandler) UpdateTask(c echo.Context) error {
+	expandSiteIDsCSV(c) // 95-258
 	id := c.Param("id")
 	existing, err := h.repo.GetTask(id)
 	if err != nil || existing == nil {
@@ -3222,9 +3224,6 @@ func (h *WorkboardHandler) saveAdminTaskSites(c echo.Context, t *model.WorkTask,
 	}
 	if err := h.repo.AssertCustomersActive(siteIDs); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
-	}
-	if len(siteIDs) > repository.MaxWorkTaskSites {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("사이트는 최대 %d곳입니다", repository.MaxWorkTaskSites))
 	}
 	if err := h.repo.ReplaceTaskCustomers(t.TaskID, t.ProjectID, siteIDs); err != nil {
 		return err

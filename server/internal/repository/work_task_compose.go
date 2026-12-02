@@ -18,8 +18,7 @@ const (
 	ComposeSubs   = "subs"
 	ComposeSites  = "sites"
 
-	MaxComposeSubs  = 50
-	MaxComposeSites = 100
+	MaxComposeSubs = 50
 )
 
 // ComposeSub 하부 작업 한 줄. ToUserID 가 비어 있으면 「내가 수행」, 있으면 그 사용자에게 배정을 요청한다.
@@ -126,17 +125,25 @@ func (r *WBRepo) ValidateCompose(t *model.WorkTask, s *ComposeSpec) error {
 		if len(ids) == 0 {
 			return fmt.Errorf("사이트를 한 곳 이상 고르세요")
 		}
-		if len(ids) > MaxComposeSites {
-			return fmt.Errorf("사이트는 최대 %d곳까지입니다", MaxComposeSites)
-		}
 		if err := r.AssertCustomersActive(ids); err != nil {
 			return err
 		}
-		for _, id := range ids {
+		// 사업에 등록된(제외되지 않은) 사이트인지 500개씩 묶어 확인한다.
+		for start := 0; start < len(ids); start += 500 {
+			end := start + 500
+			if end > len(ids) {
+				end = len(ids)
+			}
+			part := ids[start:end]
+			args := []any{t.ProjectID}
+			for _, id := range part {
+				args = append(args, id)
+			}
 			var n int
-			_ = r.db.QueryRow(`SELECT COUNT(*) FROM project_sites WHERE project_id=? AND customer_id=? AND is_active=1 AND status != 'excluded'`,
-				t.ProjectID, id).Scan(&n)
-			if n == 0 {
+			if err := r.db.QueryRow(`SELECT COUNT(DISTINCT customer_id) FROM project_sites WHERE project_id=? AND is_active=1 AND status != 'excluded' AND customer_id IN (`+lookupPlaceholders(len(part))+`)`, args...).Scan(&n); err != nil {
+				return err
+			}
+			if n != len(part) {
 				return fmt.Errorf("이 사업에 등록되지 않은 사이트가 있습니다")
 			}
 		}

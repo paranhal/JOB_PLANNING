@@ -48,7 +48,7 @@ for (const [label, vp, pid, childName, childId] of [
   ok(await titleBox.inputValue() === '간이팝업 시험 ' + label, label + ' 취소 뒤 입력이 사라졌다');
   const afterCancel = await page.evaluate(async (id) => (await (await fetch('/projects/' + id + '/sites/quick', { headers: { Accept: 'application/json' } })).json()).siteTotal, pid);
   ok(afterCancel === 0, label + ' 취소했는데 사이트가 저장됐다', afterCancel);
-  ok(await form.locator('input[name="site_id"]').count() === 0, label + ' 취소했는데 대상 사이트가 붙었다');
+  ok(((await form.locator('[data-site-bulk-field]').inputValue()) || '') === '', label + ' 취소했는데 대상 사이트가 붙었다'); // 95-258: 일괄 선택은 쉼표 한 필드
   // 2) 다시 열기 → 검색 → 등록: 모달이 닫히고 입력 보존, 등록한 사이트가 대상 사이트에 자동 연결
   await form.locator('[data-site-quick-open]').click();
   await modal.waitFor({ state: 'visible', timeout: 5000 });
@@ -58,7 +58,7 @@ for (const [label, vp, pid, childName, childId] of [
   await modal.locator('[data-site-quick-register]').click();
   await modal.waitFor({ state: 'hidden', timeout: 8000 });
   ok(await titleBox.inputValue() === '간이팝업 시험 ' + label, label + ' 등록 뒤 입력이 사라졌다');
-  const sid = await form.locator('input[name="site_id"]').evaluateAll((els) => els.map((e) => e.value));
+  const sid = ((await form.locator('[data-site-bulk-field]').inputValue()) || '').split(',').filter(Boolean);
   ok(sid.length === 1 && sid[0] === childId, label + ' 등록한 사이트가 대상 사이트에 연결되지 않았다', sid);
   ok(await page.url().includes('/workboard/register'), label + ' 페이지를 벗어났다 ' + page.url());
   const after = await page.evaluate(async (id) => (await (await fetch('/projects/' + id + '/sites/quick', { headers: { Accept: 'application/json' } })).json()).siteTotal, pid);
