@@ -312,6 +312,8 @@ func main() {
 	masterView := h.Auth.RequireMasterView
 	masterWrite := h.Auth.RequireMasterWrite
 	contactView := h.Auth.RequireContactView
+	contactCreate := h.Auth.RequireContactCreate
+	contactEdit := h.Auth.RequireContactEdit
 	receiveAS := h.Auth.RequireReceiveAS
 	processAS := h.Auth.RequireProcessAS
 
@@ -367,14 +369,14 @@ func main() {
 
 	contact := g.Group("/contacts")
 	contact.GET("", h.Contact.List, contactView)
-	contact.GET("/new", h.Contact.New, masterWrite)
-	contact.POST("", h.Contact.Create, masterWrite)
+	contact.GET("/new", h.Contact.New, contactCreate)
+	contact.POST("", h.Contact.Create, contactCreate)
 	contact.GET("/:id", h.Contact.Show, contactView)
-	contact.GET("/:id/edit", h.Contact.Edit, masterWrite)
-	contact.POST("/:id/update", h.Contact.Update, masterWrite)
+	contact.GET("/:id/edit", h.Contact.Edit, contactEdit)
+	contact.POST("/:id/update", h.Contact.Update, contactEdit)
 
 	g.GET("/contact-history", h.ContactHistory.List, contactView)
-	g.POST("/contact-history", h.ContactHistory.Create, masterWrite)
+	g.POST("/contact-history", h.ContactHistory.Create, contactCreate)
 
 	asset := g.Group("/assets")
 	asset.GET("", h.Asset.List)

@@ -36,6 +36,8 @@ func (h *ContactHandler) List(c echo.Context) error {
 	return c.Render(http.StatusOK, "contact/list.html", map[string]interface{}{
 		"Title":      "담당자 관리",
 		"Active":     NavContacts,
+		"CanCreate":  canCreateContacts(c),
+		"CanEdit":    canEditContacts(c),
 		"Items":      items,
 		"Total":      total,
 		"Page":       page,
@@ -85,6 +87,7 @@ func (h *ContactHandler) Show(c echo.Context) error {
 	return c.Render(http.StatusOK, "contact/show.html", map[string]interface{}{
 		"Title":   ct.FullName + " · 담당자",
 		"Active":  NavContacts,
+		"CanEdit": canEditContacts(c),
 		"Contact": ct,
 	})
 }

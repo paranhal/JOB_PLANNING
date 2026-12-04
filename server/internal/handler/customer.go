@@ -48,7 +48,7 @@ func (h *CustomerHandler) TabContacts(c echo.Context) error {
 	return RenderPartial(c, "customer/tab_contacts.html", map[string]interface{}{
 		"Contacts":   contacts,
 		"CustomerID": customerID,
-		"CanWrite":   canWriteMaster(c),
+		"CanWrite":   canCreateContacts(c) || canEditContacts(c),
 	})
 }
 

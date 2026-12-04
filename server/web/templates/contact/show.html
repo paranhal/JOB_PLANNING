@@ -25,10 +25,12 @@
         <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">퇴직</span>
       {{end}}
     </div>
+    {{if .CanEdit}}
     <a href="/contacts/{{.Contact.ContactID}}/edit"
        class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
       수정
     </a>
+    {{end}}
   </div>
 
   <!-- 정보 카드 -->

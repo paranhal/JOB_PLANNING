@@ -50,6 +50,10 @@ const (
 	PermMasterCreate   = "master.create"
 	PermMasterEdit     = "master.edit"
 	PermMasterDelete   = "master.delete"
+	// 95-260: 고객 담당자. 삭제 기능이 없어 contact.delete 는 만들지 않는다.
+	PermContactView   = "contact.view"
+	PermContactCreate = "contact.create"
+	PermContactEdit   = "contact.edit"
 	PermStatsView      = "stats.view"
 	PermOrgView        = "org.view"
 	PermOrgCreate      = "org.create"
@@ -106,6 +110,7 @@ var AllPermissions = []PermDef{
 	{PermSalesView, "영업사업 조회"}, {PermSalesCreate, "영업사업 등록"}, {PermSalesEdit, "영업사업 수정"}, {PermSalesDelete, "영업사업 삭제"},
 	{PermSalesActView, "영업활동 조회"}, {PermSalesActCreate, "영업활동 등록"}, {PermSalesActEdit, "영업활동 수정"}, {PermSalesActDelete, "영업활동 삭제"},
 	{PermMasterView, "기준정보 조회"}, {PermMasterCreate, "기준정보 등록"}, {PermMasterEdit, "기준정보 수정"}, {PermMasterDelete, "기준정보 삭제"},
+	{PermContactView, "담당자 조회"}, {PermContactCreate, "담당자 등록"}, {PermContactEdit, "담당자 수정"},
 	{PermStatsView, "통계 조회"},
 	{PermOrgView, "조직 조회"}, {PermOrgCreate, "조직 생성"}, {PermOrgEdit, "조직 수정"}, {PermOrgDelete, "조직 삭제"},
 	{PermUsersView, "계정 조회"}, {PermUsersCreate, "계정 생성"}, {PermUsersEdit, "계정 수정"}, {PermUsersDelete, "계정 삭제"},
@@ -305,6 +310,7 @@ func PermissionGroups() []PermGroup {
 		{"admin.", "행정"},
 		{"sales.", "영업사업"},
 		{"master.", "기준정보"},
+		{"contact.", "담당자"},
 		{"stats.", "통계"},
 		{"org.", "조직"},
 		{"users.", "계정"},
@@ -515,7 +521,7 @@ func DefaultPermissions(role string) []string {
 func defaultAccess(role, key string) Access {
 	role = NormalizeRole(role)
 	if role == RoleCLevel {
-		if IsAdminSectionPerm(key) {
+		if IsAdminSectionPerm(key) || strings.HasPrefix(key, "contact.") {
 			return AccessNone
 		}
 		if strings.HasSuffix(key, ".view") || key == PermLeaveTeamView || key == PermSelfLeave || key == PermSelfApproval {
@@ -557,6 +563,42 @@ func defaultAccess(role, key string) Access {
 	}
 }
 
+// ContactPermGranted 담당자 권한(contact.*) 판정. 메뉴와 라우트가 같이 쓴다. 95-260
+// 우선순위: C-Level 불가 → 개별 목록의 contact.* 명시 → vsadmin 이 저장한 역할 덮어쓰기 →
+// 호환(기존 master.* 보유자) → 저장 목록이 비었으면 역할 기본값.
+// legacy 는 contact 키가 없던 때 같은 일을 열어 주던 기준정보 권한이다.
+func ContactPermGranted(role string, perms []string, key string, legacy ...string) bool {
+	role = NormalizeRole(role)
+	if role == RoleCLevel {
+		return false
+	}
+	if role == RoleVisionAdmin || role == RoleOrgAdmin {
+		return true
+	}
+	if HasPermission(perms, key) {
+		return true
+	}
+	for _, p := range perms {
+		if strings.HasPrefix(CanonicalPerm(p), "contact.") {
+			return false // 개별 지정에 담당자 항목이 있는데 이 키가 빠졌다 = 뺀 것이다
+		}
+	}
+	if m, ok := accessOverrides[role]; ok {
+		if a, ok := m[key]; ok {
+			return a >= AccessView
+		}
+	}
+	for _, k := range legacy {
+		if HasPermission(perms, k) {
+			return true
+		}
+	}
+	if len(perms) > 0 {
+		return false
+	}
+	return PermAccess(role, key) >= AccessView
+}
+
 func IsAdminSectionPerm(key string) bool {
 	return strings.HasPrefix(key, "org.") || strings.HasPrefix(key, "users.") ||
 		strings.HasPrefix(key, "codes.") || strings.HasPrefix(key, "data.") ||
@@ -584,7 +626,8 @@ func techAccess(key string) Access {
 		PermMntView, PermMntCreate, PermMntEdit, PermMntProcess, PermMntDelete,
 		PermAdminView, PermAdminCreate, PermAdminProcess, PermAdminEdit,
 		PermSalesView, PermSalesActView, PermSalesActCreate, PermSalesActEdit,
-		PermMasterView, PermMasterCreate, PermMasterEdit, PermStatsView:
+		PermMasterView, PermMasterCreate, PermMasterEdit, PermStatsView,
+		PermContactView, PermContactCreate, PermContactEdit:
 		return AccessFull
 	case PermAdminDelete, PermSalesActDelete:
 		return AccessOwn
@@ -599,7 +642,8 @@ func salesAccess(key string) Access {
 		PermMntView, PermAdminView, PermAdminCreate, PermAdminProcess, PermAdminEdit,
 		PermSalesView, PermSalesCreate, PermSalesEdit, PermSalesDelete,
 		PermSalesActView, PermSalesActCreate, PermSalesActEdit, PermSalesActDelete,
-		PermMasterView, PermMasterCreate, PermMasterEdit, PermStatsView:
+		PermMasterView, PermMasterCreate, PermMasterEdit, PermStatsView,
+		PermContactView, PermContactCreate, PermContactEdit:
 		return AccessFull
 	case PermASEdit, PermAdminDelete:
 		return AccessOwn

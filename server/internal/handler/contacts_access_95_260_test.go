@@ -1,12 +1,21 @@
 package handler
 
 import (
+	"database/sql"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/labstack/echo/v4"
+	_ "modernc.org/sqlite"
 
+	"customer-support/internal/auditlog"
 	"customer-support/internal/model"
 	"customer-support/internal/repository"
 )
@@ -30,7 +39,8 @@ func newContactsAccessServer(t *testing.T) *contactsAccessServer {
 	us := map[string]*model.User{}
 	mk := func(key, role string, ro bool) {
 		u := &model.User{Username: "u_" + key, PasswordHash: HashPassword("password10"), FullName: key,
-			Role: role, IsActive: true, IsReadOnly: ro, OrgID: model.OrgIDLibrary, ProfileDone: true}
+			Role: role, IsActive: true, IsReadOnly: ro, OrgID: model.OrgIDLibrary, ProfileDone: true,
+			Mobile: "010-0000-0000", Email: key + "@example.test"}
 		if err := ur.Create(u); err != nil {
 			t.Fatal(err)
 		}
@@ -41,7 +51,7 @@ func newContactsAccessServer(t *testing.T) *contactsAccessServer {
 	mk("tech", model.RoleTech, false)
 	mk("sales", model.RoleSales, false)
 	mk("support", model.RoleSupport, false)
-	mk("observer", model.RoleTech, true) // 옵저버는 직무 역할 + 읽기 전용 깃발이다
+	mk("observer", model.RoleTech, true)  // 옵저버는 직무 역할 + 읽기 전용 깃발이다
 	mk("tester", model.RoleTester, false) // 테스터는 직무 역할(기본 지원)로 동작한다
 	mk("clevel", model.RoleCLevel, true)
 
@@ -54,14 +64,18 @@ func newContactsAccessServer(t *testing.T) *contactsAccessServer {
 	g.Use(h.Auth.RequireActiveRole)
 	// main.go 와 같은 미들웨어 배선
 	contactView := h.Auth.RequireContactView
-	masterWrite := h.Auth.RequireMasterWrite
+	contactCreate := h.Auth.RequireContactCreate
+	contactEdit := h.Auth.RequireContactEdit
 	g.GET("/contacts", h.Contact.List, contactView)
-	g.GET("/contacts/new", h.Contact.New, masterWrite)
+	g.GET("/contacts/new", h.Contact.New, contactCreate)
+	g.GET("/contacts/:id/edit", h.Contact.Edit, contactEdit)
 	g.GET("/contacts/:id", h.Contact.Show, contactView)
 	g.GET("/contact-history", h.ContactHistory.List, contactView)
-	g.POST("/contact-history", h.ContactHistory.Create, masterWrite)
+	g.POST("/contact-history", h.ContactHistory.Create, contactCreate)
 	g.GET("/api/contacts/:customer_id", h.Contact.APIContactsByCustomer, contactView)
 	g.GET("/admin/users", h.Auth.UserList, h.Auth.RequireAdminMW)
+	g.GET("/admin/permissions", h.Auth.PermissionsPage, h.Auth.RequireVisionOnly)
+	g.POST("/admin/permissions/save", h.Auth.PermissionsSave, h.Auth.RequireVisionOnly)
 	return &contactsAccessServer{e: e, users: us}
 }
 
@@ -153,5 +167,170 @@ func TestContactsMenuMatchesRoute95_260(t *testing.T) {
 				t.Errorf("%s 메뉴 %s=%v want %v", c.role, h, has, c.want)
 			}
 		}
+	}
+}
+
+// ---- 2단계: contact.* 권한 키 ----
+
+func TestContactPermKeysRegistered95_260(t *testing.T) {
+	var got []string
+	for _, g := range model.PermissionGroups() {
+		if g.Label == "담당자" {
+			for _, it := range g.Items {
+				got = append(got, it.Key)
+			}
+		}
+	}
+	want := []string{model.PermContactView, model.PermContactCreate, model.PermContactEdit}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("담당자 그룹 %v want %v", got, want)
+	}
+	for _, k := range want {
+		if model.PermAccess(model.RoleTech, k) != model.AccessFull ||
+			model.PermAccess(model.RoleSales, k) != model.AccessFull ||
+			model.PermAccess(model.RoleSupport, k) != model.AccessFull ||
+			model.PermAccess(model.RoleOrgAdmin, k) != model.AccessFull {
+			t.Errorf("%s 기본값이 전체가 아니다", k)
+		}
+		if model.PermAccess(model.RoleCLevel, k) != model.AccessNone {
+			t.Errorf("%s C-Level 기본값이 없음이 아니다", k)
+		}
+		if model.ClampCLevelAccess(k, model.AccessFull) > model.AccessView {
+			t.Errorf("%s C-Level 은 조회 이하여야 한다", k)
+		}
+		if model.PermAccess(model.RoleTester, k) != model.AccessNone {
+			t.Errorf("%s 테스터 기본값이 없음이 아니다", k)
+		}
+	}
+}
+
+// 기존에 master.* 만 저장된 개별 권한(contact.* 없음)도 접근을 잃지 않는다.
+func TestContactLegacyMasterOnlyStillAllowed95_260(t *testing.T) {
+	legacy := []string{model.PermMasterView, model.PermMasterEdit, model.PermASView}
+	if !contactViewAllowed(model.RoleTech, legacy) {
+		t.Error("master.view 만 가진 기존 개별 권한이 막혔다")
+	}
+	if contactViewAllowed(model.RoleTech, []string{model.PermASView}) {
+		t.Error("master.* 도 contact.* 도 없는데 통과했다")
+	}
+	// 개별 지정에 담당자 항목이 있는데 view 가 없으면 뺀 것이다.
+	if contactViewAllowed(model.RoleTech, []string{model.PermMasterView, model.PermContactEdit}) {
+		t.Error("contact.view 를 뺀 개별 지정이 통과했다")
+	}
+	if !contactViewAllowed(model.RoleTech, []string{model.PermContactView}) {
+		t.Error("contact.view 개별 부여가 막혔다")
+	}
+}
+
+// vsadmin 이 권한 화면에서 역할을 「없음」으로 바꾸면 메뉴가 숨고 403, 되돌리면 복구, 감사 로그가 남는다.
+func TestContactPermScreenSaveAndRestore95_260(t *testing.T) {
+	logPath := filepath.Join(t.TempDir(), "audit.db")
+	if err := auditlog.Init(logPath); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { auditlog.Close(); model.SetAccessOverrides(nil) })
+	model.SetAccessOverrides(nil)
+
+	s := newContactsAccessServer(t)
+	tech := jwtCookieUser(t, s.users["tech"])
+	sales := jwtCookieUser(t, s.users["sales"])
+	vis := jwtVisionCookie(t)
+
+	save := func(role, key string, acc int) {
+		t.Helper()
+		form := url.Values{"role": {role}, "perm_key": {key}, "access": {strconv.Itoa(acc)}, "tab": {"work"}}
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/admin/permissions/save", strings.NewReader(form.Encode()))
+		req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationForm)
+		req.AddCookie(vis)
+		s.e.ServeHTTP(rec, req)
+		if rec.Code != http.StatusSeeOther {
+			t.Fatalf("권한 저장 %d", rec.Code)
+		}
+	}
+	if c := doGetWith(t, s.e, "/contacts", tech).Code; c != 200 {
+		t.Fatalf("기본 %d", c)
+	}
+	// 권한 화면에 담당자 그룹이 보인다
+	page := doGetWith(t, s.e, "/admin/permissions?tab=work", vis)
+	if page.Code != 200 || !strings.Contains(page.Body.String(), "담당자 조회") {
+		t.Fatalf("권한 화면에 담당자 그룹이 없다 %d", page.Code)
+	}
+
+	save(model.RoleTech, model.PermContactView, int(model.AccessNone))
+	if c := doGetWith(t, s.e, "/contacts", tech).Code; c != 403 {
+		t.Errorf("기술 없음 설정 후 목록 %d want 403", c)
+	}
+	if c := doGetWith(t, s.e, "/contacts", sales).Code; c != 200 {
+		t.Errorf("영업은 영향이 없어야 한다 %d", c)
+	}
+	ctx := MenuCtx{Role: model.RoleTech, LoginRole: model.RoleTech, ShowProjects: true,
+		Perms: model.EffectivePermissions(model.RoleTech, "")}
+	if containsHref(collectNavHrefs(FilterNav(ctx, NavDashboard, NavBadges{}).Groups), "/contacts") {
+		t.Error("없음 설정 후에도 메뉴가 보인다")
+	}
+	// 옛 master.* 개별 권한이 있어도 vsadmin 의 역할 「없음」이 우선한다.
+	if contactViewAllowed(model.RoleTech, []string{model.PermMasterView}) {
+		t.Error("역할 없음 설정이 master.* 호환에 밀렸다")
+	}
+	// 등록은 별도 키: 조회만 남기고 등록을 없음으로
+	save(model.RoleTech, model.PermContactView, int(model.AccessFull))
+	save(model.RoleTech, model.PermContactCreate, int(model.AccessNone))
+	if c := doGetWith(t, s.e, "/contacts", tech).Code; c != 200 {
+		t.Errorf("조회 복구 %d", c)
+	}
+	if c := doGetWith(t, s.e, "/contacts/new", tech).Code; c != 403 {
+		t.Errorf("등록 없음 후 /contacts/new %d want 403", c)
+	}
+	save(model.RoleTech, model.PermContactCreate, int(model.AccessFull))
+	if c := doGetWith(t, s.e, "/contacts/new", tech).Code; c != 200 {
+		t.Errorf("되돌린 뒤 /contacts/new %d", c)
+	}
+
+	// C-Level 에게 전체를 줘도 조회 이하로 고정되고 접근은 계속 막힌다.
+	save(model.RoleCLevel, model.PermContactView, int(model.AccessFull))
+	clv := jwtCookieUser(t, s.users["clevel"])
+	if c := doGetWith(t, s.e, "/contacts", clv).Code; c != 403 {
+		t.Errorf("C-Level 목록 %d want 403", c)
+	}
+
+	auditlog.Close()
+	db, err := sql.Open("sqlite", logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM access_logs WHERE detail LIKE '%contact.view%'`).Scan(&n); err != nil || n == 0 {
+		t.Errorf("감사 로그에 contact.view 변경이 없다 n=%d err=%v", n, err)
+	}
+}
+
+// 브라우저: 기술 계정으로 메뉴 화면이 열리고 권한 화면에 담당자 그룹이 있다(1280/390).
+func TestContactsBrowser95_260(t *testing.T) {
+	if os.Getenv("SKIP_PLAYWRIGHT") == "1" {
+		t.Skip("playwright skip")
+	}
+	s := newContactsAccessServer(t)
+	staticDir, err := filepath.Abs(filepath.Join(findTemplateRoot(t), "..", "static"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.e.Static("/static", staticDir)
+	srv := httptest.NewServer(s.e)
+	t.Cleanup(srv.Close)
+	shot, _ := filepath.Abs(filepath.Join(findTemplateRoot(t), "..", "..", "..", "docs", "리뷰", "screenshots", "95-260"))
+	_ = os.MkdirAll(shot, 0o755)
+	cmd := exec.Command("node", "95_260_contacts_browser.mjs")
+	cmd.Dir = filepath.Join(findTemplateRoot(t), "..", "static", "js")
+	cmd.Env = append(os.Environ(), "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1", "BASE_URL="+srv.URL,
+		"TECH_COOKIE="+jwtCookieUser(t, s.users["tech"]).Value, "VISION_COOKIE="+jwtVisionCookie(t).Value, "SCREENSHOT_DIR="+shot)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		str := string(out)
+		if strings.Contains(str, "Executable doesn't exist") || strings.Contains(str, "browserType.launch") {
+			t.Skip(str)
+		}
+		t.Fatalf("browser: %v\n%s", err, str)
 	}
 }
