@@ -311,6 +311,7 @@ func main() {
 	adminSec := h.Auth.RequireAdminSection
 	masterView := h.Auth.RequireMasterView
 	masterWrite := h.Auth.RequireMasterWrite
+	contactView := h.Auth.RequireContactView
 	receiveAS := h.Auth.RequireReceiveAS
 	processAS := h.Auth.RequireProcessAS
 
@@ -335,7 +336,7 @@ func main() {
 	cust.POST("/:id/promote", h.Customer.Promote, masterWrite)
 	cust.POST("/:id/merge", h.Customer.Merge, masterWrite)
 	cust.GET("/:id/tab/assets", h.Customer.TabAssets)
-	cust.GET("/:id/tab/contacts", h.Customer.TabContacts)
+	cust.GET("/:id/tab/contacts", h.Customer.TabContacts, contactView)
 	cust.GET("/:id/tab/as", h.Customer.TabAS)
 
 	// 공간 관리 — 리스트·통계·엑셀은 master.view, 편집은 master.edit (§50.10.1 · §53.4.1)
@@ -359,20 +360,20 @@ func main() {
 	api.GET("/floors/:building_id", h.Space.APIFloors)
 	api.GET("/rooms/:floor_id", h.Space.APIRooms)
 	api.GET("/assets/:customer_id", h.Asset.APIAssetsByCustomer)
-	api.GET("/contacts/:customer_id", h.Contact.APIContactsByCustomer)
+	api.GET("/contacts/:customer_id", h.Contact.APIContactsByCustomer, contactView)
 	api.GET("/as/history/:customer_id", h.AS.APIHistory)
 	api.GET("/as/open/:customer_id", h.AS.APIOpenByCustomer)
 	api.GET("/as/asset-history/:asset_id", h.AS.APIAssetHistory)
 
 	contact := g.Group("/contacts")
-	contact.GET("", h.Contact.List, adminOnly)
+	contact.GET("", h.Contact.List, contactView)
 	contact.GET("/new", h.Contact.New, masterWrite)
 	contact.POST("", h.Contact.Create, masterWrite)
-	contact.GET("/:id", h.Contact.Show)
+	contact.GET("/:id", h.Contact.Show, contactView)
 	contact.GET("/:id/edit", h.Contact.Edit, masterWrite)
 	contact.POST("/:id/update", h.Contact.Update, masterWrite)
 
-	g.GET("/contact-history", h.ContactHistory.List, adminOnly)
+	g.GET("/contact-history", h.ContactHistory.List, contactView)
 	g.POST("/contact-history", h.ContactHistory.Create, masterWrite)
 
 	asset := g.Group("/assets")

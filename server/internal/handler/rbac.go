@@ -387,6 +387,41 @@ func canViewMaster(c echo.Context) bool {
 	return hasPerm(c, model.PermMasterView)
 }
 
+// contactViewAllowed 담당자 관리·이력 조회 가능 여부. 메뉴(nav_menu.go)와 라우트가 같은 함수를 쓴다. 95-260
+// C-Level 은 항상 불가. 관리자·조직관리자는 가능. 그 외는 기준정보 조회/수정 권한(저장값 또는 역할 기본값).
+func contactViewAllowed(role string, perms []string) bool {
+	switch role {
+	case model.RoleCLevel:
+		return false
+	case model.RoleVisionAdmin, model.RoleOrgAdmin, model.RoleAdmin:
+		return true
+	}
+	for _, k := range []string{model.PermMasterView, model.PermMasterEdit, model.PermMasterWrite} {
+		if model.HasPermission(perms, k) {
+			return true
+		}
+	}
+	if len(perms) > 0 {
+		return false
+	}
+	a := model.PermAccess(role, model.PermMasterView)
+	return a == model.AccessFull || a == model.AccessOwn || a == model.AccessView
+}
+
+func canViewContacts(c echo.Context) bool {
+	return contactViewAllowed(currentRole(c), currentPerms(c))
+}
+
+// RequireContactView 담당자 관리·이력·상세·검색 API. adminOnly(코드 수정 권한)를 대신한다. 95-260
+func (h *AuthHandler) RequireContactView(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		if !canViewContacts(c) {
+			return h.forbidden(c)
+		}
+		return next(c)
+	}
+}
+
 func canWriteMaster(c echo.Context) bool {
 	if isReadOnly(c) {
 		return false

@@ -105,6 +105,8 @@ func (c MenuCtx) visMasterView() bool {
 	return c.isAdmin() || c.isObserver() || c.isOffice() || c.isTech() || c.isSales() || c.isTester() ||
 		c.has(model.PermMasterView, model.PermMasterEdit, model.PermMasterWrite)
 }
+// visContacts 담당자관리·담당자이력. 라우트(RequireContactView)와 같은 함수. 95-260
+func (c MenuCtx) visContacts() bool { return contactViewAllowed(c.Role, c.Perms) }
 func (c MenuCtx) visMasterEdit() bool {
 	return c.isAdmin() || c.isObserver() || c.isOffice() || c.isTech() || c.isSales() || c.isTester() ||
 		c.has(model.PermMasterEdit, model.PermMasterWrite)
@@ -212,8 +214,8 @@ func navDefinition() []navDefGroup {
 				{ID: "mnt", Label: "정기점검", Href: "/maintenance", Active: []string{NavMaintenance}, Show: func(c MenuCtx) bool { return c.visMnt() }},
 				{ID: "customers", Label: "고객현황", Href: "/customers", Active: []string{NavCustomers}, Show: role},
 				{ID: "assets", Label: "설치자산", Href: "/assets", Active: []string{NavAssets}, Show: role},
-				{ID: "contacts", Label: "담당자관리", Href: "/contacts", Active: []string{NavContacts}, Show: func(c MenuCtx) bool { return c.visMasterView() }, More: true},
-				{ID: "contact_history", Label: "담당자이력", Href: "/contact-history", Active: []string{NavContactHistory}, Show: func(c MenuCtx) bool { return c.visMasterView() }, More: true},
+				{ID: "contacts", Label: "담당자관리", Href: "/contacts", Active: []string{NavContacts}, Show: func(c MenuCtx) bool { return c.visContacts() }, More: true},
+				{ID: "contact_history", Label: "담당자이력", Href: "/contact-history", Active: []string{NavContactHistory}, Show: func(c MenuCtx) bool { return c.visContacts() }, More: true},
 				{ID: "spaces", Label: "공간관리", Href: "/spaces", Active: []string{NavSpaces}, Show: func(c MenuCtx) bool { return c.visMasterView() }, More: true},
 				{ID: "relations", Label: "수행관계", Href: "/relations", Active: []string{NavRelations}, Show: func(c MenuCtx) bool { return c.visMasterEdit() }, More: true},
 				{ID: "mnt_sites", Label: "점검 사이트 설정", Href: "/maintenance/sites", Active: []string{NavMaintenanceSites}, Show: func(c MenuCtx) bool { return c.visMntSetup() }, More: true},
