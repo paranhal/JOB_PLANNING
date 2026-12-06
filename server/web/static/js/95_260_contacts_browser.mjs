@@ -4,8 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
 const base = process.env.BASE_URL, tech = process.env.TECH_COOKIE, vis = process.env.VISION_COOKIE;
+const accounts = [['tech', tech], ['sales', process.env.SALES_COOKIE], ['support', process.env.SUPPORT_COOKIE]];
 const shotDir = process.env.SCREENSHOT_DIR || '.';
-if (!base || !tech || !vis) { console.error('env'); process.exit(1); }
+if (!base || !tech || !vis || !process.env.SALES_COOKIE || !process.env.SUPPORT_COOKIE) { console.error('env'); process.exit(1); }
 async function launch() {
   const { chromium } = require('playwright'); let last = null;
   for (const extra of [{ channel: 'chrome' }, {}]) { try { return await chromium.launch(Object.assign({ headless: true }, extra)); } catch (e) { last = e; } }
@@ -26,7 +27,8 @@ async function ctxFor(cookie, vp) {
   return { context, page };
 }
 for (const [label, vp] of [['1280', { width: 1280, height: 900 }], ['390', { width: 390, height: 844 }]]) {
-  const { context, page } = await ctxFor(tech, vp);
+  for (const [who, cookie] of accounts) {
+  const { context, page } = await ctxFor(cookie, vp);
   for (const [name, url, head] of [['contacts', '/contacts', '담당자 관리'], ['history', '/contact-history', '담당자']]) {
     const r = await page.goto(base + url, { waitUntil: 'networkidle' });
     ok(r.status() === 200, name + ' 상태', [r.status(), r.url()]);
@@ -34,9 +36,10 @@ for (const [label, vp] of [['1280', { width: 1280, height: 900 }], ['390', { wid
     ok(!body.includes('권한이 없습니다'), name + ' 권한 오류 문구');
     ok(body.includes(head), name + ' 제목', head);
     ok(await noOverflow(page), name + ' 가로 넘침 ' + label);
-    await page.screenshot({ path: path.join(shotDir, `tech-${name}-${label}.png`), fullPage: true });
+    await page.screenshot({ path: path.join(shotDir, `${who}-${name}-${label}.png`), fullPage: true });
   }
   await context.close();
+  }
 }
 {
   const { context, page } = await ctxFor(vis, { width: 1280, height: 900 });

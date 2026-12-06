@@ -23,6 +23,7 @@ import (
 // 95-260: 담당자 관리·이력은 adminOnly(코드 수정 권한)가 아니라 기준정보 권한으로 연다.
 
 type contactsAccessServer struct {
+	db    *sql.DB
 	e     *echo.Echo
 	users map[string]*model.User
 }
@@ -74,9 +75,12 @@ func newContactsAccessServer(t *testing.T) *contactsAccessServer {
 	g.POST("/contact-history", h.ContactHistory.Create, contactCreate)
 	g.GET("/api/contacts/:customer_id", h.Contact.APIContactsByCustomer, contactView)
 	g.GET("/admin/users", h.Auth.UserList, h.Auth.RequireAdminMW)
+	g.POST("/contacts", h.Contact.Create, contactCreate)
+	g.POST("/contacts/:id/update", h.Contact.Update, contactEdit)
+	g.GET("/customers/:id/tab/contacts", h.Customer.TabContacts, contactView)
 	g.GET("/admin/permissions", h.Auth.PermissionsPage, h.Auth.RequireVisionOnly)
 	g.POST("/admin/permissions/save", h.Auth.PermissionsSave, h.Auth.RequireVisionOnly)
-	return &contactsAccessServer{e: e, users: us}
+	return &contactsAccessServer{db: db, e: e, users: us}
 }
 
 func TestContactsAccessMatrix95_260(t *testing.T) {
@@ -324,7 +328,8 @@ func TestContactsBrowser95_260(t *testing.T) {
 	cmd := exec.Command("node", "95_260_contacts_browser.mjs")
 	cmd.Dir = filepath.Join(findTemplateRoot(t), "..", "static", "js")
 	cmd.Env = append(os.Environ(), "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1", "BASE_URL="+srv.URL,
-		"TECH_COOKIE="+jwtCookieUser(t, s.users["tech"]).Value, "VISION_COOKIE="+jwtVisionCookie(t).Value, "SCREENSHOT_DIR="+shot)
+		"TECH_COOKIE="+jwtCookieUser(t, s.users["tech"]).Value,
+		"SALES_COOKIE="+jwtCookieUser(t, s.users["sales"]).Value, "SUPPORT_COOKIE="+jwtCookieUser(t, s.users["support"]).Value, "VISION_COOKIE="+jwtVisionCookie(t).Value, "SCREENSHOT_DIR="+shot)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		str := string(out)
@@ -332,5 +337,71 @@ func TestContactsBrowser95_260(t *testing.T) {
 			t.Skip(str)
 		}
 		t.Fatalf("browser: %v\n%s", err, str)
+	}
+}
+
+// 담당자 등록·수정·이력 등록이 기술·영업·행정(지원)으로 실제 저장되고, 옵저버·C-Level 은 저장되지 않는다. 고객 상세 담당자 탭도 확인.
+func TestContactSaveByRole95_260(t *testing.T) {
+	s := newContactsAccessServer(t)
+	if _, err := s.db.Exec(`INSERT INTO customers (customer_id, org_name, official_name, is_active, org_id) VALUES ('C260','시험기관','시험기관',1,'O01')`); err != nil {
+		t.Fatal(err)
+	}
+	post := func(key, path string, f url.Values) int {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(f.Encode()))
+		req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationForm)
+		req.AddCookie(jwtCookieUser(t, s.users[key]))
+		s.e.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	count := func(name string) int {
+		var n int
+		_ = s.db.QueryRow(`SELECT COUNT(*) FROM contacts WHERE full_name=?`, name).Scan(&n)
+		return n
+	}
+	for _, key := range []string{"tech", "sales", "support"} {
+		name := "담당자_" + key
+		if c := post(key, "/contacts", url.Values{"customer_id": {"C260"}, "full_name": {name}, "status": {"active"}}); c != http.StatusSeeOther {
+			t.Errorf("%s 등록 %d", key, c)
+		}
+		if count(name) != 1 {
+			t.Fatalf("%s 담당자가 저장되지 않았다", key)
+		}
+		var id string
+		_ = s.db.QueryRow(`SELECT contact_id FROM contacts WHERE full_name=?`, name).Scan(&id)
+		if c := post(key, "/contacts/"+id+"/update", url.Values{"customer_id": {"C260"}, "full_name": {name + "수정"}, "status": {"active"}}); c != http.StatusSeeOther {
+			t.Errorf("%s 수정 %d", key, c)
+		}
+		if count(name+"수정") != 1 {
+			t.Errorf("%s 수정이 저장되지 않았다", key)
+		}
+		if c := doGetWith(t, s.e, "/customers/C260/tab/contacts", jwtCookieUser(t, s.users[key])).Code; c != 200 {
+			t.Errorf("%s 고객 상세 담당자 탭 %d", key, c)
+		}
+	}
+	for _, key := range []string{"observer", "clevel"} {
+		name := "막힘_" + key
+		post(key, "/contacts", url.Values{"customer_id": {"C260"}, "full_name": {name}})
+		if count(name) != 0 {
+			t.Errorf("%s 가 담당자를 저장했다", key)
+		}
+	}
+	if c := doGetWith(t, s.e, "/customers/C260/tab/contacts", jwtCookieUser(t, s.users["clevel"])).Code; c != 403 {
+		t.Errorf("C-Level 담당자 탭 %d want 403", c)
+	}
+}
+
+// 개별 사용자 권한 화면(auth/users.html)에도 담당자 항목이 나온다.
+func TestContactPermInUserDrawer95_260(t *testing.T) {
+	s := newContactsAccessServer(t)
+	rec := doGetWith(t, s.e, "/admin/users", jwtVisionCookie(t))
+	if rec.Code != 200 {
+		t.Fatalf("/admin/users %d", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, k := range []string{"contact.view", "contact.create", "contact.edit"} {
+		if !strings.Contains(body, k) {
+			t.Errorf("사용자 권한 화면에 %s 가 없다", k)
+		}
 	}
 }
