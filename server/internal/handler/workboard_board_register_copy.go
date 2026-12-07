@@ -56,6 +56,7 @@ func (h *WorkboardHandler) attachCopiedRegisterTimetable(c echo.Context, data ma
 	}
 	leaveMap := leaveBadgesByDate(leaveItems, currentUserID(c))
 	decorateRegisterDayColumns(dayCols, today, holi)
+	h.stampRegisterPartialDays(dayCols)
 	var dayLeaveNames []string
 	leaveHit := map[string]bool{}
 	for _, b := range leaveMap[dateStr] {

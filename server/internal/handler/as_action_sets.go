@@ -276,6 +276,7 @@ func (h *ASHandler) SaveActionSet(c echo.Context) error {
 			return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
 		}
 	}
+	h.syncASPlannedDailyTask(id) // 95-262 #11: 조치 시각을 일정표에 반영
 	got, _ := h.asInScope(c, id)
 	if got != nil && got.Status != beforeStatus {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "상태가 바뀌었습니다"})

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"log"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -343,6 +344,7 @@ func (h *WorkboardHandler) Register(c echo.Context) error {
 	decorateRegisterColumns(period.Columns, today, holi)
 	attachColumnLeaves(period.Columns, leaveMap)
 	decorateRegisterDayColumns(dayCols, today, holi)
+	h.stampRegisterPartialDays(dayCols)
 	var dayLeaveNames []string
 	leaveHit := map[string]bool{}
 	for _, b := range leaveMap[dateStr] {
@@ -2277,6 +2279,11 @@ func (h *WorkboardHandler) CreateTask(c echo.Context) error {
 	if !sel.Empty() {
 		_ = h.saveSelectionOnTask(t.TaskID, sel)
 	}
+	if !split { // 95-262 #3: 그룹 업무는 구성원별 카드
+		if err := h.repo.SyncGroupMemberTasks(t); err != nil {
+			log.Printf("그룹 구성원 업무 생성 실패 %s: %v", t.TaskID, err)
+		}
+	}
 	if !split && (t.WorkType == model.WBWorkAdmin || t.WorkType == model.WBWorkSupport) {
 		_ = c.Request().ParseForm()
 		siteIDs := c.Request().Form["site_id"]
@@ -2669,7 +2676,9 @@ func (h *WorkboardHandler) UpdateTask(c echo.Context) error {
 		}
 		return c.Redirect(http.StatusSeeOther, loc)
 	}
-	if t.StartTime != "" {
+	// 95-262 #9: 겹침 안내는 일정(날짜·시각·담당)이 바뀐 저장에서만 한다.
+	// 완료·조치 내용만 저장할 때 같은 시간대 다른 업무가 있다고 막으면 3건 이상 겹친 업무를 끝낼 수 없다.
+	if t.StartTime != "" && scheduleChangedForOverlap(existing, t, occupancyNames(t.Assignee, supports), prevNames) {
 		if err := h.rejectIfOverlap(c, t.WorkDate, t.StartTime, t.EndTime, t.TaskID, occupancyNames(t.Assignee, supports)); err != nil {
 			return overlapDone(err)
 		}
@@ -2702,6 +2711,15 @@ func (h *WorkboardHandler) UpdateTask(c echo.Context) error {
 	}
 	if err := validateActivityKindForm(c); err != nil {
 		return err
+	}
+	// 95-262 #5: 여러 날 업무를 당일에 완료로 저장하면 이후 일정까지 완료가 되므로 선택을 받는다.
+	if t.Status == model.WBTaskComplete && existing.Status != model.WBTaskComplete && !registerScope {
+		if proceed, err := h.multiDayCompleteGate(c, existing.TaskID, time.Now().Format(dateLayout)); !proceed {
+			return err
+		}
+		if cur, _ := h.repo.GetTask(existing.TaskID); cur != nil {
+			t.DueDate = cur.DueDate // 「전체 완료」로 줄어든 종료일을 저장값에 반영
+		}
 	}
 	if err := h.repo.UpdateTask(t); err != nil {
 		return err
@@ -2790,6 +2808,9 @@ func (h *WorkboardHandler) UpdateTask(c echo.Context) error {
 		if err := h.saveSupportMembers(c, t.TaskID, t.Assignee); err != nil {
 			return err
 		}
+	}
+	if err := h.repo.SyncGroupMemberTasks(t); err != nil { // 95-262 #3: 그룹 구성원별 업무 맞춤
+		log.Printf("그룹 구성원 업무 맞춤 실패 %s: %v", t.TaskID, err)
 	}
 	if adminGTD && !registerScope {
 		h.addActionSaveActivity(existing, t, c)
@@ -3443,4 +3464,28 @@ func (h *WorkboardHandler) fillCategoryMarks(tasks []model.WorkTask) {
 			tasks[i].NeedCategory = true
 		}
 	}
+}
+
+// scheduleChangedForOverlap 저장 전후로 날짜·시각·점유 담당자가 달라졌는지. 95-262 #9
+func scheduleChangedForOverlap(before, after *model.WorkTask, afterNames, beforeNames []string) bool {
+	if before == nil || after == nil {
+		return true
+	}
+	if strings.TrimSpace(before.WorkDate) != strings.TrimSpace(after.WorkDate) ||
+		strings.TrimSpace(before.StartTime) != strings.TrimSpace(after.StartTime) ||
+		strings.TrimSpace(before.EndTime) != strings.TrimSpace(after.EndTime) {
+		return true
+	}
+	seen := map[string]bool{}
+	for _, n := range beforeNames {
+		if n = strings.TrimSpace(n); n != "" {
+			seen[n] = true
+		}
+	}
+	for _, n := range afterNames {
+		if n = strings.TrimSpace(n); n != "" && !seen[n] {
+			return true
+		}
+	}
+	return false
 }

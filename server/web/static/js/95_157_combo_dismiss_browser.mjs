@@ -38,10 +38,15 @@ async function loginPage(browser, viewport) {
     { name: 'token', value: cookie, url: base },
     { name: 'token', value: cookie, domain: u.hostname, path: '/' },
   ]);
-  return context.newPage();
+  const pg = await context.newPage();
+  // 95-262 #10: 작성 중 닫기에는 확인창이 뜬다. 이 시험은 닫는 동작 자체를 보므로 확인을 누른다.
+  pg.on('dialog', (d) => d.accept());
+  return pg;
 }
 
 async function openAdminForm(page) {
+  // 95-262 #10: 앞 장면에서 입력하다 둔 내용이 임시 보관돼 있으면 모달이 그 내용으로 바로 열린다. 이 시험은 빈 폼에서 시작한다.
+  await page.evaluate(() => { try { sessionStorage.clear(); } catch (e) {} });
   await page.locator('button[data-new-work]').click();
   const dlg = page.locator('[data-new-work-dialog]').filter({ visible: true });
   await dlg.waitFor({ timeout: 10000 });

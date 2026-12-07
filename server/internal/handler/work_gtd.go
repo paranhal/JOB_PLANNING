@@ -550,6 +550,8 @@ func gtdFlashMsg(err, n string) string {
 		return "실행 작업에는 하위 업무를 달 수 없습니다."
 	case "sub_parent":
 		return "상위 업무를 확인할 수 없습니다."
+	case "multi_day_choice":
+		return "여러 날 업무입니다. 아래 진행률에서 「오늘까지만 완료」 또는 「전체 완료(이후 일정 제외)」를 선택하세요."
 	case "has_subtasks":
 		if strings.TrimSpace(n) == "" {
 			n = "0"

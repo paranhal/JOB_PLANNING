@@ -82,8 +82,8 @@
       <p class="block text-sm font-medium text-ink mb-1">연결 대상 <span class="text-danger">*</span></p>
       <div class="flex flex-wrap items-center gap-4 text-sm mb-2">
         <label class="inline-flex items-center gap-1"><input type="radio" name="link_target" value="project" x-model="lt" :disabled="!(workType === 'admin' || workType === 'support')"> 사업</label>
-        <label class="inline-flex items-center gap-1" x-show="workType === 'admin'"><input type="radio" name="link_target" value="category" x-model="lt" :disabled="!(workType === 'admin')"> 업무 구분</label>
-        <label class="inline-flex items-center gap-1" x-show="workType === 'admin'"><input type="radio" name="link_target" value="later" x-model="lt" :disabled="!(workType === 'admin')"> 나중에 지정</label>
+        <label class="inline-flex items-center gap-1" x-show="workType === 'admin' || workType === 'support'"><input type="radio" name="link_target" value="category" x-model="lt" :disabled="!(workType === 'admin' || workType === 'support')"> 업무 구분</label>
+        <label class="inline-flex items-center gap-1" x-show="workType === 'admin' || workType === 'support'"><input type="radio" name="link_target" value="later" x-model="lt" :disabled="!(workType === 'admin' || workType === 'support')"> 나중에 지정</label>
       </div>
     </div>
     <fieldset x-show="lt === 'project' || !(workType === 'admin' || workType === 'support')" :disabled="(workType === 'admin' || workType === 'support') && lt !== 'project'">

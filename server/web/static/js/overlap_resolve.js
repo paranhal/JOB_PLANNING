@@ -244,7 +244,14 @@
       credentials: 'same-origin',
       headers: { 'Accept': 'application/json', 'X-Requested-With': 'fetch' }
     }).then(function (r) {
-      if (r.redirected && r.url) { window.location.assign(r.url); return true; }
+      if (r.redirected && r.url) {
+        // 95-262: 오류로 되돌아온 주소면 화면을 옮기지 않고 안내만 한다(입력값 유지).
+        var errCode = '';
+        try { errCode = new URL(r.url, location.href).searchParams.get('err') || ''; } catch (x) {}
+        if (errCode) { showModalError(window.NWGuard ? NWGuard.errorMessage(errCode) : errCode); return false; }
+        if (window.NWGuard) NWGuard.clearDraft();
+        window.location.assign(r.url); return true;
+      }
       if (r.status === 409) {
         return r.json().then(function (j) { window.showOverlapResolve(pendingForm, j); return true; })
           .catch(function () { showModalError('시간이 겹칩니다'); return false; });
@@ -252,11 +259,13 @@
       if (r.ok) {
         return r.json().then(function (j) {
           if (j && j.cancelled) { hideOverlay(false); flash('취소했습니다'); return true; }
+          if (window.NWGuard) NWGuard.clearDraft();
           if (j && j.redirect) { window.location.assign(j.redirect); return true; }
           var dest = fd.get('redirect') || fd.get('back') || window.location.href;
           window.location.assign(dest);
           return true;
         }).catch(function () {
+          if (window.NWGuard) NWGuard.clearDraft();
           var dest = fd.get('redirect') || fd.get('back') || window.location.href;
           window.location.assign(dest);
           return true;
@@ -335,9 +344,22 @@
     }
   }, true);
 
+  // 95-262: 새 업무 등록 모달에서 저장이 성공하면 임시 보관본을 지운다.
+  function clearNewWorkDraft() { if (window.NWGuard) NWGuard.clearDraft(); }
+
   window.handleKeepModalResponse = function (r, form, fd) {
     if (!r) { flash('저장하지 못했습니다'); return Promise.resolve(false); }
-    if (r.redirected && r.url) { window.location.assign(r.url); return Promise.resolve(true); }
+    if (r.redirected && r.url) {
+      // 95-262 #12 ③: 오류 주소로 되돌아온 저장은 화면을 옮기지 않고 모달 안에 이유를 보이며 입력값을 유지한다.
+      var errCode = '';
+      try { errCode = new URL(r.url, location.href).searchParams.get('err') || ''; } catch (x) {}
+      if (errCode && window.showKeepModalError) {
+        var msg = window.NWGuard ? NWGuard.errorMessage(errCode) : errCode;
+        if (window.showKeepModalError(form, msg)) return Promise.resolve(false);
+      }
+      if (!errCode) clearNewWorkDraft();
+      window.location.assign(r.url); return Promise.resolve(true);
+    }
     if (r.status === 409) {
       return r.json().then(function (j) {
         if (j && (j.conflicts || j.error === 'overlap')) {
@@ -354,18 +376,22 @@
     if (r.ok) {
       return r.json().then(function (j) {
         if (j && j.cancelled) { flash('취소했습니다'); return true; }
+        clearNewWorkDraft();
         if (j && j.redirect) { window.location.assign(j.redirect); return true; }
         var dest = (fd && fd.get) ? (fd.get('redirect') || fd.get('back')) : null;
         window.location.assign(dest || window.location.href);
         return true;
       }).catch(function () {
+        clearNewWorkDraft();
         var dest = (fd && fd.get) ? (fd.get('redirect') || fd.get('back')) : null;
         window.location.assign(dest || window.location.href);
         return true;
       });
     }
     return r.json().then(function (j) {
-      flash((j && j.message) ? j.message : '저장하지 못했습니다');
+      var m = (j && j.message) ? j.message : '저장하지 못했습니다';
+      if (window.showKeepModalError && window.showKeepModalError(form, m)) return false;
+      flash(m);
       return false;
     }).catch(function () {
       flash('저장하지 못했습니다');

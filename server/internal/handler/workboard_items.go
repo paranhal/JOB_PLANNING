@@ -107,6 +107,7 @@ func attachWorkItemView(data map[string]interface{}, h *WorkboardHandler, t *mod
 
 func stampBoardItemKinds(h *WorkboardHandler, items []boardItem) {
 	defer stampBoardAssigneeOrg(h, items)
+	stampPartialDays(h, items)
 	if h == nil || h.repo == nil || len(items) == 0 {
 		return
 	}

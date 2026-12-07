@@ -193,6 +193,9 @@ func stampKanbanExtras(h *WorkboardHandler, cols map[string][]boardItem) {
 		}
 	}
 	follows, _ := h.repo.ListPartialFollowupsByParents(ids)
+	for _, list := range cols {
+		stampPartialDays(h, list) // 95-262 #6
+	}
 	for col, list := range cols {
 		for i := range list {
 			id := strings.TrimSpace(list[i].Task.TaskID)
@@ -381,6 +384,11 @@ func (h *WorkboardHandler) boardKanbanComplete(c echo.Context, key, from, date, 
 	}
 	if note == "" {
 		return c.Redirect(http.StatusSeeOther, redirectBack(c, "err=kanban_complete"))
+	}
+	if t != nil {
+		if proceed, err := h.multiDayCompleteGate(c, t.TaskID, date); !proceed {
+			return err
+		}
 	}
 	err := service.ApplyKanbanMove(handlerKanbanOps{h: h, c: c}, service.KanbanMove{
 		Key: key, From: service.BoardKanbanToBucket(from), To: model.WorkBucketCompletedToday,

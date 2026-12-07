@@ -89,9 +89,9 @@ func applyActivityKindForm(c echo.Context, repo *repository.WBRepo, tasks ...*mo
 		}
 		want := kind
 		switch t.WorkType {
-		case model.WBWorkAdmin, model.WBWorkSales, model.WBWorkProjectWork, model.WBWorkAS, model.WBWorkMaintenance:
+		case model.WBWorkAdmin, model.WBWorkSupport, model.WBWorkSales, model.WBWorkProjectWork, model.WBWorkAS, model.WBWorkMaintenance:
 		default:
-			want = "" // 지원업무 등은 사업에 속하므로 업무 구분을 두지 않는다
+			want = "" // 95-262: 지원업무도 업무 구분을 둘 수 있다
 		}
 		if strings.TrimSpace(t.ProjectID) != "" {
 			want = "" // 사업이 있으면 사업이 우선이고 구분은 비운다

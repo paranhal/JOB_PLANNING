@@ -10,7 +10,9 @@
 {{if .CanWrite}}
 <template x-teleport="body">
 <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/55" x-show="newWorkOpen" x-cloak
-     @keydown.escape.window="if (newWorkOpen) closeNewWork()" @click.self="closeNewWork()"
+     @keydown.escape.window.capture="nwOnEsc($event)"
+     @mousedown="nwBackdropDown = ($event.target === $el)"
+     @click.self="if (nwBackdropDown) tryCloseNewWork(); nwBackdropDown = false"
      role="dialog" aria-modal="true" aria-labelledby="nw-title" data-new-work-dialog>
   <div class="flex max-h-[92vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[22px] bg-surface shadow-pop"
        :class="'max-w-[760px]'">
@@ -19,7 +21,7 @@
         <p class="text-[11px] font-extrabold tracking-[0.12em] text-success">NEW WORK</p>
         <h2 id="nw-title" class="mt-0.5 text-[22px] font-bold text-ink">새 업무 등록</h2>
       </div>
-      <button type="button" class="text-[26px] leading-none text-ink-muted" @click="closeNewWork()" aria-label="닫기">×</button>
+      <button type="button" class="text-[26px] leading-none text-ink-muted" @click="tryCloseNewWork()" aria-label="닫기" data-nw-close>×</button>
     </div>
     <div class="flex flex-wrap items-center justify-center gap-3 border-y border-line bg-canvas px-4 py-4">
       <div class="flex items-center gap-2 text-[12.5px] font-bold" :class="newWorkStep===1 ? 'text-success' : 'text-ink-subtle'">
@@ -60,11 +62,18 @@
           <p>폼을 불러오지 못했습니다. 다시 시도</p>
           <button type="button" class="mt-2 rounded-lg border border-line px-3 py-1.5 text-ui" @click="goNext()">다시 시도</button>
         </div>
+        <div class="mx-auto w-full max-w-3xl px-5 pt-4" x-show="nwDraftNote" x-cloak data-nw-draft-note>
+          <p class="rounded-control bg-warning-soft px-3 py-2 text-ui-sm text-ink">작성 중이던 내용을 복원했습니다.
+            <button type="button" class="ml-2 font-semibold text-brand" @click="nwDiscardDraft()">지우고 새로 작성</button></p>
+        </div>
+        <div class="sticky top-0 z-10 mx-auto w-full max-w-3xl bg-surface px-5 pb-1 pt-4" x-show="nwInlineError" x-cloak role="alert" data-nw-inline-error>
+          <p class="rounded-control bg-danger-soft px-3 py-2 text-ui-sm font-semibold text-danger" x-text="nwInlineError"></p>
+        </div>
         <div id="new-work-form-slot" class="mx-auto w-full max-w-3xl"></div>
       </div>
     </div>
     <div class="flex items-center justify-between border-t border-line px-7 py-4" x-show="newWorkStep===1">
-      <button type="button" class="font-semibold text-ink-muted" @click="closeNewWork()">취소</button>
+      <button type="button" class="font-semibold text-ink-muted" @click="tryCloseNewWork()">취소</button>
       <button type="button" class="inline-flex h-11 items-center rounded-[10px] bg-success px-[22px] font-semibold text-primary-fg" @click="goNext()">다음 단계 ›</button>
     </div>
   </div>
@@ -88,6 +97,13 @@ function boardNewWork() {
     newWorkLoading: false,
     newWorkError: false,
     lastFocus: null,
+    nwBackdropDown: false,
+    nwBaseline: null,
+    nwInlineError: '',
+    nwDraftNote: false,
+    nwSubmitting: false,
+    _nwDraft: null,
+    _nwT: null,
     bindKindWatch() {
       if (this._nwWatchBound || !this.$watch) return;
       this._nwWatchBound = true;
@@ -99,6 +115,13 @@ function boardNewWork() {
     },
     init() {
       this.bindKindWatch();
+      // 95-262 #12 ③: 저장 실패(오류 주소로 되돌아옴)를 keep_modal 응답 처리에서 모달 안에 보인다. 이 모달의 폼만 대상.
+      var selfNw = this;
+      window.showKeepModalError = function (form, msg) {
+        if (!form || !form.closest || !form.closest('#new-work-form-slot') || !selfNw.newWorkOpen) return false;
+        selfNw.nwShowError(msg);
+        return true;
+      };
       {{if .CanWrite}}this.maybeOpenNewFromQuery();{{end}}
     },
     maybeOpenNewFromQuery() {
@@ -107,7 +130,7 @@ function boardNewWork() {
       var kind = q.get('kind') || '';
       var projectId = q.get('project_id') || '';
       var allowed = { as: 1, maintenance: 1, project_work: 1, admin: 1, sales: 1 };
-      this.openNewWork();
+      this.openNewWork({ noDraft: true });
       if (allowed[kind]) {
         this.newWorkKind = kind;
         this.goNext(projectId);
@@ -142,7 +165,72 @@ function boardNewWork() {
       this.preAssigneeIds = {{if .AssigneeSeed}}{{toJSON .AssigneeSeed.IDs}}{{else if .UserID}}[{{toJSON .UserID}}]{{else}}[]{{end}};
       this.liveHostId = (opts && opts.hostId) ? String(opts.hostId) : '';
       this.newWorkError = false;
+      this.nwInlineError = '';
+      this.nwDraftNote = false;
+      this.nwBaseline = null;
+      this._nwDraft = null;
       this.$nextTick(() => { this.syncNewWorkDialog(); this.focusKind(); });
+      // 95-262 #10: 사라졌던 입력 내용이 있으면 이어서 쓰게 한다(sessionStorage, 실패해도 등록은 그대로).
+      var d = (opts && opts.noDraft) || !window.NWGuard ? null : NWGuard.loadDraft();
+      if (d) {
+        this.newWorkKind = d.kind;
+        this._nwDraft = d;
+        this.$nextTick(() => this.goNext());
+      }
+    },
+    // 95-262 #10: 닫기는 한 곳으로 모은다. 입력 내용이 있으면 확인하고, 확인하면 임시 보관본도 지운다.
+    tryCloseNewWork() {
+      if (window.__asLookupMissingOpen) return;
+      var slot = document.getElementById('new-work-form-slot');
+      if (this.newWorkStep === 2 && window.NWGuard && NWGuard.isDirty(slot, this.nwBaseline)) {
+        if (!window.confirm('작성 중인 내용이 사라집니다. 닫을까요?')) return;
+      }
+      if (window.NWGuard) NWGuard.clearDraft();
+      this.closeNewWork();
+    },
+    // Esc: 열린 콤보·담당자 선택 등이 있으면 그것만 닫히게 두고(모달은 유지), 겹침 안내가 열려 있어도 모달은 유지한다.
+    nwOnEsc(e) {
+      if (!this.newWorkOpen) return;
+      var ov = document.getElementById('overlap-resolve');
+      if (ov && !ov.hidden && !ov.classList.contains('hidden')) return;
+      var dlg = document.querySelector('[data-new-work-dialog]');
+      if (window.NWGuard && NWGuard.popupOpen(dlg)) return;
+      this.tryCloseNewWork();
+    },
+    nwShowError(msg) {
+      this.nwInlineError = msg || '';
+      if (msg) this.$nextTick(() => {
+        var el = document.querySelector('[data-nw-inline-error]');
+        if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+      });
+    },
+    nwDiscardDraft() {
+      if (window.NWGuard) NWGuard.clearDraft();
+      this.nwDraftNote = false;
+      this.nwInlineError = '';
+      this.goNext();
+    },
+    // 폼이 그려진 뒤: 기준값을 잡고(복원 전), 임시 보관본이 있으면 채운다. 입력할 때마다 보관한다.
+    nwArmGuard(slot) {
+      if (!slot || !window.NWGuard) return;
+      var self = this;
+      this.nwBaseline = null;
+      if (!slot._nwBound) {
+        slot._nwBound = true;
+        var h = function () {
+          clearTimeout(self._nwT);
+          self._nwT = setTimeout(function () { NWGuard.saveDraft(self.newWorkKind, slot, self.nwBaseline); }, 300);
+        };
+        slot.addEventListener('input', h);
+        slot.addEventListener('change', h);
+      }
+      var draft = this._nwDraft;
+      this._nwDraft = null;
+      setTimeout(function () {
+        if (!self.newWorkOpen) return;
+        self.nwBaseline = NWGuard.serialize(slot);
+        if (draft) { NWGuard.restore(slot, draft.fields); self.nwDraftNote = true; }
+      }, 400);
     },
     closeNewWork() {
       if (window.__asLookupMissingOpen) return;
@@ -150,6 +238,9 @@ function boardNewWork() {
       this.newWorkOpen = false;
       this.newWorkStep = 1;
       this.dailyKind = '';
+      this.nwBaseline = null;
+      this.nwInlineError = '';
+      this.nwDraftNote = false;
       this.syncNewWorkDialog();
       var btn = this.lastFocus;
       this.$nextTick(() => { if (btn && btn.focus) btn.focus(); });
@@ -204,6 +295,7 @@ function boardNewWork() {
           slot.innerHTML = html;
           if (window.Alpine && Alpine.initTree) Alpine.initTree(slot);
           if (window.bindASRegisterLookup) bindASRegisterLookup({ missingDialog: true });
+          self.nwArmGuard(slot);
           if (self.liveHostId) {
             var form = slot.querySelector('form');
             if (form && !form.querySelector('[name="live_host_id"]')) {
@@ -230,6 +322,7 @@ function boardNewWork() {
 }
 </script>
 <script type="application/json" id="wb-work-groups">{{.WorkGroupsJSON}}</script>
+<script src="/static/js/nw_modal_guard.js?v={{.AssetQuery}}"></script>
 <script src="/static/js/as-register-lookup.js?v={{.AssetQuery}}"></script>
 <script src="/static/js/mnt-quick-register.js?v={{.AssetQuery}}"></script>
 {{end}}

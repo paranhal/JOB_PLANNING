@@ -523,6 +523,7 @@ func (r *WBRepo) DeleteTask(id string) error {
 	if id == "" {
 		return nil
 	}
+	_ = r.deleteGroupMemberTasks(id, nil) // 95-262 #3: 그룹 원 업무를 지우면 끝나지 않은 구성원 업무도 함께
 	for _, q := range []string{
 		`DELETE FROM work_task_item_segments WHERE item_id IN (SELECT item_id FROM work_task_items WHERE task_id=?)`,
 		`DELETE FROM work_task_item_assignees WHERE item_id IN (SELECT item_id FROM work_task_items WHERE task_id=?)`,

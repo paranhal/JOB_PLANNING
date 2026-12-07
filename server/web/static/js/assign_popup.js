@@ -70,7 +70,10 @@
       if (!res.ok) { showErr((res.j && res.j.error) || '처리하지 못했습니다'); if (res.j && /종료/.test(res.j.error || '')) remove(a.id); return; }
       remove(a.id);
       if (action === 'hold') { /* 보류 항목은 업무 화면 「보류」 그룹에 모인다 */ }
-      if (action === 'accept' && typeof window.location !== 'undefined' && /\/workboard\//.test(window.location.pathname)) window.location.reload();
+      // 95-262 #10: 새 업무 등록 창이 열려 있으면 새로 고치지 않는다(작성 중인 입력이 사라진다).
+      var nw = document.querySelector('[data-new-work-dialog]');
+      var nwOpen = !!(nw && window.getComputedStyle(nw).display !== 'none');
+      if (action === 'accept' && !nwOpen && typeof window.location !== 'undefined' && /\/workboard\//.test(window.location.pathname)) window.location.reload();
     });
   }
 

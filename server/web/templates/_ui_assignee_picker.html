@@ -45,7 +45,7 @@
     </template>
   </div>
   <p class="text-[11px] text-ink-subtle mt-1" x-show="!isOrgLayout()">그룹장이 있으면 그룹장이 주담당입니다. 보조 담당은 지원 분을 적을 수 있습니다.</p>
-  <div x-show="open" x-cloak @click.outside="open=false"
+  <div x-show="open" x-cloak @click.outside="open=false" data-popup-panel
        class="absolute z-50 mt-1 w-full min-w-[14rem] max-h-80 overflow-y-auto rounded-card border border-line bg-surface p-2 shadow-pop">
     <input type="search" class="input w-full text-xs mb-2" placeholder="이름 검색" x-model="q" autocomplete="off">
     <div x-show="isOrgLayout()" class="space-y-1.5 mb-2">

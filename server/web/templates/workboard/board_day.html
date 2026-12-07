@@ -167,6 +167,7 @@
               </div>
               {{end}}
               <a href="{{if and $done .Card.ActionHref}}{{.Card.ActionHref}}{{else}}{{.Card.DetailHref}}{{end}}" class="truncate font-semibold text-inherit relative z-[5]" data-bar-open="1" @click.stop>{{.Card.Title}} {{projectMatchPendingBadge .Card.ProjectMatchPending}}</a>
+              {{if .Card.PartialLabel}}<span class="badge-neutral text-[9px]" data-partial-days="{{.Card.PartialDays}}" title="일부 날짜만 완료된 여러 날 업무">{{.Card.PartialLabel}}</span>{{end}}
               {{if and $.CanWrite .Card.TaskID (not .IsSupport)}}
               <form method="post" action="/workboard/unschedule" class="absolute top-0 right-0 z-10" @click.stop>
                 <input type="hidden" name="redirect" value="{{$.ScheduleRedirect}}">

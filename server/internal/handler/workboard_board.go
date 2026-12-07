@@ -130,6 +130,9 @@ type boardItem struct {
 	DupDropN             int
 	DupSkipHint          string
 	Done                 bool
+	PartialDays          int    // 95-262 #6: 일자별 완료 일수
+	PartialTotal         int
+	PartialLabel         string // 「부분완료 n/N일」
 	Tentative            bool
 	TimeMissing          bool
 	CanMove              bool

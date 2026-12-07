@@ -556,6 +556,24 @@ func (r *WBRepo) CompleteMultiDay(taskID, mode, date, actor string) (completed b
 	return false, fmt.Errorf("완료 방식을 선택하세요")
 }
 
+// NeedsMultiDayChoice 여러 날 업무를 date 에 완료하려는데 date 이후 일정이 남아 있는가. 95-262 #5
+func (r *WBRepo) NeedsMultiDayChoice(taskID, date string) bool {
+	work, due, _, _, err := r.taskRange(taskID)
+	if err != nil || work == "" || due == "" || due <= work {
+		return false
+	}
+	return date >= work && date < due
+}
+
+// TrimRangeToDate 이후 일정을 제외한다(종료일을 date 로 줄이고 이후 일자별 진행을 지운다). 완료 처리는 호출한 쪽이 한다.
+func (r *WBRepo) TrimRangeToDate(taskID, date string) error {
+	if _, err := r.db.Exec(`DELETE FROM work_task_day_progress WHERE task_id=? AND work_date>?`, taskID, date); err != nil {
+		return err
+	}
+	_, err := r.db.Exec(`UPDATE work_tasks SET due_date=?, updated_at=datetime('now','localtime') WHERE task_id=?`, date, taskID)
+	return err
+}
+
 // ───────── 연기(대기 업무) ─────────
 
 // DeferTask 업무를 연기한다: 날짜를 비우고 waiting 상태를 유지하며 미정 사유를 「연기(대기)」로 기록한다.

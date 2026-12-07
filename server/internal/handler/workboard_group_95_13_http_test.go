@@ -141,6 +141,9 @@ func TestWorkboardRegisterUsesWorkGroupFourKinds(t *testing.T) {
 		if gid != g.GroupID {
 			continue
 		}
+		if tk.SourceType == model.WBSourceWorkGroup { // 95-262 #3: 구성원별 업무는 원 업무로 센다
+			continue
+		}
 		kinds[tk.WorkType] = true
 		if tk.WorkType == model.WBWorkAdmin {
 			adminID = tk.TaskID
@@ -155,7 +158,10 @@ func TestWorkboardRegisterUsesWorkGroupFourKinds(t *testing.T) {
 				hasOff = true
 			}
 		}
-		if !hasOff {
+		var own int // 95-262 #3: 일반 업무는 구성원이 참여자 대신 자기 업무를 가진다
+		_ = db.QueryRow(`SELECT COUNT(*) FROM work_tasks WHERE source_type=? AND source_id=? AND assignee=?`,
+			model.WBSourceWorkGroup, tk.TaskID, off.FullName).Scan(&own)
+		if !hasOff && own == 0 {
 			t.Fatalf("%s 참여자 없음", tk.TaskID)
 		}
 	}
@@ -235,12 +241,12 @@ func TestWorkboardRegisterUsesWorkGroupFourKinds(t *testing.T) {
 	if refill.Code != http.StatusSeeOther {
 		t.Fatalf("refill %d", refill.Code)
 	}
-	ms2, _ := repo.ListMembers(adminID)
 	foundAdmin := false
-	for _, m := range ms2 {
-		if m.Assignee == "관리자" {
-			foundAdmin = true
-		}
+	var own int // 95-262 #3: 다시 채우면 구성원마다 자기 업무가 생긴다
+	_ = db.QueryRow(`SELECT COUNT(*) FROM work_tasks WHERE source_type=? AND source_id=? AND assignee='관리자'`,
+		model.WBSourceWorkGroup, adminID).Scan(&own)
+	if own > 0 {
+		foundAdmin = true
 	}
 	if !foundAdmin {
 		t.Fatal("다시 채우기 후 구성원 없음")

@@ -210,3 +210,25 @@ func (h *WorkboardHandler) fillProgressPanel(c echo.Context, data map[string]int
 	_ = h.repo.DB().QueryRow(`SELECT COALESCE(deferred_at,'') FROM work_tasks WHERE task_id=?`, t.TaskID).Scan(&deferred)
 	data["TaskDeferred"] = deferred != ""
 }
+
+// multiDayCompleteGate 95-262 #5: 여러 날 업무를 date 에 완료할 때 이후 일정이 남아 있으면 선택을 받는다.
+// complete_scope: today(오늘까지만 완료·업무는 계속) | all(이후 일정 제외하고 업무 완료).
+// handled=true 이면 응답을 이미 냈거나(선택 요청) 업무를 계속 진행 상태로 둔 것이다(today).
+func (h *WorkboardHandler) multiDayCompleteGate(c echo.Context, taskID, date string) (proceed bool, redirect error) {
+	if !h.repo.NeedsMultiDayChoice(taskID, date) {
+		return true, nil
+	}
+	switch strings.TrimSpace(c.FormValue("complete_scope")) {
+	case "all":
+		if err := h.repo.TrimRangeToDate(taskID, date); err != nil {
+			return false, err
+		}
+		return true, nil
+	case "today":
+		if _, err := h.repo.CompleteMultiDay(taskID, "today", date, currentUserID(c)); err != nil {
+			return false, err
+		}
+		return false, c.Redirect(http.StatusSeeOther, safeWorkboardRedirect(c.FormValue("redirect"), "/workboard/tasks/"+url.PathEscape(taskID))+"?ok=progress")
+	}
+	return false, c.Redirect(http.StatusSeeOther, "/workboard/tasks/"+url.PathEscape(taskID)+"?err=multi_day_choice&date="+url.QueryEscape(date))
+}

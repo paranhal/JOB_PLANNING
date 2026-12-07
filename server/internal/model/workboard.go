@@ -58,6 +58,8 @@ const (
 	WBSourceMaintenance   = "maintenance"
 	WBSourceSalesActivity = "sales_activity"
 	WBSourceSales         = "sales"
+	// WBSourceWorkGroup 95-262 #3: 그룹 업무의 구성원별 업무(source_id=원 업무, source_role=member:<user_id>).
+	WBSourceWorkGroup = "work_group"
 )
 
 // work_tasks.assignee_source. AS 동기화는 'as' 만 덮어쓰고, 일일 업무에서 직접 바꾼 'manual' 은 유지한다. §42.3
@@ -151,6 +153,9 @@ type WBCard struct {
 	Unassigned          bool   `json:"unassigned,omitempty"`
 	Dimmed              bool   `json:"dimmed,omitempty"`
 	Tentative           bool   `json:"tentative,omitempty"` // 하위업무 가배정. 집계에는 안 씀
+	// 95-262 #6: 여러 날 업무의 일자별 부분 완료. 「부분완료 n/N일」 칩. 업무 전체 상태는 바꾸지 않는다.
+	PartialDays  int    `json:"partial_days,omitempty"`
+	PartialLabel string `json:"partial_label,omitempty"`
 }
 
 // Label 카드 앞에 붙는 분류 표시: [AS] / [점검] / [영업] / [행정]

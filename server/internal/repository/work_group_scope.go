@@ -141,6 +141,10 @@ func mineOrGroupCond(kind, alias, userID string, keys []string) (string, []inter
 		return person, args
 	}
 	g := sqlGroupMemberOn(groupCol, dateCol)
+	if kind == AssigneeKindTask {
+		// 95-262: AS 그룹 배정은 그룹원마다 개인 업무가 있으므로 그룹 조건으로 담당자의 원 업무까지 겹쳐 보이지 않게 한다.
+		g += ` AND COALESCE(` + normalizeSQLAlias(alias) + `source_type,'') != '` + model.WBSourceAS + `'`
+	}
 	if person == "" {
 		return " AND (" + g + ")", []interface{}{uid}
 	}

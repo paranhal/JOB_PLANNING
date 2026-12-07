@@ -38,6 +38,8 @@ const (
 
 	SegSourceManual = "manual"
 	SegSourceLive   = "live"
+	// 95-262 #11: AS 조치(as_action_sets)의 작업일·시작·소요에서 만든 실제 구간
+	SegSourceASAction = "as_action"
 
 	EndedByUser      = "user"
 	EndedByInterrupt = "interrupt"

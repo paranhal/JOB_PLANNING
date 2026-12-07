@@ -39,6 +39,18 @@ func (r *WBRepo) SyncASDailyTaskFromReceipt(as *model.ASReceipt) error {
 }
 
 func (r *WBRepo) syncASDailyTask(as *model.ASReceipt, copyAsset bool) error {
+	if err := r.syncASDailyTaskMain(as, copyAsset); err != nil {
+		return err
+	}
+	// 95-262 #11: 조치에 작업 시각이 있으면 일정표 업무의 시각·구간에 반영한다(접수·조치 저장에서는 항상, 일일 정리에서는 시각이 비었을 때만).
+	if err := r.ApplyASActionSetTimes(as.ASID, !copyAsset); err != nil {
+		log.Printf("AS 조치 시각 반영 실패 %s: %v", as.ASID, err)
+	}
+	// 95-262 #7·#8: 그룹 배정이면 그룹원 각자의 일정·칸반에도 같은 일정이 올라가게 한다.
+	return r.syncASGroupMemberTasks(as)
+}
+
+func (r *WBRepo) syncASDailyTaskMain(as *model.ASReceipt, copyAsset bool) error {
 	if r == nil || r.db == nil || as == nil || strings.TrimSpace(as.ASID) == "" {
 		return nil
 	}

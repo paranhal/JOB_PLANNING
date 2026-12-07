@@ -787,6 +787,14 @@ func applySupportProjectForm(c echo.Context, t *model.WorkTask) string {
 		t.ProjectMatchPending = false
 		return ""
 	}
+	// 95-262 #12: 지원업무도 행정업무처럼 사업 / 업무 구분 / 나중에 지정 중 하나로 연결한다.
+	// 구분·나중에 지정은 사업 없이 저장한다(validateActivityKindForm 이 값 조합을 먼저 검사한다).
+	switch strings.TrimSpace(c.FormValue("link_target")) {
+	case "category", "later":
+		t.ProjectID = ""
+		t.ProjectMatchPending = false
+		return ""
+	}
 	if pending {
 		t.ProjectID = ""
 		t.ProjectMatchPending = true

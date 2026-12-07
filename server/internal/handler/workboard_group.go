@@ -154,6 +154,11 @@ func (h *WorkboardHandler) RefillTaskGroup(c echo.Context) error {
 	if err := h.repo.ReplaceSupportMembers(id, supports); err != nil {
 		return err
 	}
+	if cur, _ := h.repo.GetTask(id); cur != nil { // 95-262 #3: 구성원마다 자기 업무를 둔다
+		if err := h.repo.SyncGroupMemberTasks(cur); err != nil {
+			return err
+		}
+	}
 	return c.Redirect(http.StatusSeeOther, redirectBack(c, "ok=group"))
 }
 

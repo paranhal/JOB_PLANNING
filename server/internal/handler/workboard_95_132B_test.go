@@ -35,7 +35,8 @@ func assertNewWorkDialogMarkup(t *testing.T, body, where string) {
 	if !strings.Contains(tag, "x-cloak") {
 		t.Fatalf("%s: x-cloak 없음: %s", where, tag)
 	}
-	if !strings.Contains(tag, `@click.self="closeNewWork()"`) {
+	// 95-262 #10: 바깥 클릭은 mousedown·mouseup 이 모두 배경일 때만, 닫기 확인을 거쳐 닫는다.
+	if !strings.Contains(tag, `@click.self="if (nwBackdropDown) tryCloseNewWork(); nwBackdropDown = false"`) {
 		t.Fatalf("%s: 바깥 클릭 없음: %s", where, tag)
 	}
 	if m := htmlClassAttrRe.FindStringSubmatch(tag); len(m) > 1 && htmlHiddenTokenRe.MatchString(m[1]) {
