@@ -395,7 +395,7 @@ func (h *Handler) Dashboard(c echo.Context) error {
 
 	var teamDelayed []model.WorkListItem
 	if mine && (model.IsAdminGrade(role) || role == model.RoleSupport) {
-		teamDelayed, _ = h.workBoard.ListBucket(model.WorkBucketDelayed, "", nil, 8)
+		teamDelayed, _ = h.workBoard.ListBucketOrg(model.WorkBucketDelayed, "", nil, currentOrg(c), 8)
 	}
 
 	now := time.Now()

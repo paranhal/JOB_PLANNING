@@ -65,7 +65,19 @@ func (r *WorkBoardRepo) loadDash(mineUserID string, mineKeys []string, orgID str
 	s := &model.WorkDashStats{}
 	today := time.Now().Format("2006-01-02")
 
+	// 95-265: 팀 전체(개인 조회가 아님) 집계는 조직 범위로 거른다. 개인(mine) 집계는 기존 동작.
+	teamOrg := strings.TrimSpace(mineUserID) == "" && len(mineKeys) == 0 && strings.TrimSpace(orgID) != "" && orgID != OrgAll
+	inOrg := func(items []model.WorkListItem) ([]model.WorkListItem, error) {
+		if !teamOrg {
+			return items, nil
+		}
+		return r.filterWorkListStrictOrg(items, orgID)
+	}
+
 	openItems, err := r.collectOpen(mineUserID, mineKeys)
+	if err == nil {
+		openItems, err = inOrg(openItems)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -73,6 +85,9 @@ func (r *WorkBoardRepo) loadDash(mineUserID string, mineKeys []string, orgID str
 	s.OpenByAssignee = buildAssigneePrefixStats(openItems)
 
 	todayItems, err := r.collectByDate(mineUserID, mineKeys, today, false)
+	if err == nil {
+		todayItems, err = inOrg(todayItems)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -82,6 +97,9 @@ func (r *WorkBoardRepo) loadDash(mineUserID string, mineKeys []string, orgID str
 	s.TodayByAssignee = buildAssigneePrefixStats(todayItems)
 
 	delayed, err := r.collectDelayed(mineUserID, mineKeys, today)
+	if err == nil {
+		delayed, err = inOrg(delayed)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -89,6 +107,9 @@ func (r *WorkBoardRepo) loadDash(mineUserID string, mineKeys []string, orgID str
 	s.DelayedByAssignee = buildAssigneePrefixStats(delayed)
 
 	done, err := r.collectCompletedOn(mineUserID, mineKeys, today)
+	if err == nil {
+		done, err = inOrg(done)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -98,6 +119,9 @@ func (r *WorkBoardRepo) loadDash(mineUserID string, mineKeys []string, orgID str
 	s.CompletedByAssignee = buildAssigneePrefixStats(done)
 
 	pending, err := r.collectSchedulePending(mineUserID, mineKeys)
+	if err == nil {
+		pending, err = inOrg(pending)
+	}
 	if err != nil {
 		return nil, err
 	}

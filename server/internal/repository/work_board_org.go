@@ -2,6 +2,7 @@ package repository
 
 import (
 	"strings"
+	"time"
 
 	"customer-support/internal/model"
 )
@@ -15,6 +16,56 @@ func (r *WorkBoardRepo) ListBucketOnForOrg(bucket, date, mineUserID string, mine
 }
 
 func (r *WorkBoardRepo) filterWorkListForOrg(items []model.WorkListItem, orgID string) ([]model.WorkListItem, error) {
+	out, err := r.keepItemsInOrg(items, orgID)
+	if err != nil {
+		return nil, err
+	}
+	r.maskForeignAssignees(out, orgID)
+	return out, nil
+}
+
+// ListBucketOrg 95-265: 「팀 전체」 목록용. 개인(mine) 조회가 아니면(mineUserID·mineKeys 모두 비어 있으면)
+// 업무의 조직과 담당자의 현재 소속 조직이 모두 orgID 와 같은 항목만 남긴다. orgID 가 비었거나 OrgAll 이면 전사(기존 동작).
+// 개인 조회는 본인에게 온 타 조직 업무(공동 작업·배정, 95-225)를 그대로 보여 주므로 걸러내지 않는다.
+func (r *WorkBoardRepo) ListBucketOrg(bucket, mineUserID string, mineKeys []string, orgID string, limit int) ([]model.WorkListItem, error) {
+	items, err := r.ListBucketOn(bucket, time.Now().Format("2006-01-02"), mineUserID, mineKeys, 0)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(mineUserID) == "" && len(mineKeys) == 0 {
+		if items, err = r.filterWorkListStrictOrg(items, orgID); err != nil {
+			return nil, err
+		}
+	}
+	return sortLimitWorkItems(items, limit), nil
+}
+
+// filterWorkListStrictOrg 업무 조직과 담당자 소속 조직이 모두 orgID 일 때만 통과시킨다. 하나라도 다른 조직이면 제외한다
+// (담당자 표기를 지우지 않고 업무를 뺀다). 담당자가 비어 있으면 업무 조직만 본다. 사용자 미등록 이름만 있는 담당은 종전대로 둔다.
+func (r *WorkBoardRepo) filterWorkListStrictOrg(items []model.WorkListItem, orgID string) ([]model.WorkListItem, error) {
+	kept, err := r.keepItemsInOrg(items, orgID)
+	if err != nil {
+		return nil, err
+	}
+	orgID = strings.TrimSpace(orgID)
+	if orgID == "" || orgID == OrgAll || len(kept) == 0 {
+		return kept, nil
+	}
+	chk := NewAssigneeOrgChecker(r.db)
+	out := make([]model.WorkListItem, 0, len(kept))
+	for _, it := range kept {
+		// 수집 단계(maskItemsOwnOrg, 95-215)가 타 조직 담당자 이름을 이미 비우고 AssigneeReassign 으로 표시해 둔다.
+		// 팀 목록에서는 그 업무를 통째로 뺀다(전사 저장값·담당자 표기는 그대로).
+		if it.AssigneeReassign || chk.AssigneeNeedsReassign(orgID, it.Assignee, false) {
+			continue
+		}
+		out = append(out, it)
+	}
+	return out, nil
+}
+
+// keepItemsInOrg 항목 자신의 조직(업무·접수·점검의 조직)이 orgID 인 것만 남긴다. 담당자는 보지 않는다.
+func (r *WorkBoardRepo) keepItemsInOrg(items []model.WorkListItem, orgID string) ([]model.WorkListItem, error) {
 	orgID = strings.TrimSpace(orgID)
 	if orgID == "" || orgID == OrgAll || len(items) == 0 {
 		return items, nil
@@ -83,7 +134,6 @@ func (r *WorkBoardRepo) filterWorkListForOrg(items []model.WorkListItem, orgID s
 			out = append(out, it)
 		}
 	}
-	r.maskForeignAssignees(out, orgID)
 	return out, nil
 }
 
