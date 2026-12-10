@@ -1,0 +1,236 @@
+{{/* 95-264: 영업 수행 구조 탭. 단계 › 하부 업무. 시뮬레이션_영업_수행구조.html 의 구조·배지·버튼을 따른다. */}}
+{{define "sales_plan_badge"}}{{if eq . "done"}}badge-success{{else if eq . "run"}}badge-info{{else if eq . "hold"}}badge-warning{{else}}badge-neutral{{end}}{{end}}
+{{define "sales_plan_bar"}}<progress class="h-2 min-w-[5rem] flex-1 {{if .Late}}accent-danger{{else if eq .State "done"}}accent-success{{else}}accent-primary{{end}}" max="100" value="{{.Pct}}" aria-label="진행률 {{.Pct}}%"></progress>{{end}}
+
+{{define "sales_plan_tab"}}
+<div id="sales-plan" data-sales-plan class="space-y-3">
+  <script type="application/json" id="plan-site-options">{{toJSON .PlanSiteOptions}}</script>
+  {{if .PlanWarn}}<p class="text-sm text-warning bg-warning-soft border border-warning rounded-lg px-3 py-2" role="alert" data-plan-warn>{{.PlanWarn}}</p>{{end}}
+  {{if .PlanOK}}<p class="text-sm text-success bg-success-soft border border-success rounded-lg px-3 py-2" role="status" data-plan-ok>저장했습니다.</p>{{end}}
+  {{if .PlanClosedNote}}<p class="text-xs text-ink-muted" data-plan-closed>종료된 영업 건의 수행 구조는 읽기 전용입니다.</p>{{end}}
+
+  {{with .PlanSummary}}{{if .Has}}
+  <div class="flex flex-wrap items-center gap-3 rounded-lg bg-canvas border border-line px-3 py-2" data-plan-summary>
+    <b class="text-sm">수행 진행 {{if .HasPct}}{{.Pct}}%{{else}}—{{end}}</b>
+    {{template "sales_plan_bar" dict "Pct" .Pct "State" "run" "Late" false}}
+    <span class="text-sm">단계 {{.PhasesDone}}/{{.PhasesTotal}}</span>
+    <span class="badge {{if .LateCount}}badge-danger{{else}}badge-neutral{{end}}" data-plan-late-count>지연 {{.LateCount}}건</span>
+  </div>
+  {{end}}{{end}}
+
+  {{if not .Phases}}
+  <div class="rounded-lg border border-dashed border-line p-6 text-center text-sm text-ink-muted" data-plan-empty>
+    이 영업 건의 단계를 설계하세요. 예: 현황 파악 › 제안 › 시연
+  </div>
+  {{end}}
+
+  {{range $i, $ph := .Phases}}
+  <section class="rounded-lg border border-line" data-plan-phase="{{$ph.PhaseID}}" x-data="{open:true, edit:false, add:false}">
+    <div class="flex flex-wrap items-center gap-2 px-3 py-2">
+      <button type="button" class="font-semibold text-sm text-left" @click="open=!open" :aria-expanded="open">{{add $i 1}}. {{$ph.Name}}</button>
+      <span class="badge {{template "sales_plan_badge" $ph.View.State}}">{{$ph.View.Label}}</span>
+      {{if $ph.View.LateKids}}<span class="badge badge-danger">지연 {{$ph.View.LateKids}}</span>{{end}}
+      {{if $ph.View.Late}}<span class="badge badge-danger" data-phase-late>단계 기한 D+{{$ph.View.LateDays}}</span>{{end}}
+      {{if or $ph.PlanStart $ph.PlanEnd}}<span class="text-xs text-ink-muted">{{if $ph.PlanStart}}{{$ph.PlanStart}}{{end}} ~ {{if $ph.PlanEnd}}{{$ph.PlanEnd}}{{end}}</span>{{end}}
+      {{template "sales_plan_bar" dict "Pct" $ph.View.Pct "State" $ph.View.State "Late" $ph.View.Late}}
+      <span class="text-xs text-ink-muted" data-phase-pct>{{if $ph.View.HasPct}}{{$ph.View.Pct}}%{{else}}—{{end}}</span>
+      {{if $.PlanCanWrite}}
+      <span class="flex flex-wrap gap-1">
+        <form method="post" action="/sales/{{$.Raw.SalesID}}/phases/{{$ph.PhaseID}}/move" class="inline"><input type="hidden" name="dir" value="up"><button class="btn btn-secondary btn-sm" type="submit" aria-label="위로">↑</button></form>
+        <form method="post" action="/sales/{{$.Raw.SalesID}}/phases/{{$ph.PhaseID}}/move" class="inline"><input type="hidden" name="dir" value="down"><button class="btn btn-secondary btn-sm" type="submit" aria-label="아래로">↓</button></form>
+        <button type="button" class="btn btn-secondary btn-sm" @click="edit=!edit">수정</button>
+        <form method="post" action="/sales/{{$.Raw.SalesID}}/phases/{{$ph.PhaseID}}/copy" class="inline"><button class="btn btn-secondary btn-sm" type="submit">이 단계 복사</button></form>
+        <form method="post" action="/sales/{{$.Raw.SalesID}}/phases/{{$ph.PhaseID}}/delete" class="inline" onsubmit="return confirm('이 단계와 하부 업무를 삭제할까요?');"><button class="btn btn-secondary btn-sm" type="submit">삭제</button></form>
+      </span>
+      {{end}}
+    </div>
+    {{if $.PlanCanWrite}}
+    <form method="post" action="/sales/{{$.Raw.SalesID}}/phases/{{$ph.PhaseID}}" x-show="edit" x-cloak class="grid gap-2 px-3 pb-3 md:grid-cols-5 items-end" data-phase-edit>
+      <label class="text-xs text-ink-muted md:col-span-2">단계명<input name="name" maxlength="100" value="{{$ph.Name}}" class="input text-sm w-full" required></label>
+      <label class="text-xs text-ink-muted">시작<input type="date" name="plan_start" value="{{$ph.PlanStart}}" class="input text-sm w-full"></label>
+      <label class="text-xs text-ink-muted">종료<input type="date" name="plan_end" value="{{$ph.PlanEnd}}" class="input text-sm w-full"></label>
+      <label class="text-xs text-ink-muted">가중치<input type="number" name="weight" min="1" max="100" value="{{$ph.Weight}}" class="input text-sm w-full"></label>
+      <label class="text-xs text-ink-muted md:col-span-4">메모<input name="note" value="{{$ph.Note}}" class="input text-sm w-full"></label>
+      <button class="btn btn-primary btn-sm" type="submit">저장</button>
+    </form>
+    {{end}}
+
+    <div x-show="open">
+      {{range $ph.Packages}}
+      <div class="grid gap-2 items-center px-3 py-2 border-t border-line md:grid-cols-[1.6fr_.8fr_.8fr_1.2fr_auto]" data-plan-package="{{.PackageID}}" data-pkg-state="{{.View.State}}"{{if .View.Late}} data-pkg-late{{end}} x-data="{edit:false}">
+        <div class="min-w-0">
+          <b class="text-sm">{{.Name}}</b>
+          <div class="text-xs text-ink-muted">{{if eq .TrackMode "site"}}사이트 방문{{else}}활동·직접완료{{end}}{{if .AssigneeName}} · {{.AssigneeName}}{{end}}{{if .ActTotal}} · 활동 {{.ActTotal}}건{{end}}</div>
+        </div>
+        <div class="flex flex-wrap gap-1">
+          <span class="badge {{template "sales_plan_badge" .View.State}}" data-pkg-label>{{.View.Label}}</span>
+          {{if .View.Late}}<span class="badge badge-danger" data-pkg-late-badge>지연 D+{{.View.LateDays}}</span>{{else if .View.Soon}}<span class="badge badge-warning">임박</span>{{end}}
+        </div>
+        <div class="text-xs text-ink-muted">{{if .DueDate}}기한 {{.DueDate}}{{else}}기한 미정{{end}}{{if .DoneDate}}<br>완료 {{.DoneDate}}{{end}}</div>
+        <div class="flex items-center gap-2">
+          {{template "sales_plan_bar" dict "Pct" .View.Pct "State" .View.State "Late" .View.Late}}
+          <span class="text-xs text-ink-muted" data-pkg-pct>{{.View.Pct}}%</span>
+        </div>
+        <div class="flex flex-wrap gap-1">
+          {{if $.PlanCanWrite}}
+          <form method="post" action="/sales/{{$.Raw.SalesID}}/packages/{{.PackageID}}/done" class="inline"><input type="hidden" name="on" value="{{if eq .Status "done"}}0{{else}}1{{end}}"><button class="btn btn-secondary btn-sm" type="submit" data-pkg-done>{{if eq .Status "done"}}완료 취소{{else}}완료{{end}}</button></form>
+          <form method="post" action="/sales/{{$.Raw.SalesID}}/packages/{{.PackageID}}/hold" class="inline"><input type="hidden" name="on" value="{{if eq .Status "hold"}}0{{else}}1{{end}}"><button class="btn btn-secondary btn-sm" type="submit" data-pkg-hold>{{if eq .Status "hold"}}보류 해제{{else}}보류{{end}}</button></form>
+          <button type="button" class="btn btn-secondary btn-sm" @click="edit=!edit">수정</button>
+          <form method="post" action="/sales/{{$.Raw.SalesID}}/packages/{{.PackageID}}/move" class="inline"><input type="hidden" name="dir" value="up"><button class="btn btn-secondary btn-sm" type="submit" aria-label="위로">↑</button></form>
+          <form method="post" action="/sales/{{$.Raw.SalesID}}/packages/{{.PackageID}}/move" class="inline"><input type="hidden" name="dir" value="down"><button class="btn btn-secondary btn-sm" type="submit" aria-label="아래로">↓</button></form>
+          <form method="post" action="/sales/{{$.Raw.SalesID}}/packages/{{.PackageID}}/delete" class="inline" onsubmit="return confirm('이 하부 업무를 삭제할까요? 활동이 연결돼 있으면 삭제되지 않습니다.');"><button class="btn btn-secondary btn-sm" type="submit">삭제</button></form>
+          {{end}}
+        </div>
+        {{$kid := .PackageID}}{{$ktotal := .ActTotal}}
+        {{with index $.PackageActs .PackageID}}
+        <details class="md:col-span-5 text-xs" data-pkg-acts>
+          <summary class="cursor-pointer text-ink-muted">연결된 활동 {{$ktotal}}건 (최근 {{len .}}건 보기)</summary>
+          <ul class="mt-1 space-y-0.5">
+            {{range .}}<li><span class="tabular-nums text-ink-muted">{{.ActivityDate}}</span> {{if .TypeLabel}}<span class="text-ink-muted">{{.TypeLabel}}</span> {{end}}{{if .Title}}{{.Title}}{{else}}(제목 없음){{end}}{{if gt .ActivityDate $.Today}} <span class="badge badge-neutral">예정</span>{{end}}</li>{{end}}
+          </ul>
+          {{if gt $ktotal 5}}<a class="text-primary hover:underline" data-link="text" href="/sales/{{$.Raw.SalesID}}?tab=timeline&pkg={{$kid}}" data-pkg-acts-all>전체 보기</a>{{end}}
+        </details>
+        {{end}}
+        {{if eq .TrackMode "site"}}
+        <div class="md:col-span-5 space-y-2 rounded-lg bg-canvas border border-line p-2" data-pkg-plans>
+          <div class="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+            <b class="text-ink">작업 계획</b>
+            <span data-pkg-sites>방문 {{.SitesDone}}/{{.SitesTotal}}곳</span>
+            {{if .View.AllVisited}}{{if eq .Status "auto"}}
+            {{if $.PlanCanWrite}}<form method="post" action="/sales/{{$.Raw.SalesID}}/packages/{{.PackageID}}/done" class="inline" data-pkg-complete-confirm><input type="hidden" name="on" value="1"><span class="text-success">모든 사이트를 방문했습니다.</span> <button class="btn btn-primary btn-sm" type="submit">완료로 처리</button></form>
+            {{else}}<span class="text-success">모든 사이트를 방문했습니다.</span>{{end}}
+            {{end}}{{end}}
+          </div>
+          {{$pkgLabel := printf "%s › %s" $ph.Name .Name}}
+          {{range .Plans}}
+          <div class="rounded-lg border border-line bg-white p-2 space-y-1" data-plan-row="{{.PlanID}}"{{if .Late}} data-plan-late{{end}} x-data="{edit:false, sites:false, unv:false}">
+            <div class="flex flex-wrap items-center gap-2 text-sm">
+              <b>{{.Name}}</b>
+              <span class="text-xs text-ink-muted">{{if .DueDate}}기한 {{.DueDate}}{{else}}기한 미정{{end}}</span>
+              {{if .Late}}<span class="badge badge-danger">지연 D+{{.LateDays}}</span>{{end}}
+              {{if .AllVisited}}<span class="badge badge-success">완료</span>{{end}}
+              {{template "sales_plan_bar" dict "Pct" .Pct "State" "run" "Late" .Late}}
+              <span class="text-xs text-ink-muted" data-plan-count>{{if .SitesTotal}}방문 {{.SitesDone}}/{{.SitesTotal}}곳{{else}}대상 사이트 없음{{end}}</span>
+              {{if $.PlanCanWrite}}
+              <span class="flex flex-wrap gap-1">
+                <button type="button" class="btn btn-secondary btn-sm" @click="unv=!unv" data-plan-unvisited-toggle>미방문 사이트 방문 등록</button>
+                <button type="button" class="btn btn-secondary btn-sm" @click="edit=!edit">수정</button>
+                <form method="post" action="/sales/{{$.Raw.SalesID}}/plans/{{.PlanID}}/delete" class="inline" onsubmit="return confirm('이 작업 계획을 삭제할까요? 방문 기록은 지워지지 않습니다.');"><button class="btn btn-secondary btn-sm" type="submit">삭제</button></form>
+              </span>
+              {{end}}
+            </div>
+            <details class="text-xs" data-plan-sites>
+              <summary class="cursor-pointer text-ink-muted">대상 사이트 {{len .Sites}}곳 보기</summary>
+              <div class="mt-1 flex flex-wrap gap-1">
+                {{range .Sites}}<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border {{if .Excluded}}border-line text-ink-subtle line-through{{else if .Visited}}border-success bg-success-soft text-success{{else}}border-line bg-hover text-ink-muted{{end}}" data-plan-site="{{.CustomerID}}"{{if .Visited}} data-visited{{end}}>{{.Name}}{{if .NameMissing}} {{.CustomerID}}{{end}}{{if .Visited}} ✓{{end}}{{if .Excluded}} (제외){{end}}</span>{{end}}
+              </div>
+            </details>
+            {{if $.PlanCanWrite}}
+            <div x-show="unv" x-cloak class="text-xs space-y-1" data-plan-unvisited>
+              {{$any := false}}
+              {{range .Sites}}{{if and (not .Visited) (not .Excluded)}}{{$any = true}}
+              <div class="flex items-center gap-2"><span>{{.Name}}{{if .NameMissing}} {{.CustomerID}}{{end}}</span>
+                <button type="button" class="btn btn-secondary btn-sm" data-visit-reg="{{.CustomerID}}"
+                  @click="window.dispatchEvent(new CustomEvent('sales-visit-reg',{detail:{pkg:'{{$kid}}', pkgLabel:'{{$pkgLabel}}', site:'{{.CustomerID}}'}}))">방문 등록</button></div>
+              {{end}}{{end}}
+              {{if not $any}}<p class="text-ink-muted">미방문 사이트가 없습니다.</p>{{end}}
+            </div>
+            <form method="post" action="/sales/{{$.Raw.SalesID}}/plans/{{.PlanID}}" x-show="edit" x-cloak class="grid gap-2 md:grid-cols-4 items-end" data-plan-edit>
+              <label class="text-xs text-ink-muted md:col-span-2">이름<input name="name" maxlength="100" value="{{.Name}}" class="input text-sm w-full" required></label>
+              <label class="text-xs text-ink-muted">기한<input type="date" name="due_date" value="{{.DueDate}}" class="input text-sm w-full"></label>
+              <button class="btn btn-primary btn-sm" type="submit">저장</button>
+            </form>
+            <form method="post" action="/sales/{{$.Raw.SalesID}}/plans/{{.PlanID}}/sites" x-show="edit" x-cloak data-plan-sites-form
+                  x-data="salesPlanSitePicker('{{range $i, $s := .Sites}}{{if $i}},{{end}}{{$s.CustomerID}}{{end}}')">
+              {{template "sales_plan_site_picker" .}}
+              <button class="btn btn-secondary btn-sm mt-1" type="submit">대상 사이트 저장</button>
+            </form>
+            {{end}}
+          </div>
+          {{end}}
+          {{if $.PlanCanWrite}}
+          <div x-data="{add:false}">
+            <button type="button" class="btn btn-secondary btn-sm" @click="add=!add" data-add-plan-toggle>+ 작업 계획 추가</button>
+            <form method="post" action="/sales/{{$.Raw.SalesID}}/packages/{{.PackageID}}/plans" x-show="add" x-cloak class="mt-2 space-y-2" data-plan-create x-data="salesPlanSitePicker('')">
+              <div class="grid gap-2 md:grid-cols-4 items-end">
+                <label class="text-xs text-ink-muted md:col-span-2">계획명<input name="name" maxlength="100" class="input text-sm w-full" placeholder="예: 1차 방문" required></label>
+                <label class="text-xs text-ink-muted">기한<input type="date" name="due_date" class="input text-sm w-full"></label>
+                <button class="btn btn-primary btn-sm" type="submit">추가</button>
+              </div>
+              {{template "sales_plan_site_picker" .}}
+            </form>
+          </div>
+          {{end}}
+        </div>
+        {{end}}
+        {{if $.PlanCanWrite}}
+        <form method="post" action="/sales/{{$.Raw.SalesID}}/packages/{{.PackageID}}" x-show="edit" x-cloak class="md:col-span-5 grid gap-2 md:grid-cols-5 items-end" data-pkg-edit>
+          <label class="text-xs text-ink-muted md:col-span-2">이름<input name="name" maxlength="100" value="{{.Name}}" class="input text-sm w-full" required></label>
+          <label class="text-xs text-ink-muted">기한<input type="date" name="due_date" value="{{.DueDate}}" class="input text-sm w-full"></label>
+          <label class="text-xs text-ink-muted">담당자
+            <select name="assignee_uid" class="select text-sm w-full">
+              {{$cur := .AssigneeUID}}
+              {{range $.PlanUsers}}<option value="{{.UserID}}" {{if eq .UserID $cur}}selected{{end}}>{{.FullName}}</option>{{end}}
+            </select></label>
+          <label class="text-xs text-ink-muted">추적 방식
+            <select name="track_mode" class="select text-sm w-full">
+              <option value="task" {{if ne .TrackMode "site"}}selected{{end}}>활동·직접완료</option>
+              <option value="site" {{if eq .TrackMode "site"}}selected{{end}}>사이트 방문</option>
+            </select></label>
+          <label class="text-xs text-ink-muted">가중치<input type="number" name="weight" min="1" max="100" value="{{.Weight}}" class="input text-sm w-full"></label>
+          <label class="text-xs text-ink-muted md:col-span-3">다음 할 일<input name="next_note" value="{{.NextNote}}" class="input text-sm w-full"></label>
+          <button class="btn btn-primary btn-sm" type="submit">저장</button>
+        </form>
+        {{end}}
+      </div>
+      {{end}}
+      {{if $.PlanCanWrite}}
+      <div class="px-3 py-2 border-t border-line">
+        <button type="button" class="btn btn-secondary btn-sm" @click="add=!add" data-add-package-toggle>+ 하부 업무 추가</button>
+        <form method="post" action="/sales/{{$.Raw.SalesID}}/packages" x-show="add" x-cloak class="mt-2 grid gap-2 md:grid-cols-5 items-end" data-pkg-create>
+          <input type="hidden" name="phase_id" value="{{$ph.PhaseID}}">
+          <label class="text-xs text-ink-muted md:col-span-2">이름<input name="name" maxlength="100" class="input text-sm w-full" placeholder="하부 업무명" required></label>
+          <label class="text-xs text-ink-muted">기한<input type="date" name="due_date" class="input text-sm w-full"></label>
+          <label class="text-xs text-ink-muted">담당자
+            <select name="assignee_uid" class="select text-sm w-full">
+              <option value="">기본(영업 담당자)</option>
+              {{range $.PlanUsers}}<option value="{{.UserID}}">{{.FullName}}</option>{{end}}
+            </select></label>
+          <label class="text-xs text-ink-muted">추적 방식
+            <select name="track_mode" class="select text-sm w-full"><option value="task">활동·직접완료</option><option value="site">사이트 방문</option></select></label>
+          <button class="btn btn-primary btn-sm" type="submit">추가</button>
+        </form>
+      </div>
+      {{end}}
+    </div>
+  </section>
+  {{end}}
+
+  {{if .PlanCanWrite}}
+  <form method="post" action="/sales/{{.Raw.SalesID}}/phases" class="rounded-lg border border-line bg-canvas p-3 grid gap-2 md:grid-cols-5 items-end" data-phase-create>
+    <label class="text-xs text-ink-muted md:col-span-2">단계명<input name="name" maxlength="100" class="input text-sm w-full" placeholder="예: 현황 파악" required></label>
+    <label class="text-xs text-ink-muted">시작<input type="date" name="plan_start" class="input text-sm w-full"></label>
+    <label class="text-xs text-ink-muted">종료<input type="date" name="plan_end" class="input text-sm w-full"></label>
+    <button class="btn btn-primary btn-sm" type="submit" data-phase-add>+ 단계 추가</button>
+  </form>
+  {{end}}
+  <p class="text-xs text-ink-muted">판정 규칙: 활동 연결=진행(50%), 직접 완료=100%, 사이트 방문 모드=방문 사이트/대상 사이트, 기한 경과·미완료=지연. 보류는 지연 제외.</p>
+</div>
+{{end}}
+
+{{define "sales_plan_site_picker"}}
+<div class="space-y-1" data-plan-site-picker>
+  <input type="hidden" name="plan_site_ids" :value="Array.from(sel).join(',')">
+  <div class="flex flex-wrap items-center gap-2 text-xs">
+    <input type="search" x-model="q" placeholder="사이트 이름으로 찾기" class="input text-sm" aria-label="대상 사이트 검색">
+    <button type="button" class="btn btn-secondary btn-sm" @click="selectFiltered()">검색 결과 모두 선택</button>
+    <button type="button" class="btn btn-secondary btn-sm" @click="clearAll()">선택 해제</button>
+    <span class="text-ink-muted" data-plan-site-count>선택 <b x-text="sel.size"></b>곳 / 등록 <span x-text="all.length"></span>곳</span>
+  </div>
+  <ul class="max-h-48 overflow-y-auto rounded-lg border border-line bg-white text-sm divide-y divide-line">
+    <template x-for="s in shown()" :key="s.id"><li><label class="flex items-center gap-2 px-2 py-1"><input type="checkbox" :checked="sel.has(s.id)" @change="toggle(s.id)"><span x-text="s.name"></span></label></li></template>
+    <li x-show="!shown().length" class="px-2 py-1 text-ink-muted">일치하는 사이트가 없습니다. 먼저 「대상 사이트」에 등록하세요.</li>
+  </ul>
+  <p class="text-[11px] text-ink-subtle" x-show="filtered().length > limit"><span x-text="filtered().length - limit"></span>곳 더 있습니다. 검색으로 좁히거나 「검색 결과 모두 선택」을 쓰세요. <button type="button" class="underline" @click="limit += 200">더 보기</button></p>
+</div>
+{{end}}

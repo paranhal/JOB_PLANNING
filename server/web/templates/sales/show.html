@@ -448,9 +448,16 @@
       <button type="button" @click="tab='parties'"
               class="px-3 py-2 text-sm rounded-t-lg"
               :class="tab==='parties' ? 'bg-white font-semibold text-ink border border-b-white border-line -mb-px' : 'text-ink-muted hover:text-ink'">관계자</button>
+      <button type="button" @click="tab='plan'" data-tab-plan
+              class="px-3 py-2 text-sm rounded-t-lg"
+              :class="tab==='plan' ? 'bg-white font-semibold text-ink border border-b-white border-line -mb-px' : 'text-ink-muted hover:text-ink'">수행 구조{{if .PlanSummary.Has}} <span class="text-ui-xs text-ink-muted">{{if .PlanSummary.HasPct}}{{.PlanSummary.Pct}}%{{end}}</span>{{end}}</button>
+    </div>
+    <div class="p-5" x-show="tab==='plan'" x-cloak data-tab-plan-panel>
+      {{template "sales_plan_tab" .}}
     </div>
 
     <div class="p-5 space-y-4" x-show="tab==='timeline'">
+      {{if .PkgFilter}}<p class="text-xs text-ink-muted bg-canvas border border-line rounded-lg px-3 py-2" data-pkg-filter>수행 구조 하부 업무에 연결된 활동만 보고 있습니다. <a class="text-primary hover:underline" data-link="text" href="/sales/{{.Raw.SalesID}}?tab=timeline">전체 활동 보기</a></p>{{end}}
       {{if and .FromTask .CanWrite}}
       <p class="text-xs text-warning bg-warning-soft border border-warning rounded-lg px-3 py-2">일일 업무 「{{.FromTask.Title}}」을 이 사업의 활동으로 연결합니다.</p>
       {{end}}
@@ -787,7 +794,24 @@ function salesActPanel(startOpen, tab) {
     typeHint: '',
     typeWarn: '',
     createAction: '{{.FormAction}}',
-    init() { this.initPartyChips(); },
+    init() {
+      this.initPartyChips();
+      const self = this;
+      // 95-264: 수행 구조 탭의 「방문 등록」 — 활동 폼을 방문·하부 업무·사이트가 채워진 채로 연다.
+      window.addEventListener('sales-visit-reg', function (ev) {
+        const d = (ev && ev.detail) || {};
+        self.startCreate();
+        self.$nextTick(function () {
+          const form = self.$refs.actForm;
+          if (!form) return;
+          self.setField(form, 'activity_method', 'visit');
+          self.setPackage(form, d.pkg || '', d.pkgLabel || '');
+          self.setField(form, 'site_customer_id', d.site || '');
+          const sf = form.querySelector('[data-site-find]');
+          if (sf) sf.dispatchEvent(new CustomEvent('site-set', { detail: d.site || '' }));
+        });
+      });
+    },
     startCreate() {
       this.editingId = '';
       this.dur = 30;
@@ -809,6 +833,7 @@ function salesActPanel(startOpen, tab) {
         this.setField(form, 'place', '');
         this.setField(form, 'content', '');
         this.setField(form, 'site_customer_id', '');
+        this.setPackage(form, '', '');
         { const sf = form.querySelector('[data-site-find]'); if (sf) sf.dispatchEvent(new CustomEvent('site-set', { detail: '' })); }
         if (!form.querySelector('[name=from_task]')) {
           this.setField(form, 'activity_date', '{{.Today}}');
@@ -840,6 +865,7 @@ function salesActPanel(startOpen, tab) {
         self.setField(form, 'place', d.place);
         self.setField(form, 'content', d.content);
         self.setField(form, 'site_customer_id', d.site);
+        self.setPackage(form, d.pkg, d.pkgLabel);
         { const sf = form.querySelector('[data-site-find]'); if (sf) sf.dispatchEvent(new CustomEvent('site-set', { detail: d.site || '' })); }
         if (d.salesId) self.loadPartyHints(d.salesId);
       });
@@ -847,6 +873,19 @@ function salesActPanel(startOpen, tab) {
     setField(form, name, val) {
       const el = form.querySelector('[name="' + name + '"]');
       if (el) el.value = val || '';
+    },
+    // 95-264: 선택지에 없는(완료·보류된) 하부 업무에 연결된 활동을 고칠 때 연결이 끊기지 않게 선택지를 덧붙인다.
+    setPackage(form, id, label) {
+      const el = form.querySelector('[name="package_id"]');
+      if (!el) return;
+      if (id && !Array.prototype.some.call(el.options, function (o) { return o.value === id; })) {
+        const o = document.createElement('option');
+        o.value = id; o.textContent = label || id; o.setAttribute('data-extra', '1');
+        el.appendChild(o);
+      } else {
+        Array.prototype.slice.call(el.querySelectorAll('option[data-extra]')).forEach(function (o) { if (o.value !== id) o.remove(); });
+      }
+      el.value = id || '';
     },
     onActTypeChange(ev) {
       const sel = ev && ev.target;

@@ -67,3 +67,46 @@ func applySalesActivitySiteIndexV132(db *sql.DB) {
 	_, _ = db.Exec(`INSERT OR REPLACE INTO app_settings(setting_key, setting_value, updated_at) VALUES(?,?,?)`, settingMigration132Done, now, now)
 	log.Printf("132 sales_activity_site_index: 사이트별 방문 집계 인덱스 생성")
 }
+
+const settingMigration133Done = "migration_133_done"
+
+// applySalesStructureV133 95-264: 영업 수행 구조 테이블 4개와 활동의 package_id·plan_id 컬럼. 1회.
+// 131 보다 먼저 실행돼도 안전하다(두 컬럼은 site_customer_id 와 무관). sales_activities 가 아직 없으면 다음 기동에서 다시 시도한다.
+func applySalesStructureV133(db *sql.DB) {
+	if db == nil {
+		return
+	}
+	var done string
+	_ = db.QueryRow(`SELECT setting_value FROM app_settings WHERE setting_key=?`, settingMigration133Done).Scan(&done)
+	if done != "" {
+		return
+	}
+	if !tableHasColumn(db, "sales_activities", "activity_id") {
+		return
+	}
+	for _, col := range []string{"package_id", "plan_id"} {
+		if tableHasColumn(db, "sales_activities", col) {
+			continue
+		}
+		if _, err := db.Exec(`ALTER TABLE sales_activities ADD COLUMN ` + col + ` TEXT`); err != nil {
+			log.Printf("133 sales_activities.%s: %v", col, err)
+			return
+		}
+	}
+	up, err := leaveLedgerSQL("133_sales_structure.sql")
+	if err != nil {
+		log.Printf("133 sales_structure: %v", err)
+		return
+	}
+	if _, err := db.Exec(up); err != nil {
+		log.Printf("133 sales_structure apply: %v", err)
+		return
+	}
+	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS ix_sact_pkg ON sales_activities(package_id)`); err != nil {
+		log.Printf("133 ix_sact_pkg: %v", err)
+		return
+	}
+	now := time.Now().Format(time.RFC3339)
+	_, _ = db.Exec(`INSERT OR REPLACE INTO app_settings(setting_key, setting_value, updated_at) VALUES(?,?,?)`, settingMigration133Done, now, now)
+	log.Printf("133 sales_structure: 영업 수행 구조 테이블 생성")
+}

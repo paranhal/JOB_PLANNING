@@ -74,6 +74,7 @@
   {{end}}
   {{if or $c.Extra $c.ProbLabel}}<p class="text-[11px] mt-0.5 {{if $c.AmountUnconfirmed}}text-gray-400{{else}}text-slate-500{{end}}">{{$c.Extra}}{{if and $c.Extra $c.ProbLabel}} · {{end}}{{if $c.ProbLabel}}{{$c.ProbLabel}}{{end}}{{if $c.AmountUnconfirmed}} 미확정{{end}}</p>{{end}}
   {{if $c.NextLabel}}<p class="text-[11px] text-slate-600 mt-0.5 truncate">다음: {{$c.NextLabel}}</p>{{end}}
+  {{if $c.PlanHas}}<p class="text-[11px] text-ink-muted mt-0.5 flex items-center gap-1" data-plan-progress><progress class="h-1.5 w-12 accent-primary" max="100" value="{{$c.PlanPct}}" aria-label="수행 진행"></progress>수행 {{$c.PlanPct}}%{{if $c.PlanLate}} · <span class="text-danger">지연 {{$c.PlanLate}}</span>{{end}}</p>{{end}}
   {{if $c.Assignee}}<p class="text-[11px] mt-0.5 {{if $c.AssigneeOther}}font-bold text-slate-800{{else}}text-slate-600{{end}}">{{if $c.EditLocked}}<span title="읽기 전용">🔒</span> {{end}}{{$c.Assignee}}{{if $c.DnLabel}} · {{$c.DnLabel}}{{end}}</p>{{else}}<p class="text-[11px] text-amber-600 mt-0.5">{{if $c.EditLocked}}<span title="읽기 전용">🔒</span> {{end}}미배정{{if $c.DnLabel}} · {{$c.DnLabel}}{{end}}</p>{{end}}
   {{if $c.LastActivity}}<p class="text-[11px] text-slate-400">마지막 활동 {{$c.LastActivity}}</p>{{end}}
   {{if and $.CanWrite (not $c.EditLocked) (or $c.ActionHref $c.EditHref)}}

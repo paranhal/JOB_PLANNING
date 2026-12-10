@@ -256,14 +256,23 @@ func (r *SalesRepo) RemoveSalesSite(salesID, customerID string) error {
 	if n > 0 {
 		return fmt.Errorf("활동에 연결된 사이트는 뺄 수 없습니다")
 	}
-	res, err := r.db.Exec(`DELETE FROM sales_project_sites WHERE sales_id=? AND customer_id=?`, salesID, customerID)
+	tx, err := r.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.Exec(`DELETE FROM sales_project_sites WHERE sales_id=? AND customer_id=?`, salesID, customerID)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return fmt.Errorf("사이트를 찾을 수 없습니다")
 	}
-	return nil
+	// 95-264: 이 영업 건의 작업 계획에서도 이 사이트 연결을 정리한다.
+	if _, err := tx.Exec(`DELETE FROM sales_plan_sites WHERE customer_id=? AND plan_id IN (SELECT plan_id FROM sales_plans WHERE sales_id=?)`, customerID, salesID); err != nil && !strings.Contains(err.Error(), "no such table") {
+		return err
+	}
+	return tx.Commit()
 }
 
 // normalizeActivitySite 활동의 사이트를 정리한다. 방법이 방문이 아니면 비우고,

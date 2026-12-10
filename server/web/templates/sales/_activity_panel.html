@@ -78,6 +78,16 @@
             <p class="text-[11px] text-ink-subtle mt-1">방법이 「방문」인 활동만 사이트 방문으로 칩니다.</p>
           </div>
           {{end}}
+          {{if .ActivityPackages}}
+          <div class="col-span-2" data-activity-package>
+            <label class="block text-xs text-ink-muted mb-1">수행 구조 하부 업무</label>
+            <select name="package_id" class="w-full border rounded-lg px-3 py-2 text-sm" aria-label="수행 구조 하부 업무">
+              <option value="">연결 안 함</option>
+              {{range .ActivityPackages}}<option value="{{.PackageID}}">{{.Label}}{{if .SiteMode}} (사이트 방문){{end}}</option>{{end}}
+            </select>
+            <p class="text-[11px] text-ink-subtle mt-1">고르면 이 활동이 그 하부 업무의 진행(50%)으로 잡힙니다. 사이트 방문 하부 업무는 방문 사이트를 고르면 작업 계획이 자동 연결됩니다.</p>
+          </div>
+          {{end}}
           <div>
             <label class="block text-xs text-ink-muted mb-1">시작 시간</label>
             <input type="time" name="start_time" step="900" value="{{if .FromTask}}{{.FromTask.StartTime}}{{end}}" class="w-full border rounded-lg px-3 py-2 text-sm">

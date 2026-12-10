@@ -229,6 +229,9 @@ type KanbanCard struct {
 	NextLabel         string
 	ProbLabel         string
 	DnLabel           string
+	PlanHas           bool // 95-264: 수행 구조 진행(단계가 있는 영업 건만)
+	PlanPct           int
+	PlanLate          int
 }
 
 // KanbanView 화면이 열 정의와 카드를 넘기면 배타 배정·건수·정렬을 채운다. §35.1

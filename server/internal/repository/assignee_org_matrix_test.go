@@ -44,6 +44,7 @@ var assigneeWriteFiles = map[string]string{
 	"repository/mnt_region.go":             "지역 담당 저장: 읽을 때 siteOrgAssigneeFilter·ownOrgAssignee 로 걸러 쓴다",
 	"repository/work_task_member_store.go": "업무 참여자 저장: handler checkAssigneeInOrg",
 	"repository/work_task_segments.go":     "업무 구간 담당: handler checkAssigneeInOrg",
+	"repository/sales_structure.go":        "영업 수행 구조 하부 업무 담당(95-264): handler assigneeAllowed 가 영업 담당자 선택과 같은 조직 범위(listAssignableForPicker)로 거른다",
 }
 
 var assigneeWriteSQL = regexp.MustCompile(`(?s)(UPDATE|INSERT)[^;` + "`" + `]{0,400}assignee`)

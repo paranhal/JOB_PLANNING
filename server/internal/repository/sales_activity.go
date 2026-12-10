@@ -18,7 +18,7 @@ const salesActivitySelect = `
 		COALESCE(a.stage_at_time,''), COALESCE(a.created_by,''), COALESCE(a.created_at,''),
 		COALESCE(s.name,''), COALESCE(s.sales_no,''),
 		COALESCE(NULLIF(TRIM(cu.org_name),''), NULLIF(TRIM(s.prospect_name),''), ''),
-		COALESCE(a.site_customer_id,'')
+		COALESCE(a.site_customer_id,''), COALESCE(a.package_id,''), COALESCE(a.plan_id,'')
 	FROM sales_activities a
 	LEFT JOIN sales_projects s ON s.sales_id = a.sales_id
 	LEFT JOIN customers cu ON cu.customer_id = s.customer_id`
@@ -49,6 +49,9 @@ func (r *SalesRepo) GetActivity(id string) (*model.SalesActivity, error) {
 	}
 	types, _ := r.codeRepo.ListByGroup(model.SalesCodeGroupActivityType)
 	r.fillActivityLabels(a, types)
+	one := []model.SalesActivity{*a}
+	r.fillPackageLabels(one)
+	a.PackageLabel = one[0].PackageLabel
 	return a, nil
 }
 
@@ -152,15 +155,18 @@ func (r *SalesRepo) CreateActivity(a *model.SalesActivity, createdBy string, lin
 	if err := r.normalizeActivitySite(a); err != nil { // 95-236
 		return err
 	}
+	if err := r.normalizeActivityPackage(a); err != nil { // 95-264
+		return err
+	}
 	_, err = r.db.Exec(`
 		INSERT INTO sales_activities (
 			activity_id, sales_id, activity_date, start_time, duration_min, activity_type, activity_method,
 			title, content, place, our_members, counterparts,
-			next_action, next_action_date, stage_at_time, created_by, created_by_user_id, created_by_name, site_customer_id)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			next_action, next_action_date, stage_at_time, created_by, created_by_user_id, created_by_name, site_customer_id, package_id, plan_id)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		a.ActivityID, a.SalesID, a.ActivityDate, a.StartTime, a.DurationMin, a.ActivityType, a.ActivityMethod,
 		a.Title, a.Content, a.Place, a.OurMembers, a.Counterparts,
-		a.NextAction, a.NextActionDate, a.StageAtTime, a.CreatedBy, byID, byName, nullIfEmpty(a.SiteCustomerID))
+		a.NextAction, a.NextActionDate, a.StageAtTime, a.CreatedBy, byID, byName, nullIfEmpty(a.SiteCustomerID), nullIfEmpty(a.PackageID), nullIfEmpty(a.PlanID))
 	if err != nil {
 		return err
 	}
@@ -256,15 +262,18 @@ func (r *SalesRepo) UpdateActivity(a *model.SalesActivity) error {
 	if err := r.normalizeActivitySite(a); err != nil { // 95-236
 		return err
 	}
+	if err := r.normalizeActivityPackage(a); err != nil { // 95-264
+		return err
+	}
 	if _, err := r.db.Exec(`
 		UPDATE sales_activities SET
 			activity_date=?, start_time=?, duration_min=?, activity_type=?, activity_method=?,
 			title=?, content=?, place=?, our_members=?, counterparts=?,
-			next_action=?, next_action_date=?, site_customer_id=?
+			next_action=?, next_action_date=?, site_customer_id=?, package_id=?, plan_id=?
 		WHERE activity_id=?`,
 		a.ActivityDate, a.StartTime, a.DurationMin, a.ActivityType, a.ActivityMethod,
 		a.Title, a.Content, a.Place, a.OurMembers, a.Counterparts,
-		a.NextAction, a.NextActionDate, nullIfEmpty(a.SiteCustomerID), a.ActivityID); err != nil {
+		a.NextAction, a.NextActionDate, nullIfEmpty(a.SiteCustomerID), nullIfEmpty(a.PackageID), nullIfEmpty(a.PlanID), a.ActivityID); err != nil {
 		return err
 	}
 	a.SalesName = p.Name
@@ -774,7 +783,11 @@ func (r *SalesRepo) scanActivityRows(rows *sql.Rows) ([]model.SalesActivity, err
 		r.fillActivityLabels(a, types)
 		out = append(out, *a)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	r.fillPackageLabels(out)
+	return out, nil
 }
 
 type activityScanner interface {
@@ -787,7 +800,7 @@ func scanSalesActivity(sc activityScanner) (*model.SalesActivity, error) {
 		&a.ActivityID, &a.SalesID, &a.ActivityDate, &a.StartTime, &a.DurationMin, &a.ActivityType, &a.ActivityMethod,
 		&a.Title, &a.Content, &a.Place, &a.OurMembers, &a.Counterparts,
 		&a.NextAction, &a.NextActionDate, &a.StageAtTime, &a.CreatedBy, &a.CreatedAt,
-		&a.SalesName, &a.SalesNo, &a.CustomerName, &a.SiteCustomerID)
+		&a.SalesName, &a.SalesNo, &a.CustomerName, &a.SiteCustomerID, &a.PackageID, &a.PlanID)
 	if err != nil {
 		return nil, err
 	}

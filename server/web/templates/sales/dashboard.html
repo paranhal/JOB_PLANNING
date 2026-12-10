@@ -33,6 +33,22 @@
   {{end}}
   <p class="text-sm text-ink-muted">숫자는 파이프라인과 같습니다. 오늘 활동은 영업 활동 로그입니다.</p>
 
+  {{if .OverduePlan}}
+  <section class="bg-white rounded-xl border border-danger p-4 space-y-2" data-plan-overdue>
+    <div class="flex flex-wrap items-center gap-2"><h2 class="text-sm font-semibold text-ink">수행 지연</h2><span class="badge badge-danger">{{.OverduePlanTotal}}건</span><span class="text-xs text-ink-muted">내 담당 영업 건의 기한이 지난 하부 업무</span></div>
+    <ul class="divide-y divide-line text-sm">
+      {{range .OverduePlan}}
+      <li class="py-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+        <a href="/sales/{{.SalesID}}?tab=plan#sales-plan" class="font-medium text-primary hover:underline" data-link="text">{{if .SalesNo}}{{.SalesNo}} {{end}}{{.SalesName}}</a>
+        <span class="text-ink-muted">{{.PhaseName}} › {{.PackageName}}</span>
+        <span class="badge badge-danger">D+{{.LateDays}}</span><span class="text-xs text-ink-muted">기한 {{.DueDate}}</span>
+      </li>
+      {{end}}
+    </ul>
+    {{if gt .OverduePlanTotal 10}}<p class="text-xs text-ink-muted">상위 10건만 보입니다.</p>{{end}}
+  </section>
+  {{end}}
+
   <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
     <div class="col-span-2 lg:col-span-1 order-first bg-white rounded-xl border border-warning p-4">
       <p class="text-xs text-ink-muted">가중 파이프라인</p>

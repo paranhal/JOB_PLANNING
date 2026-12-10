@@ -111,6 +111,26 @@ func (h *SalesHandler) List(c echo.Context) error {
 	hrefs := sortLinkHrefs("/sales", sortBase, []string{"name", "stage", "customer", "period", "amount"}, sortKey, dir)
 	lastAct, _ := h.repo.LatestActivityDateBySales()
 	kanbanCols := salesProjectKanban(items, stages, fromTask, lastAct, nil, "", false)
+	planSums := h.repo.SalesStructureSummaries(listIDs, time.Now().Format("2006-01-02")) // 95-264: 단계가 있는 건만
+	closedIDs := map[string]bool{}
+	for i := range items {
+		closedIDs[items[i].SalesID] = items[i].Stage == model.SalesStage4Closed
+	}
+	for ci := range kanbanCols {
+		for ki := range kanbanCols[ci].Items {
+			card := &kanbanCols[ci].Items[ki]
+			if sm, ok := planSums[card.ID]; ok {
+				card.PlanHas, card.PlanPct, card.PlanLate = true, sm.Pct, planLateShown(sm, closedIDs[card.ID])
+			}
+		}
+	}
+	for _, row := range rows {
+		if id, _ := row["SalesID"].(string); id != "" {
+			if sm, ok := planSums[id]; ok {
+				row["PlanHas"], row["PlanPct"], row["PlanLate"] = true, sm.Pct, planLateShown(sm, closedIDs[id])
+			}
+		}
+	}
 	kanbanTotal := 0
 	for _, col := range kanbanCols {
 		kanbanTotal += col.Count
@@ -254,7 +274,10 @@ func (h *SalesHandler) Dashboard(c echo.Context) error {
 			}
 		}
 	}
+	overdue, overdueTotal := h.repo.OverduePackages(currentUserID(c), today, 10) // 95-264: 내 담당 영업 건의 수행 지연
 	return c.Render(http.StatusOK, "sales/dashboard.html", map[string]interface{}{
+		"OverduePlan":      overdue,
+		"OverduePlanTotal": overdueTotal,
 		"Title":         "영업 대시보드",
 		"Active":        NavSalesDashboard,
 		"Unpromoted":    unpromoted,
@@ -417,6 +440,15 @@ func (h *SalesHandler) Show(c echo.Context) error {
 		contacts, _ = h.contactRepo.ListByCustomer(p.CustomerID)
 	}
 	timeline := model.MergeSalesTimeline(acts, hist, changes)
+	if pk := strings.TrimSpace(c.QueryParam("pkg")); pk != "" { // 95-264: 하부 업무에 연결된 활동만 보기
+		var only []model.SalesActivity
+		for _, a := range acts {
+			if a.PackageID == pk {
+				only = append(only, a)
+			}
+		}
+		timeline = model.MergeSalesTimeline(only, nil, nil)
+	}
 	memos, _ := h.repo.ListMemos(p.SalesID)
 	var nextTask *model.WorkTask
 	var nextActions []model.WorkAction
@@ -428,7 +460,7 @@ func (h *SalesHandler) Show(c echo.Context) error {
 		}
 	}
 	tab := strings.TrimSpace(c.QueryParam("tab"))
-	if tab != "parties" {
+	if tab != "parties" && tab != "plan" {
 		tab = "timeline"
 	}
 	var activeParties, inactiveParties []model.SalesParty
@@ -460,6 +492,24 @@ func (h *SalesHandler) Show(c echo.Context) error {
 	selGroups, _ := h.repo.GroupsContaining(p)
 	stageProg := model.BuildSalesStageProgress(p, acts, quotes, time.Now().Format("2006-01-02"))
 	showStageProg := !p.IsSupply() && (p.Stage == model.SalesStage4Discover || p.Stage == model.SalesStage4Propose || p.Stage == model.SalesStage4Bid)
+	planPhases, _ := h.repo.LoadSalesStructure(p.SalesID, time.Now().Format("2006-01-02")) // 95-264
+	packageActs := map[string][]model.SalesActivity{}
+	for _, a := range acts {
+		if a.PackageID != "" && len(packageActs[a.PackageID]) < 5 {
+			packageActs[a.PackageID] = append(packageActs[a.PackageID], a)
+		}
+	}
+	activityPackages := h.repo.ActivePackageChoices(p.SalesID)
+	planNames := map[string]string{}
+	for _, u := range users {
+		planNames[u.UserID] = u.FullName
+	}
+	for i := range planPhases {
+		for j := range planPhases[i].Packages {
+			planPhases[i].Packages[j].AssigneeName = planNames[planPhases[i].Packages[j].AssigneeUID]
+		}
+	}
+	planSummary := model.SummarizeSalesStructure(planPhases)
 	sites, _ := h.repo.ListSalesSites(p.SalesID) // 95-236
 	var activitySites []model.SalesSite
 	for _, st := range sites {
@@ -509,6 +559,17 @@ func (h *SalesHandler) Show(c echo.Context) error {
 		"ProjectStage":        p.Stage,
 		"ProjectStageLabel":   model.SalesActStageLabel(p.Stage),
 		"Users":               users,
+		"Phases":              planPhases,
+		"PackageActs":         packageActs,
+		"PlanSiteOptions":     planSiteOptions(sites),
+		"ActivityPackages":    activityPackages,
+		"PkgFilter":           strings.TrimSpace(c.QueryParam("pkg")),
+		"PlanSummary":         planSummary,
+		"PlanCanWrite":        canWriteSales(c) && p.Stage != model.SalesStage4Closed,
+		"PlanClosedNote":      p.Stage == model.SalesStage4Closed && len(planPhases) > 0,
+		"PlanUsers":           users,
+		"PlanWarn":            strings.TrimSpace(c.QueryParam("plan_warn")),
+		"PlanOK":              strings.TrimSpace(c.QueryParam("plan_ok")),
 		"PartyTypes":          partyTypes,
 		"PartyRoles":          partyRoles,
 		"Parties":             parties,
@@ -1619,6 +1680,8 @@ func (h *SalesHandler) parseActivityForm(c echo.Context) *model.SalesActivity {
 		NextAction:     strings.TrimSpace(c.FormValue("next_action")),
 		NextActionDate: strings.TrimSpace(c.FormValue("next_action_date")),
 		SiteCustomerID: strings.TrimSpace(c.FormValue("site_customer_id")), // 95-236
+		PackageID:      strings.TrimSpace(c.FormValue("package_id")),       // 95-264
+		PlanID:         strings.TrimSpace(c.FormValue("plan_id")),
 	}
 }
 
@@ -1734,4 +1797,21 @@ func querySalesErr(code string) string {
 	default:
 		return ""
 	}
+}
+
+// planSiteOption 작업 계획 대상 사이트 선택용(제외되지 않은 등록 사이트).
+type planSiteOption struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+func planSiteOptions(sites []model.SalesSite) []planSiteOption {
+	out := make([]planSiteOption, 0, len(sites))
+	for _, s := range sites {
+		if s.Excluded {
+			continue
+		}
+		out = append(out, planSiteOption{ID: s.CustomerID, Name: s.Name})
+	}
+	return out
 }
