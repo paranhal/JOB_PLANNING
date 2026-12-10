@@ -398,7 +398,7 @@
         <tbody>
           {{range .SitePage}}
           <tr class="border-t border-line" data-site-row data-site-id="{{.CustomerID}}" data-site-status="{{if .Excluded}}excluded{{else if .Visited}}visited{{else}}pending{{end}}">
-            <td class="p-2">{{.Name}}{{if .ParentName}}<span class="text-ui-xs text-ink-muted"> · {{.ParentName}}</span>{{end}}</td>
+            <td class="p-2" data-site-name{{if .NameMissing}} data-site-missing{{end}}><span class="font-semibold">{{.Name}}</span>{{if .NameMissing}}<span class="block text-ui-xs text-ink-muted">{{.CustomerID}}</span>{{else}}{{if .ParentName}}<span class="text-ui-xs text-ink-muted"> · {{.ParentName}}</span>{{end}}{{if .Region}}<span class="block text-ui-xs text-ink-muted">{{.Region}}</span>{{end}}{{end}}</td>
             <td class="p-2"><span class="badge {{if .Visited}}badge-success{{else}}badge-neutral{{end}}">{{.StatusLabel}}</span>{{if .ExcludedReason}}<span class="block text-ui-xs text-ink-muted">{{.ExcludedReason}}</span>{{end}}</td>
             <td class="p-2 whitespace-nowrap">{{if .VisitedAt}}{{.VisitedAt}}{{else}}—{{end}}</td>
             <td class="p-2">{{if .VisitCount}}{{.VisitCount}}회{{else}}—{{end}}</td>

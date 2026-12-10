@@ -71,7 +71,7 @@
             <select name="site_customer_id" class="w-full border rounded-lg px-3 py-2 text-sm" aria-label="방문 사이트">
               <option value="">사이트 선택 안 함</option>
               {{range .ActivitySites}}
-              <option value="{{.CustomerID}}">{{.Name}}{{if .Visited}} · 방문함{{end}}</option>
+              <option value="{{.CustomerID}}">{{.Name}}{{if .NameMissing}} {{.CustomerID}}{{end}}{{if .Visited}} · 방문함{{end}}</option>
               {{end}}
             </select>
             {{end}}

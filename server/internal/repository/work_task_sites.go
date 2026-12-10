@@ -262,30 +262,16 @@ func (r *WBRepo) SearchWorkTaskCustomers(q, projectID string, selected []string,
 	if len(sel) == 0 && utf8.RuneCountInString(q) < 2 {
 		return nil, nil
 	}
-	lq := CustomerQuery{Scope: ScopeSite, Limit: limit}
+	var opts []CustomerOption
+	var err error
 	if len(sel) > 0 {
-		lq.IncludeIDs = sel
-		lq.Q = ""
-		lq.Limit = len(sel)
+		// 95-263: 선택 사이트는 ID만 정확히 조회한다(활성 전체에 덧붙이는 IncludeIDs 가 아니다).
+		opts, err = NewCustomerRepo(r.db).LookupOnlyIDs(sel)
 	} else {
-		lq.Q = q
+		opts, _, err = NewCustomerRepo(r.db).Lookup(CustomerQuery{Scope: ScopeSite, Limit: limit, Q: q})
 	}
-	opts, _, err := NewCustomerRepo(r.db).Lookup(lq)
 	if err != nil {
 		return nil, err
-	}
-	if len(sel) > 0 {
-		want := map[string]bool{}
-		for _, id := range sel {
-			want[id] = true
-		}
-		var keep []CustomerOption
-		for _, o := range opts {
-			if want[o.ID] {
-				keep = append(keep, o)
-			}
-		}
-		opts = keep
 	}
 	onProj := map[string]bool{}
 	if projectID != "" && len(opts) > 0 {

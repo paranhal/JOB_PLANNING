@@ -7,10 +7,14 @@ import "fmt"
 // 방문 완료는 저장하지 않고 활동(방법=방문, site_customer_id=사이트)에서 매번 계산한다.
 // 그래서 활동을 고치거나 지워도 진행 상태가 어긋나지 않는다.
 
+// SalesSiteNameMissing 고객이 삭제돼 기관 정보를 찾을 수 없을 때의 표시(95-263).
+const SalesSiteNameMissing = "(기관 정보 없음)"
+
 // SalesSite 사업에 연결된 사이트 한 곳.
 type SalesSite struct {
 	CustomerID     string
 	Name           string
+	NameMissing    bool // 95-263: 고객 정보를 찾지 못했다(삭제된 고객). Name 은 안내 문구
 	ParentName     string
 	Region         string
 	Excluded       bool

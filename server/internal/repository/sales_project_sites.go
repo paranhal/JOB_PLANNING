@@ -144,7 +144,10 @@ func (r *SalesRepo) ListSalesSites(salesID string) ([]model.SalesSite, error) {
 	if len(list) == 0 {
 		return nil, nil
 	}
-	names, _ := NewCustomerRepo(r.db).LookupByIDs(ids)
+	names, err := NewCustomerRepo(r.db).LookupByIDs(ids)
+	if err != nil {
+		return nil, err
+	}
 	visits := map[string]model.SalesSite{}
 	vr, err := r.db.Query(`SELECT site_customer_id, COUNT(*), MIN(activity_date), MAX(activity_date)
 		FROM sales_activities
@@ -168,7 +171,8 @@ func (r *SalesRepo) ListSalesSites(salesID string) ([]model.SalesSite, error) {
 			list[i].Name, list[i].ParentName, list[i].Region = o.Name, o.ParentName, o.Region
 		}
 		if list[i].Name == "" {
-			list[i].Name = list[i].CustomerID
+			// 95-263: 고객이 삭제돼 정말 찾을 수 없을 때만 안내 문구. 번호는 CustomerID 로 따로 가진다.
+			list[i].Name, list[i].NameMissing = model.SalesSiteNameMissing, true
 		}
 		if v, ok := visits[list[i].CustomerID]; ok && v.VisitCount > 0 {
 			list[i].Visited, list[i].VisitCount = true, v.VisitCount

@@ -257,24 +257,77 @@ func (r *CustomerRepo) Lookup(q CustomerQuery) ([]CustomerOption, int, error) {
 	return out, total, nil
 }
 
-func (r *CustomerRepo) LookupByIDs(ids []string) (map[string]CustomerOption, error) {
+// lookupOnlyChunk 95-263: 선택 ID 조회를 나누는 크기(SQLite 변수 한도 회피).
+const lookupOnlyChunk = 500
+
+// LookupOnlyIDs 95-263: 「선택한 ID만」 정확히 조회한다.
+// Lookup 의 IncludeIDs(활성 전체 OR 선택 ID — 콤보에서 비활성 선택값을 보이게 하는 용도)와 달리
+// WHERE customer_id IN (…) 만 적용한다. is_active·party_kind 조건과 Limit 이 없어 비활성·가고객·
+// partner/vendor 도 포함되고, 없는 ID는 결과에서 빠질 뿐 오류가 아니다. 입력 순서를 유지한다.
+func (r *CustomerRepo) LookupOnlyIDs(ids []string) ([]CustomerOption, error) {
 	ids = uniqueNonEmpty(ids)
-	out := map[string]CustomerOption{}
-	if len(ids) == 0 {
-		return out, nil
+	if r == nil || r.db == nil || len(ids) == 0 {
+		return []CustomerOption{}, nil
 	}
-	opts, _, err := r.Lookup(CustomerQuery{Scope: ScopeParty, IncludeIDs: ids, Limit: len(ids) + 8})
+	byID := make(map[string]CustomerOption, len(ids))
+	for start := 0; start < len(ids); start += lookupOnlyChunk {
+		end := start + lookupOnlyChunk
+		if end > len(ids) {
+			end = len(ids)
+		}
+		part := ids[start:end]
+		args := make([]interface{}, 0, len(part))
+		for _, id := range part {
+			args = append(args, id)
+		}
+		rows, err := r.db.Query(`
+		SELECT c.customer_id, c.org_name, COALESCE(p.org_name,''),
+		       COALESCE(NULLIF(TRIM(cfg.region),''), NULLIF(TRIM(c.addr_sigungu),''), COALESCE(c.addr_sido,'')),
+		       COALESCE(c.addr_sido,''), COALESCE(c.addr_sigungu,''),
+		       COALESCE(cfg.short_name,''),
+		       COALESCE(NULLIF(TRIM(c.party_kind),''),'customer'),
+		       CASE WHEN c.is_active=1 THEN 0 ELSE 1 END,
+		       COALESCE(c.is_provisional,0)`+customerLookupFrom+`
+		WHERE c.customer_id IN (`+lookupPlaceholders(len(part))+`)`, args...)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var it CustomerOption
+			var inactive, prov int
+			if err := rows.Scan(&it.ID, &it.Name, &it.ParentName, &it.Region, &it.AddrSido, &it.AddrSigungu, &it.ShortName, &it.PartyKind, &inactive, &prov); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			it.Inactive = inactive == 1
+			it.Provisional = prov == 1
+			byID[it.ID] = it
+		}
+		err = rows.Err()
+		rows.Close()
+		if err != nil {
+			return nil, err
+		}
+	}
+	out := make([]CustomerOption, 0, len(byID))
+	for _, id := range ids {
+		if it, ok := byID[id]; ok {
+			out = append(out, it)
+		}
+	}
+	assignCustomerLabels(out)
+	return out, nil
+}
+
+// LookupByIDs 선택한 ID 전부의 이름·상위기관·지역. LookupOnlyIDs 를 쓴다(95-263).
+func (r *CustomerRepo) LookupByIDs(ids []string) (map[string]CustomerOption, error) {
+	opts, err := r.LookupOnlyIDs(ids)
 	if err != nil {
 		return nil, err
 	}
-	want := map[string]bool{}
-	for _, id := range ids {
-		want[id] = true
-	}
+	out := make(map[string]CustomerOption, len(opts))
 	for _, o := range opts {
-		if want[o.ID] {
-			out[o.ID] = o
-		}
+		out[o.ID] = o
 	}
 	return out, nil
 }
