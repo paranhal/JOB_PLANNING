@@ -200,3 +200,29 @@ func parseWeeklyRowForm(c echo.Context, orgID string) repository.WeeklyReportRow
 		Active:       c.FormValue("is_active") != "0",
 	}
 }
+
+// CreateCompanyWeeklyUnlinkedRow 95-266: 「기타 업무」(사업 미연결 업무 통칭) 행을 한 번에 추가한다. 이미 있으면 그대로 둔다(멱등).
+func (h *StatsHandler) CreateCompanyWeeklyUnlinkedRow(c echo.Context) error {
+	if !canWriteCompanyWeekly(c) {
+		return echo.ErrForbidden
+	}
+	orgID, err := resolveInsertOrg(c)
+	if err != nil {
+		return echo.ErrForbidden
+	}
+	key, created, err := h.repo.EnsureWeeklyUnlinkedRow(orgID)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+	}
+	q := url.Values{}
+	if created {
+		accessLog(c, auditlog.Record{
+			Action: auditlog.ActionCreate, TargetTable: "weekly_report_rows", TargetID: key,
+			Reason: "주간보고 「기타 업무」 행 추가", Result: auditlog.ResultOK,
+		})
+		q.Set("ok", "「기타 업무」 행을 추가했습니다")
+	} else {
+		q.Set("ok", "「기타 업무」 행이 이미 있습니다")
+	}
+	return c.Redirect(http.StatusSeeOther, weeklyAppendQuery(weeklySafeNext(c, orgID), q))
+}

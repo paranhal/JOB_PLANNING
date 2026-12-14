@@ -1,10 +1,27 @@
 {{define "weekly_unassigned"}}
 {{$n := 0}}{{$fn := 0}}{{if .Draft}}{{$n = .Draft.UnassignedMainN}}{{$fn = .Draft.UnassignedForeignTaskN}}{{end}}
-{{if or $n $fn .FlashOK .FlashErr .NeedRow .WeeklyDebug}}
+{{$noRows := false}}{{if .Draft}}{{$noRows = .Draft.NoRegisteredRows}}{{end}}
+{{if or $n $fn .FlashOK .FlashErr .NeedRow .WeeklyDebug $noRows}}
 <section id="weekly-unassigned" class="card p-4 mt-4 border-line" data-weekly-unassigned>
   {{if .FlashOK}}<p class="flash-success rounded-card mb-3">{{.FlashOK}}</p>{{end}}
   {{if .FlashErr}}<p class="flash-warning rounded-card mb-3">{{.FlashErr}}</p>{{end}}
   {{if .NeedReagg}}<p class="flash-warning rounded-card mb-3">확정된 주차입니다. 행은 추가됐으니 「다시 집계」가 필요합니다. 확정 상태는 바꾸지 않았습니다.</p>{{end}}
+  {{if and $noRows .CanWrite .Draft.AddableProjects}}
+  <form method="post" action="/stats/company-weekly/rows/from-projects" class="flash-warning rounded-card mb-3 p-3" data-weekly-norows>
+    <input type="hidden" name="week" value="{{.Week}}">
+    <input type="hidden" name="org" value="{{.OrgID}}">
+    {{if .Next}}<input type="hidden" name="next" value="{{.Next}}">{{end}}
+    <p class="text-ui-sm text-ink mb-2">이 조직의 보고 행이 없습니다. 진행 중 사업 {{len .Draft.AddableProjects}}개를 한 번에 행으로 추가할 수 있습니다. 필요 없는 사업은 체크를 해제하세요.</p>
+    <ul class="text-ui-sm text-ink space-y-1 mb-2">
+      {{range .Draft.AddableProjects}}
+      <li><label class="inline-flex items-center gap-2"><input type="checkbox" name="project_id" value="{{.ProjectID}}" checked class="rounded"> {{.ProjectName}}</label></li>
+      {{end}}
+    </ul>
+    <button class="btn-primary btn-sm" type="submit">진행 중 사업 {{len .Draft.AddableProjects}}개를 보고서 행으로 추가</button>
+  </form>
+  {{else if $noRows}}
+  <p class="flash-warning rounded-card mb-3 p-3 text-ui-sm" data-weekly-norows>이 조직의 보고 행이 없습니다. 행 관리에서 사업 행을 추가하세요.</p>
+  {{end}}
   {{if and .NeedRow .CanWrite}}
   <form method="post" action="/stats/company-weekly/rows/from-projects" class="flash-warning rounded-card mb-3 p-3">
     <input type="hidden" name="project_id" value="{{.NeedRow}}">
@@ -19,7 +36,15 @@
   <details class="rounded-card border border-line bg-canvas px-4 py-3" open>
     <summary class="text-ui font-semibold text-ink cursor-pointer">보고서에 포함되지 않은 활동 {{$n}}건</summary>
     {{if .Draft.UnassignedNoProject}}
-    <p class="mt-2 text-ui-sm text-ink-muted">행 관리에서 ‘사업 미연결 업무(통칭)’ 행을 추가하면 사업이 없는 업무가 그 행에 모입니다.</p>
+    <p class="mt-2 text-ui-sm text-ink-muted">‘사업 미연결 업무(통칭)’ 행(「기타 업무」)을 추가하면 사업이 없는 업무가 그 행에 모입니다. 사업이 있는 업무는 아래에서 사업을 연결하세요.</p>
+    {{if .CanWrite}}
+    <form method="post" action="/stats/company-weekly/rows/unlinked" class="mt-2" data-weekly-unlinked-add>
+      <input type="hidden" name="week" value="{{.Week}}">
+      <input type="hidden" name="org" value="{{.OrgID}}">
+      {{if .Next}}<input type="hidden" name="next" value="{{.Next}}">{{end}}
+      <button class="btn-secondary btn-sm" type="submit">「기타 업무」 행 추가</button>
+    </form>
+    {{end}}
     {{end}}
     {{if .WeeklyDebug}}
     <div class="mt-3 overflow-x-auto" data-weekly-debug>
@@ -170,11 +195,21 @@
     <div class="mt-4" data-weekly-task-link>
       <details class="rounded-card border border-line p-3" {{if eq $n 0}}open{{end}}>
         <summary class="text-ui-sm font-extrabold text-ink cursor-pointer">다른 조직 사업에 연결된 업무 {{.Draft.UnassignedForeignTaskN}}건</summary>
-        <p class="mt-2 text-ui-xs text-ink-muted">다른 조직 사업입니다. 이 조직 보고서 행으로는 추가하지 않습니다. 연결 변경만 할 수 있습니다.</p>
+        <p class="mt-2 text-ui-xs text-ink-muted">다른 조직 소유 사업이고 이 조직 보고서에 행이 없습니다. 지원 업무라면 보고서 행으로 추가하면 이 조직 담당자의 업무가 그 행에 모입니다(소유 조직 보고서에는 섞이지 않습니다).</p>
         {{range .Draft.UnassignedForeign}}
         <div class="mt-2">
           <p class="text-ui-sm font-semibold text-ink">{{.ProjectName}}{{if .ProjectKind}} <span class="text-ui-xs badge-neutral">{{projectKindLabel .ProjectKind}}</span>{{end}}
             <span class="text-ui-xs text-ink-muted font-normal">{{.Count}}건 · {{.KindSummary}}</span></p>
+          {{if $.CanWrite}}
+          <form method="post" action="/stats/company-weekly/rows/from-projects" class="mt-1" data-weekly-foreign-add>
+            <input type="hidden" name="week" value="{{$.Week}}">
+            <input type="hidden" name="org" value="{{$.OrgID}}">
+            {{if $.Next}}<input type="hidden" name="next" value="{{$.Next}}">{{end}}
+            <input type="hidden" name="confirm_foreign" value="1">
+            <input type="hidden" name="project_id" value="{{.ProjectID}}">
+            <button class="btn-primary btn-sm" type="submit">보고서 행으로 추가 (타 조직 사업)</button>
+          </form>
+          {{end}}
           <ul class="mt-1 text-ui-sm text-ink space-y-1">
             {{range .Items}}
             {{$lk := "work_task"}}{{if eq .Kind "as"}}{{$lk = "as_receipt"}}{{else if eq .Kind "maintenance"}}{{$lk = "maintenance_visit"}}{{end}}

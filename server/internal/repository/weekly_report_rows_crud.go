@@ -463,3 +463,31 @@ func (r *StatsRepo) OrgShortAndName(orgID string) (short, name string) {
 	}
 	return short, name
 }
+
+// EnsureWeeklyUnlinkedRow 95-266: 사업이 없는 업무를 모으는 「기타 업무」 행(activity_kind=unlinked)을 만든다. 이미 있으면 켜기만 한다.
+func (r *StatsRepo) EnsureWeeklyUnlinkedRow(orgID string) (key string, created bool, err error) {
+	orgID, err = RequireInsertOrg(orgID)
+	if err != nil {
+		return "", false, err
+	}
+	all, err := r.ListWeeklyReportRowsOrg(orgID, false)
+	if err != nil {
+		return "", false, err
+	}
+	for i := range all {
+		if activityKindOf(all[i]) == "unlinked" {
+			if !all[i].Active {
+				if err := r.SetWeeklyReportRowActive(orgID, all[i].Key, true); err != nil {
+					return "", false, err
+				}
+			}
+			return all[i].Key, false, nil
+		}
+	}
+	no, sortN := nextWeeklyNoAndSort(all)
+	key, err = r.InsertWeeklyReportRow(WeeklyReportRowInput{
+		OrgID: orgID, DisplayName: "기타 업무", Kind: "activity", ActivityKind: "unlinked",
+		NoLabel: no, SortOrder: sortN, Active: true,
+	})
+	return key, err == nil, err
+}

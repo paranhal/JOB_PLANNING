@@ -154,6 +154,9 @@ type CompanyWeeklyDraft struct {
 	UnassignedForeign      []CompanyWeeklyUnassignedProject
 	UnassignedForeignTaskN int
 	UnassignedMainN        int
+	// 95-266: 등록된 보고 행(가상 행 제외)이 하나도 없는 조직이면 true. AddableProjects 는 그 조직 소유의 진행 중 사업 중 행이 없는 것.
+	NoRegisteredRows bool
+	AddableProjects  []CompanyWeeklyUnassignedProject
 	IncompleteMnt          []IncompleteMntVisit
 	DebugExclusions        []CompanyWeeklyExclusion
 	ReportStatus           string

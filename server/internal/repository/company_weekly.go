@@ -158,6 +158,8 @@ func (r *StatsRepo) BuildCompanyWeeklyDraftOrg(anchor time.Time, orgID string) (
 		}
 	}
 
+	registeredRows := len(mapRows)
+
 	win := WeeklyPlanWindow(mustParseDay(p.PrevFrom, anchor.Location()))
 	// 95-227: 실적(완료·미완) 구간은 오늘로 잘린 값을 쓴다. 계획 구간(PlanFrom~PlanToEx)은 자르지 않는다.
 	win.WeekToEx = p.PrevToEx
@@ -181,6 +183,12 @@ func (r *StatsRepo) BuildCompanyWeeklyDraftOrg(anchor time.Time, orgID string) (
 	}
 
 	out := model.CompanyWeeklyDraft{Period: p, IncompleteMnt: incomplete}
+	if registeredRows == 0 && orgID != OrgAll {
+		out.NoRegisteredRows = true
+		if add, e := r.listAddableOrgProjects(orgID); e == nil {
+			out.AddableProjects = add
+		}
+	}
 	for i, row := range mapRows {
 		item := model.CompanyWeeklyRow{
 			RowKey:       row.Key,
@@ -1497,4 +1505,27 @@ func (r *StatsRepo) WeeklyTaskLinks(ids []string, orgID string) (map[string]stri
 		}
 	}
 	return out, nil
+}
+
+// listAddableOrgProjects 95-266: 보고 행이 하나도 없는 조직용. 이 조직 소유의 진행 중 사업(테스트 제외)을 돌려준다.
+// 시드를 만들지 않고 사용자가 한 번에 행으로 추가하도록 안내하는 데만 쓴다.
+func (r *StatsRepo) listAddableOrgProjects(orgID string) ([]model.CompanyWeeklyUnassignedProject, error) {
+	rows, err := r.db.Query(`
+		SELECT project_id, name, COALESCE(NULLIF(TRIM(project_kind),''),'maintenance')
+		  FROM work_projects
+		 WHERE TRIM(COALESCE(org_id,''))=? AND COALESCE(status,'')='active' AND COALESCE(is_test,0)=0
+		 ORDER BY name`, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []model.CompanyWeeklyUnassignedProject
+	for rows.Next() {
+		g := model.CompanyWeeklyUnassignedProject{ProjectOrgID: orgID}
+		if err := rows.Scan(&g.ProjectID, &g.ProjectName, &g.ProjectKind); err != nil {
+			return nil, err
+		}
+		out = append(out, g)
+	}
+	return out, rows.Err()
 }
