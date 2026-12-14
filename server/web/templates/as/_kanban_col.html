@@ -22,7 +22,7 @@
         <span class="text-[11px] text-gray-600">{{if .AssignedTo}}● {{.AssignedTo}}{{else}}<span class="text-amber-600">미배정</span>{{end}}</span>
         {{if .VisitScheduledDate}}
         <span class="text-[10px] font-medium {{if and (gt .VisitDaysOverdue 0) .VisitDone}}text-amber-600{{else if gt .VisitDaysOverdue 0}}text-red-500{{else if eq .VisitDaysOverdue 0}}text-sky-600{{else}}text-gray-400{{end}}">
-          {{if and (gt .VisitDaysOverdue 0) .VisitDone}}방문함{{else if gt .VisitDaysOverdue 0}}D+{{.VisitDaysOverdue}}{{else if eq .VisitDaysOverdue 0}}오늘{{else}}{{.VisitScheduledDate}}{{end}}
+          {{if and (gt .VisitDaysOverdue 0) .VisitDone}}방문함{{else if gt .VisitDaysOverdue 0}}D+{{.VisitDaysOverdue}}{{else if eq .VisitDaysOverdue 0}}오늘{{else}}{{if .UpcomingScheduled}}<span data-as-upcoming>진행예정 </span>{{end}}{{.VisitScheduledDate}}{{end}}
         </span>
         {{else}}
         <span class="text-[10px] text-gray-400">{{.DaysElapsed}}일 경과</span>

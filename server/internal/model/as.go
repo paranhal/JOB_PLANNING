@@ -167,6 +167,7 @@ type ASListItem struct {
 	VisitScheduledDate string       `json:"visit_scheduled_date"`    // 예정업무일 YYYY-MM-DD
 	VisitDaysOverdue   int          `json:"visit_days_overdue"`      // 방문일 기준 경과(오늘-예정일, 양수=지남)
 	VisitDone          bool         `json:"visit_done"`              // 예정일 이후 방문(처리) 이력이 있음 — 경과가 아니라 다음 일정 미정
+	UpcomingScheduled  bool         `json:"upcoming_scheduled"`      // 95-269: 방문예정일이 아직 안 된 배정·진행 건 → 「진행예정」으로 표시(저장 상태는 그대로)
 	IsReopen           bool         `json:"is_reopen"`               // 완료 건의 동일 증상 재접수
 	ParentASID         string       `json:"parent_as_id,omitempty"`  // 재접수·이관후속 원 건
 	WorkChildren       []ASWorkItem `json:"work_children,omitempty"` // 목록 들여쓰기용 하부업무

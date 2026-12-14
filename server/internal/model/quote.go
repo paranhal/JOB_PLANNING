@@ -2,6 +2,7 @@ package model
 
 import (
 	"fmt"
+	"math"
 	"net/url"
 	"strings"
 	"time"
@@ -921,28 +922,55 @@ func AssertGroupSumEquals(lines []SalesQuoteLine, want int) error {
 	return nil
 }
 
+// ReverseQuoteLines 목표 총액(VAT 포함)에 맞게 단가를 비례 역산한다.
+// 95-269: VAT 미포함 모드는 라인 합이 공급가이고 합계 = 공급가 + 부가세이므로, 공급가 목표를 목표/1.1 로 잡고
+// 잔차 보정도 공급가 기준(차이/1.1)으로 한다. 포함 모드는 라인 합이 곧 합계다.
 func ReverseQuoteLines(lines []SalesQuoteLine, target int, vatMode, roundRule string) []SalesQuoteLine {
 	out := PrepareQuoteLines(lines)
 	if target <= 0 || len(out) == 0 {
 		return out
 	}
+	excluded := NormalizeVATMode(vatMode) != QuoteVATIncluded
+	toSum := func(total int) int { // 합계 → 라인 합
+		if excluded {
+			return int(math.Round(float64(total) / 1.1))
+		}
+		return total
+	}
+	want := toSum(target)
 	base := sumLineAmount(out)
 	if base <= 0 {
 		if len(out) == 1 && out[0].Qty > 0 {
-			out[0].UnitPrice = target
+			out[0].UnitPrice = want
 			out[0].Amount = LineAmount(out[0])
 		}
 		return out
 	}
 	for i := range out {
-		out[i].UnitPrice = int(float64(out[i].UnitPrice) * float64(target) / float64(base))
+		out[i].UnitPrice = int(float64(out[i].UnitPrice) * float64(want) / float64(base))
 		out[i].Amount = LineAmount(out[i])
 	}
-	tot := ComputeQuoteTotals(out, vatMode, roundRule)
-	diff := target - tot.Total
-	if diff != 0 && len(out) > 0 && out[len(out)-1].Qty > 0 {
-		out[len(out)-1].UnitPrice += int(float64(diff) / out[len(out)-1].Qty)
-		out[len(out)-1].Amount = LineAmount(out[len(out)-1])
+	last := len(out) - 1
+	for iter := 0; iter < 5 && out[last].Qty > 0; iter++ {
+		tot := ComputeQuoteTotals(out, vatMode, roundRule)
+		diff := target - tot.Total
+		if diff == 0 {
+			break
+		}
+		delta := toSum(diff)
+		if delta == 0 {
+			if diff > 0 {
+				delta = 1
+			} else {
+				delta = -1
+			}
+		}
+		step := int(math.Round(float64(delta) / out[last].Qty))
+		if step == 0 {
+			break
+		}
+		out[last].UnitPrice += step
+		out[last].Amount = LineAmount(out[last])
 	}
 	return out
 }

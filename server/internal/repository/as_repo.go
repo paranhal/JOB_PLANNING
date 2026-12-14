@@ -46,7 +46,17 @@ const daysElapsedSQL = `MAX(0, CAST((
 			THEN julianday(` + asCompleteDateSQL + `)
 			ELSE julianday(` + visitDateToday + `)
 		END
-	) - julianday(date(ar.receipt_datetime)) AS INTEGER))`
+	) - julianday(CASE
+		WHEN ar.status NOT IN ` + model.SQLStatusFullyClosed + `
+		     AND COALESCE(ar.visit_scheduled_date,'') != ''
+		     AND NOT EXISTS (SELECT 1 FROM as_processes _p WHERE _p.as_id = ar.as_id AND _p.process_datetime >= ar.visit_scheduled_date)
+		THEN ar.visit_scheduled_date
+		ELSE date(ar.receipt_datetime) END) AS INTEGER))`
+
+// asScheduledUpcomingSQL 95-269: 방문예정일이 오늘 이후(미도래)인 건. 이런 건은 아직 지연이 아니다.
+func asScheduledUpcomingSQL(alias string) string {
+	return `(COALESCE(` + alias + `visit_scheduled_date,'') != '' AND ` + alias + `visit_scheduled_date > ` + visitDateToday + `)`
+}
 
 // visitAlreadyDone 예정일 당일 이후에 처리(방문) 이력이 남아 있는지.
 // 일정을 미루거나 앞당겨 다녀온 뒤 예정일만 옛 날짜로 남아 있는 건을
@@ -99,7 +109,8 @@ func (r *ASRepo) ListFiltered(orgID, status, search, mineUserID string, mineKeys
 	switch status {
 	case "overdue":
 		cond := ` AND ar.status IN ('received','assigned','in_progress')
-		          AND julianday('now') - julianday(ar.receipt_datetime) > 3`
+		          AND julianday('now') - julianday(ar.receipt_datetime) > 3
+		          AND NOT ` + asScheduledUpcomingSQL("ar.")
 		baseQuery += cond
 		countQuery += cond
 	case "today":
@@ -252,6 +263,8 @@ func (r *ASRepo) ListFiltered(orgID, status, search, mineUserID string, mineKeys
 		}
 		item.VisitDone = visitDone == 1
 		item.IsReopen = isReopen == 1
+		item.UpcomingScheduled = item.VisitScheduledDate != "" && item.VisitDaysOverdue < 0 &&
+			(item.Status == "assigned" || item.Status == "in_progress")
 		item.GroupSize = groupSize
 		item.ReceiptDatetime = parseTime(receiptStr)
 		items = append(items, item)
@@ -326,7 +339,8 @@ func (r *ASRepo) StatsFiltered(mineUserID string, mineKeys []string) (*model.ASS
 			COALESCE(SUM(CASE WHEN status IN ` + model.SQLStatusStatsCompleted + `
 			         AND ` + asCompleteDTCol + ` >= ? AND ` + asCompleteDTCol + ` < ? THEN 1 ELSE 0 END), 0) AS completed,
 			COALESCE(SUM(CASE WHEN status IN ('received','assigned','in_progress','partial_complete')
-			         AND julianday('now')-julianday(receipt_datetime) > 3 THEN 1 ELSE 0 END), 0) AS overdue,
+			         AND julianday('now')-julianday(receipt_datetime) > 3
+			         AND NOT ` + asScheduledUpcomingSQL("") + ` THEN 1 ELSE 0 END), 0) AS overdue,
 			COALESCE(SUM(CASE WHEN receipt_datetime >= ? AND receipt_datetime < ? THEN 1 ELSE 0 END), 0) AS today,
 			COALESCE(SUM(CASE WHEN receipt_datetime >= ? AND receipt_datetime < ? THEN 1 ELSE 0 END), 0) AS week_recv,
 			COALESCE(SUM(CASE WHEN status IN ` + model.SQLStatusStatsCompleted + `
@@ -414,7 +428,8 @@ func (r *ASRepo) AssigneeDashboardStats() ([]model.AssigneeDashStats, error) {
 			COALESCE(SUM(CASE WHEN ar.status IN ` + model.SQLStatusStatsCompleted + `
 			         AND ` + asCompleteDT + ` >= ? AND ` + asCompleteDT + ` < ? THEN 1 ELSE 0 END), 0) AS day_done,
 			COALESCE(SUM(CASE WHEN ar.status IN ('received','assigned','in_progress','partial_complete')
-			         AND julianday('now')-julianday(ar.receipt_datetime) > 3 THEN 1 ELSE 0 END), 0) AS overdue
+			         AND julianday('now')-julianday(ar.receipt_datetime) > 3
+			         AND NOT ` + asScheduledUpcomingSQL("ar.") + ` THEN 1 ELSE 0 END), 0) AS overdue
 		FROM as_receipts ar
 		LEFT JOIN users u ON u.user_id = ar.assigned_user_id
 		WHERE COALESCE(ar.assigned_to,'') != '' OR COALESCE(ar.assigned_user_id,'') != ''

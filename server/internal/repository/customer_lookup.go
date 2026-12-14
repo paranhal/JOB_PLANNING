@@ -211,14 +211,24 @@ func (r *CustomerRepo) Lookup(q CustomerQuery) ([]CustomerOption, int, error) {
 		       CASE WHEN c.is_active=1 THEN 0 ELSE 1 END,
 		       COALESCE(c.is_provisional,0)` + customerLookupFrom + where
 	orderArgs := append([]interface{}{}, args...)
+	// 95-269: 선택값 복원(include)은 limit 이 작아도 그 고객이 응답에 반드시 들어가도록 선택 ID 를 맨 앞에 둔다.
+	incFirst := ""
+	if ids := uniqueNonEmpty(q.IncludeIDs); len(ids) > 0 {
+		incFirst = `CASE WHEN c.customer_id IN (` + lookupPlaceholders(len(ids)) + `) THEN 0 ELSE 1 END, `
+		incArgs := make([]interface{}, 0, len(ids))
+		for _, id := range ids {
+			incArgs = append(incArgs, id)
+		}
+		orderArgs = append(orderArgs, incArgs...)
+	}
 	if term != "" {
-		sel += ` ORDER BY CASE
+		sel += ` ORDER BY ` + incFirst + `CASE
 			WHEN c.org_name = ? COLLATE NOCASE THEN 0
 			WHEN c.org_name LIKE ? ESCAPE '\' THEN 1
 			ELSE 2 END, c.org_name COLLATE NOCASE`
 		orderArgs = append(orderArgs, term, lookupLikePrefix(term))
 	} else {
-		sel += ` ORDER BY c.org_name COLLATE NOCASE`
+		sel += ` ORDER BY ` + incFirst + `c.org_name COLLATE NOCASE`
 	}
 	if q.Limit > 0 {
 		sel += ` LIMIT ?`
