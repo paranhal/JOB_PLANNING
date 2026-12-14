@@ -6,6 +6,7 @@ var orgScopeAllowlist = map[string]string{
 	"SearchCustomersWithoutConfig": "95-9A Q1/95-22. 점검 사이트 고객 검색은 조직별 관리가 아니다. Lookup 후 등록 여부만 붙인다.",
 	"lookupCustomerName":           "전사 공용 마스터 — 95-2E. 사업 엑셀 업로드는 활성 고객 전체에서 이름 조회, 사업 부서 소속 1건이면 우선.",
 	"List":                         "전사 공용 마스터 — 95-2E",
+	"taskSearchWhere":              "95-267 검색어 조건만 만든다. 조직 조건은 SearchTasks 가 workTaskVisibleOrgSQL 로 덧붙인다.",
 	"listProjects":                 "사업 전 직원 조회 — 95-2E. 쓰기는 GetVisible(write). 집계는 ListContractsInOrg.",
 	"Lookup":                       "전사 공용 마스터 — 95-2E/95-9A/95-22, CustomerLookup 단일 구현",
 	"LookupByIDs":                  "전사 공용 마스터 — 95-2E/95-9A/95-22, CustomerLookup 단일 구현",

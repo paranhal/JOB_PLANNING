@@ -433,6 +433,7 @@ func RenderPartial(c echo.Context, name string, data interface{}) error {
 
 func funcMap() template.FuncMap {
 	return template.FuncMap{
+		"searchHL": searchHighlight,
 		"add": func(a, b int) int { return a + b },
 		"boardQ": func(base interface{}, key, val string) string {
 			s := ""

@@ -372,12 +372,6 @@ func filterTasksForPersonalAssignee(tasks []model.WorkTask, members map[string][
 	return out
 }
 
-func boardSearchHit(it boardItem, q string) bool {
-	_ = it
-	_ = q
-	return true
-}
-
 func parseClockMin(s string) (int, bool) {
 	s = strings.TrimSpace(s)
 	if len(s) < 4 {
@@ -635,12 +629,8 @@ func (h *WorkboardHandler) personalBoardData(c echo.Context) (map[string]interfa
 	}
 	mergeKanbanOpen(h, c, &entries, currentOrg(c), scope, today)
 
-	filterHit := func(it boardItem) bool {
-		if !boardSearchHit(it, q) {
-			return false
-		}
-		return true
-	}
+	searchTerms := repository.ParseSearchTerms(q)
+	filterHit := h.boardSearchMatcher(entries, searchTerms)
 	var placed, overdue, unplaced []boardItem
 	for _, it := range entries.Placed {
 		if filterHit(it) {
@@ -961,6 +951,7 @@ func (h *WorkboardHandler) personalBoardData(c echo.Context) (map[string]interfa
 		"Q":                  q,
 		"Items":              items,
 		"Count":              uniqueTaskCount(items),
+		"SearchN":            uniqueTaskCount(items),
 		"BoardSummary":       sum,
 		"Unplaced":           unplaced,
 		"UnplacedN":          unplacedN,
@@ -1035,14 +1026,36 @@ func (h *WorkboardHandler) personalBoardData(c echo.Context) (map[string]interfa
 		"KanbanDrop":         "el",
 		"KanbanHint":         "유형 열 합계는 머리글 건수의 합과 같습니다. 한 카드는 한 열에만 있습니다.",
 	}
+	{
+		keepNoQ := cloneBoardQuery(keep)
+		keepNoQ.Del("q")
+		base := boardModeURL(display, period, ds, keepNoQ)
+		action, hidden := base, [][2]string{}
+		if u, perr := url.Parse(base); perr == nil {
+			action = u.Path
+			for k, vs := range u.Query() {
+				for _, v := range vs {
+					hidden = append(hidden, [2]string{k, v})
+				}
+			}
+		}
+		data["SearchAction"] = action
+		data["SearchHidden"] = hidden
+		data["SearchClearHref"] = base
+		data["SearchAllHref"] = "/workboard/search?q=" + url.QueryEscape(q)
+		data["SearchOn"] = q != ""
+		data["SearchTerms"] = searchTerms
+	}
 	if display == boardDisplayKanban {
 		af := strings.TrimSpace(scope.AssigneeFilter)
 		cols, total, kErr := h.loadBoardKanban(from, to, ds, af, currentOrg(c))
 		if kErr != nil {
 			return nil, kErr
 		}
+		cols, total = h.filterKanbanColumnsBySearch(cols, searchTerms)
 		data["KanbanColumns"] = cols
 		data["KanbanTotal"] = total
+		data["SearchN"] = total
 	}
 	if display == boardDisplaySchedule && period == boardRangeDay {
 		if err := h.attachCopiedRegisterTimetable(c, data, ds, strings.TrimSpace(scope.AssigneeFilter), currentOrg(c), calItems); err != nil {

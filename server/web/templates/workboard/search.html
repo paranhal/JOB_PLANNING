@@ -1,0 +1,103 @@
+{{define "title"}}업무 검색 · {{appName}}{{end}}
+{{define "content"}}
+<div class="space-y-4" data-work-search>
+  <section class="card">
+    <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
+      <div class="min-w-0">
+        <p class="text-ui-sm font-extrabold tracking-wide text-success">업무 관리</p>
+        <h1 class="mt-0.5 text-2xl font-bold text-ink">업무 검색 <span class="text-ui-sm font-semibold text-ink-muted">기간 제한 없음</span></h1>
+      </div>
+      <a href="{{.BoardHref}}" class="btn btn-secondary btn-sm" data-search-back>업무관리로</a>
+    </div>
+    <form method="get" action="/workboard/search" class="grid gap-3 border-t border-line px-6 py-4 sm:grid-cols-2 lg:grid-cols-4" data-search-form>
+      {{if .MineParam}}<input type="hidden" name="mine" value="{{.MineParam}}">{{end}}
+      <label class="block sm:col-span-2 lg:col-span-4">
+        <span class="mb-1 block text-ui-sm text-ink-muted">검색어 (공백으로 나눈 단어가 모두 일치)</span>
+        <input type="search" name="q" value="{{.Q}}" placeholder="업무번호·제목·기관·사업·담당자" autocomplete="off" autofocus
+               class="h-10 w-full rounded-[10px] border border-line bg-surface px-3 text-ui text-ink" data-search-q>
+      </label>
+      <label class="block"><span class="mb-1 block text-ui-sm text-ink-muted">상태</span>
+        <select name="status" class="h-10 w-full rounded-[10px] border border-line bg-surface px-2 text-ui text-ink">
+          <option value="">전체</option>
+          <option value="open" {{if eq .Status "open"}}selected{{end}}>미완료</option>
+          <option value="done" {{if eq .Status "done"}}selected{{end}}>완료</option>
+          <option value="delayed" {{if eq .Status "delayed"}}selected{{end}}>지연</option>
+          <option value="hold" {{if eq .Status "hold"}}selected{{end}}>보류</option>
+        </select></label>
+      <label class="block"><span class="mb-1 block text-ui-sm text-ink-muted">업무 유형</span>
+        <select name="type" class="h-10 w-full rounded-[10px] border border-line bg-surface px-2 text-ui text-ink">
+          <option value="">전체</option>
+          <option value="as" {{if eq .Type "as"}}selected{{end}}>AS</option>
+          <option value="maintenance" {{if eq .Type "maintenance"}}selected{{end}}>정기점검</option>
+          <option value="project_work" {{if eq .Type "project_work"}}selected{{end}}>작업</option>
+          <option value="admin" {{if eq .Type "admin"}}selected{{end}}>행정/지원</option>
+          <option value="sales" {{if eq .Type "sales"}}selected{{end}}>영업</option>
+          <option value="other" {{if eq .Type "other"}}selected{{end}}>기타</option>
+        </select></label>
+      <label class="block"><span class="mb-1 block text-ui-sm text-ink-muted">담당자</span>
+        <select name="who" class="h-10 w-full rounded-[10px] border border-line bg-surface px-2 text-ui text-ink">
+          <option value="">전체</option>
+          {{range .WhoOptions}}<option value="{{.}}" {{if eq $.Who .}}selected{{end}}>{{.}}</option>{{end}}
+        </select></label>
+      <label class="block"><span class="mb-1 block text-ui-sm text-ink-muted">사업</span>
+        <select name="project" class="h-10 w-full rounded-[10px] border border-line bg-surface px-2 text-ui text-ink">
+          <option value="">전체</option>
+          {{range .ProjectOptions}}<option value="{{.ID}}" {{if eq $.Project .ID}}selected{{end}}>{{.Name}}</option>{{end}}
+        </select></label>
+      <label class="block"><span class="mb-1 block text-ui-sm text-ink-muted">기간 시작</span>
+        <input type="date" name="from" value="{{.From}}" class="h-10 w-full rounded-[10px] border border-line bg-surface px-2 text-ui text-ink"></label>
+      <label class="block"><span class="mb-1 block text-ui-sm text-ink-muted">기간 끝</span>
+        <input type="date" name="to" value="{{.To}}" class="h-10 w-full rounded-[10px] border border-line bg-surface px-2 text-ui text-ink"></label>
+      <div class="flex items-end gap-2 sm:col-span-2">
+        <button class="btn btn-primary" type="submit">검색</button>
+        <a href="/workboard/search" class="btn btn-ghost">초기화</a>
+      </div>
+    </form>
+  </section>
+
+  <section class="card px-6 py-4" data-search-result>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <p class="text-ui font-semibold text-ink">검색 결과 <span data-search-total>{{.Total}}</span>건 <span class="text-ui-sm font-normal text-ink-muted">· {{.Page}}/{{.Pages}} 쪽</span></p>
+      {{if .ShowScopeToggle}}
+      <span class="board-sc" role="group" aria-label="범위">
+        <a href="{{.MineHref}}" class="{{if not .ScopeAll}}on{{end}}">내 업무</a>
+        <a href="{{.AllHref}}" class="{{if .ScopeAll}}on{{end}}">전체</a>
+      </span>
+      {{end}}
+    </div>
+    {{if .Capped}}<p class="mt-2 text-ui-sm text-warning">일치하는 업무가 많아 최근 5,000건까지만 찾았습니다. 검색어나 기간을 좁혀 주세요.</p>{{end}}
+    {{if not .Rows}}
+    <p class="mt-4 text-ui text-ink-muted" data-search-empty>일치하는 업무가 없습니다.</p>
+    {{else}}
+    <ul class="mt-3 divide-y divide-line">
+      {{range .Rows}}
+      {{$it := .Item}}
+      <li class="py-3" data-search-row="{{$it.Task.TaskID}}">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span class="text-ui-sm tabular-nums text-ink-muted">{{if .Date}}{{.Date}}{{else}}일자 없음{{end}}</span>
+          <span class="{{$it.Type.Bg}} {{$it.Type.Text}} rounded px-1.5 py-0.5 text-[11px] font-bold">{{$it.Type.Label}}</span>
+          <span class="text-ui-sm tabular-nums text-ink-muted">{{searchHL $it.Task.TaskID $.Terms}}</span>
+          <span class="badge-neutral text-ui-xs {{$it.Status.Class}}">{{$it.Status.Label}}</span>
+          {{if $it.Overdue}}<span class="text-ui-xs font-bold text-danger">{{$it.OverdueDays}}일 지연</span>{{end}}
+        </div>
+        <p class="mt-1 min-w-0 break-words text-ui font-semibold text-ink"><a href="{{$it.Href}}" class="hover:text-primary" data-search-open>{{searchHL $it.Task.Title $.Terms}}</a></p>
+        <p class="mt-0.5 min-w-0 break-words text-ui-sm text-ink-muted">
+          {{if $it.Task.OrgName}}{{searchHL $it.Task.OrgName $.Terms}}{{end}}{{if $it.Task.SiteLine}} · {{searchHL $it.Task.SiteLine $.Terms}}{{end}}{{if $it.Task.ProjectName}} · 사업 {{searchHL $it.Task.ProjectName $.Terms}}{{end}}
+          · {{if $it.AssigneeReassign}}담당 재배정 필요{{else if $it.AssigneeName}}{{searchHL $it.AssigneeName $.Terms}}{{if $it.AssigneeExtra}} {{$it.AssigneeExtra}}{{end}}{{else}}담당 미지정{{end}}
+        </p>
+        {{if .Snippet}}<p class="mt-0.5 min-w-0 break-words text-ui-xs text-ink-subtle" data-search-snippet>{{searchHL .Snippet $.Terms}}</p>{{end}}
+        {{if .DateHref}}<p class="mt-1"><a href="{{.DateHref}}" class="btn btn-ghost btn-sm" data-search-schedule>일정에서 보기</a></p>{{end}}
+      </li>
+      {{end}}
+    </ul>
+    {{if gt .Pages 1}}
+    <nav class="mt-4 flex items-center justify-between gap-2" aria-label="쪽 이동" data-search-pager>
+      {{if gt .Page 1}}<a href="{{.PrevHref}}" class="btn btn-secondary btn-sm">‹ 이전</a>{{else}}<span></span>{{end}}
+      <span class="text-ui-sm text-ink-muted">{{.Page}} / {{.Pages}}</span>
+      {{if lt .Page .Pages}}<a href="{{.NextHref}}" class="btn btn-secondary btn-sm">다음 ›</a>{{else}}<span></span>{{end}}
+    </nav>
+    {{end}}
+    {{end}}
+  </section>
+</div>
+{{end}}

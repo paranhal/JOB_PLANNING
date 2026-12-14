@@ -840,6 +840,7 @@ func main() {
 	wb := g.Group("/workboard")
 	wb.GET("", h.Workboard.Index)
 	wb.GET("/board", h.Workboard.Board)
+	wb.GET("/search", h.Workboard.SearchTasks)
 	wb.GET("/projects/other", h.Workboard.ListOtherProjects)
 	wb.GET("/projects/picker-other", h.Workboard.ListPickerOtherProjects)
 	wb.GET("/projects/for-site", h.Workboard.ListProjectsForSite)

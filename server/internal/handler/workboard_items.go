@@ -453,6 +453,16 @@ func itemJSONErr(c echo.Context, msg string) error {
 	return c.Redirect(http.StatusSeeOther, redirectBack(c, "err=item"))
 }
 
+// boardItemNeedsReassign 95-215 규칙 O 판정 한 곳. 스탬프(표시)와 검색 일치(이름 노출 방지)가 같은 판정을 쓴다.
+func boardItemNeedsReassign(chk *repository.AssigneeOrgChecker, it boardItem) bool {
+	if chk == nil {
+		return false
+	}
+	t := it.Task
+	done := it.Done || strings.EqualFold(strings.TrimSpace(t.Status), "complete") || strings.EqualFold(strings.TrimSpace(t.Status), "cancelled")
+	return chk.AssigneeNeedsReassign(t.OrgID, t.Assignee, done)
+}
+
 // stampBoardAssigneeOrg 95-215 규칙 O: 미완료 카드의 담당자가 그 업무 조직 소속이 아니면 이름을 감추고
 // 「담당 재배정 필요」 표시로 바꾼다. 카드는 숨기지 않는다. 완료·취소 건은 실적 이력이라 이름을 그대로 둔다.
 // 저장된 데이터는 바꾸지 않는다(표시만).
@@ -462,9 +472,7 @@ func stampBoardAssigneeOrg(h *WorkboardHandler, items []boardItem) {
 	}
 	chk := h.userRepo.AssigneeOrgChecker()
 	for i := range items {
-		t := items[i].Task
-		done := items[i].Done || strings.EqualFold(strings.TrimSpace(t.Status), "complete") || strings.EqualFold(strings.TrimSpace(t.Status), "cancelled")
-		if !chk.AssigneeNeedsReassign(t.OrgID, t.Assignee, done) {
+		if !boardItemNeedsReassign(chk, items[i]) {
 			continue
 		}
 		items[i].AssigneeReassign = true

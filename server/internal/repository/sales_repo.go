@@ -221,8 +221,11 @@ func (r *SalesRepo) ListFilter(f SalesListFilter) ([]model.SalesProject, error) 
 	if s := strings.TrimSpace(f.Search); s != "" {
 		like := "%" + s + "%"
 		q += ` AND (s.name LIKE ? OR COALESCE(s.prospect_name,'') LIKE ? OR COALESCE(cu.org_name,'') LIKE ?
-			OR COALESCE(s.sales_no,'') LIKE ? OR s.sales_id LIKE ?)`
-		args = append(args, like, like, like, like, like)
+			OR COALESCE(s.sales_no,'') LIKE ? OR s.sales_id LIKE ?
+			OR COALESCE(s.sales_owner,'') LIKE ?
+			OR EXISTS (SELECT 1 FROM sales_project_owners _so JOIN users _u ON _u.user_id=_so.user_id WHERE _so.sales_id=s.sales_id AND _u.full_name LIKE ?)
+			OR EXISTS (SELECT 1 FROM sales_project_sites _ps JOIN customers _pc ON _pc.customer_id=_ps.customer_id WHERE _ps.sales_id=s.sales_id AND COALESCE(_ps.excluded,0)=0 AND _pc.org_name LIKE ?))`
+		args = append(args, like, like, like, like, like, like, like, like)
 	}
 	if s := strings.TrimSpace(f.Owner); s != "" {
 		q += ` AND (s.sales_owner=? OR s.sales_owner_id=?

@@ -227,6 +227,18 @@
     {{end}}
   </div>
 
+  <form method="get" action="/workboard/search" class="bg-white rounded-xl border border-line p-4 flex flex-wrap items-end gap-2" data-project-task-search>
+    <input type="hidden" name="project" value="{{.Project.ProjectID}}">
+    <input type="hidden" name="mine" value="0">
+    <label class="block min-w-0 flex-1"><span class="mb-1 block text-xs text-ink-muted">이 사업의 업무 검색 (업무번호·제목·기관·담당자, 전체 기간)</span>
+      <input type="search" name="q" placeholder="검색어" autocomplete="off" class="h-9 w-full rounded-[10px] border border-line bg-surface px-3 text-sm text-ink" data-project-task-search-q></label>
+    <label class="block"><span class="mb-1 block text-xs text-ink-muted">상태</span>
+      <select name="status" class="h-9 rounded-[10px] border border-line bg-surface px-2 text-sm text-ink" data-project-task-search-status>
+        <option value="">전체</option><option value="open">미완료</option><option value="done">완료</option><option value="delayed">지연</option><option value="hold">보류</option>
+      </select></label>
+    <button type="submit" class="btn btn-primary btn-sm">업무 검색</button>
+  </form>
+
   {{template "project_match_table" dict "Title" "매칭 AS (최근)" "Rows" .ASRows "Total" .Project.ASCount "Empty" "규칙에 맞는 AS가 없습니다."}}
   {{template "project_match_table" dict "Title" "매칭 정기점검 (최근)" "Rows" .MntRows "Total" .Project.MntCount "Empty" "규칙에 맞는 정기점검이 없습니다."}}
   {{template "project_match_table" dict "Title" "행정/지원 업무 (최근)" "Rows" .TaskRows "Total" .Project.TaskCount "Empty" "연결된 행정/지원 업무가 없습니다."}}
