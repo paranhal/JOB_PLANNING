@@ -28,12 +28,19 @@ type weeklyKPIItem struct {
 	Href      string         // 사업(또는 활동 카드) 주소
 	HrefLabel string         // 「사업 화면」 또는 「카드로 이동」
 	Rows      []weeklyKPIRow // 95-246: 이 숫자를 이루는 개별 업무·방문·접수. 사업 이름을 누르면 펼쳐진다.
+	CarryN    int            // 95-268: Rows 중 이월(지연) 줄 수. 통계 박스(전주 기준)와는 따로 센다.
 }
 
 // weeklyKPIRow KPI 목록 한 줄(개별 작업). Href 로 그 작업 화면에 들어간다.
 type weeklyKPIRow struct {
 	Date, Title, Assignee, Status, Href string
-	No                                  int // 사업별 작업 목록의 번호
+	No                                  int  // 사업별 작업 목록의 번호
+	Carry                               bool // 95-268: 이월(지연) 줄
+}
+
+// isCarryLineText 「제목(N주 지연) N회(이월)」 형식의 이월 줄인지(weeklyCarryTitle 과 같은 형식).
+func isCarryLineText(t string) bool {
+	return strings.Contains(t, "주 지연)") || strings.Contains(t, "(이월)")
 }
 
 // statBoxRows 사업 카드의 통계 박스(key 목록)에서 개별 항목을 꺼낸다. doneOnly 면 완료 건만.
@@ -321,12 +328,19 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 			if (hasLineText(done) || hasLineText(plan)) && (strings.TrimSpace(row.ProjectID) == "" || !projSeen[strings.TrimSpace(row.ProjectID)]) {
 				projSeen[strings.TrimSpace(row.ProjectID)] = true
 				projN++
+				// 95-268: 건수는 항상 행 수와 같다. 통계 박스가 비면 보고서 줄(전주 추진·차주 계획·이월)에서 행을 만든다.
 				pRows := statBoxRows(card.StatBoxes, []string{"mnt", "as", "work", "admin", "sales"}, false)
-				pCount := len(pRows)
-				if pCount == 0 {
-					pCount = countLineTexts(done) + countLineTexts(plan)
+				if len(pRows) == 0 {
+					pRows = lineRows(done, "전주 추진", plan, "차주 계획")
 				}
-				projItems = append(projItems, weeklyKPIItem{Name: row.DisplayName, Count: pCount, Href: weeklyProjectHref(strings.TrimSpace(row.ProjectID)), HrefLabel: "사업 화면", Rows: pRows})
+				pCount := len(pRows)
+				carryN := 0
+				for _, r := range pRows {
+					if r.Carry {
+						carryN++
+					}
+				}
+				projItems = append(projItems, weeklyKPIItem{Name: row.DisplayName, Count: pCount, CarryN: carryN, Href: weeklyProjectHref(strings.TrimSpace(row.ProjectID)), HrefLabel: "사업 화면", Rows: pRows})
 				if len(projNames) < 3 {
 					projNames = append(projNames, row.DisplayName)
 				}
@@ -340,8 +354,8 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 			continue
 		}
 		if row.RowKind == "activity" {
-			actItems = append(actItems, weeklyKPIItem{Name: row.DisplayName, Count: countLineTexts(done) + countLineTexts(plan), Href: "#wc-" + row.RowKey, HrefLabel: "카드로 이동",
-				Rows: lineRows(done, "전주 완료", plan, "금주 계획")})
+			aRows := lineRows(done, "전주 완료", plan, "금주 계획")
+			actItems = append(actItems, weeklyKPIItem{Name: row.DisplayName, Count: len(aRows), Href: "#wc-" + row.RowKey, HrefLabel: "카드로 이동", Rows: aRows})
 		}
 		card.HiddenN = len(saved.HiddenDone) + len(saved.HiddenPlan)
 		card.HiddenKeys = append(append([]string{}, saved.HiddenDone...), saved.HiddenPlan...)
@@ -414,22 +428,26 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 		for i := range v.LinkedTasks {
 			v.LinkedTasks[i].Href = links[v.LinkedTasks[i].ID]
 		}
-		for i := range actItems {
-			for j := range actItems[i].Rows {
-				if k := strings.TrimPrefix(actItems[i].Rows[j].Href, "key:"); k != actItems[i].Rows[j].Href {
-					id := strings.TrimPrefix(k, "task:")
-					actItems[i].Rows[j].Href = ""
-					if id != k {
-						actItems[i].Rows[j].Href = links[id]
+		for _, list := range [][]weeklyKPIItem{actItems, projItems} {
+			for i := range list {
+				for j := range list[i].Rows {
+					if k := strings.TrimPrefix(list[i].Rows[j].Href, "key:"); k != list[i].Rows[j].Href {
+						id := strings.TrimPrefix(k, "task:")
+						list[i].Rows[j].Href = ""
+						if id != k {
+							list[i].Rows[j].Href = links[id]
+						}
 					}
 				}
 			}
 		}
 	}
-	for i := range actItems { // 업무 줄이 아니거나 주소를 못 구한 줄은 링크 없이 둔다
-		for j := range actItems[i].Rows {
-			if strings.HasPrefix(actItems[i].Rows[j].Href, "key:") {
-				actItems[i].Rows[j].Href = ""
+	for _, list := range [][]weeklyKPIItem{actItems, projItems} { // 업무 줄이 아니거나 주소를 못 구한 줄은 링크 없이 둔다
+		for i := range list {
+			for j := range list[i].Rows {
+				if strings.HasPrefix(list[i].Rows[j].Href, "key:") {
+					list[i].Rows[j].Href = ""
+				}
 			}
 		}
 	}
@@ -602,16 +620,6 @@ func weeklyProjectHref(projectID string) string {
 	return "/projects/" + id
 }
 
-func countLineTexts(lines []repository.CompanyWeeklyLine) int {
-	n := 0
-	for _, l := range lines {
-		if strings.TrimSpace(l.Text) != "" {
-			n++
-		}
-	}
-	return n
-}
-
 // lineRows 활동 카드의 줄(전주 완료·금주 계획)을 KPI 목록 줄로 바꾼다. 업무 줄은 나중에 LineLinks 로 주소를 붙인다.
 func lineRows(done []repository.CompanyWeeklyLine, doneLabel string, plan []repository.CompanyWeeklyLine, planLabel string) []weeklyKPIRow {
 	var out []weeklyKPIRow
@@ -622,7 +630,11 @@ func lineRows(done []repository.CompanyWeeklyLine, doneLabel string, plan []repo
 	}
 	for _, l := range plan {
 		if strings.TrimSpace(l.Text) != "" {
-			out = append(out, weeklyKPIRow{Title: l.Text, Status: planLabel, Href: "key:" + l.Key})
+			r := weeklyKPIRow{Title: l.Text, Status: planLabel, Href: "key:" + l.Key}
+			if isCarryLineText(l.Text) {
+				r.Carry, r.Status = true, "이월 지연"
+			}
+			out = append(out, r)
 		}
 	}
 	return out

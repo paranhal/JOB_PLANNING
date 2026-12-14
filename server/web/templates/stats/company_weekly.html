@@ -150,7 +150,7 @@
                 <li>
                   <button type="button" class="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-hover" @click="sub = {{$i}}" data-weekly-kpi-project>
                     <span class="text-ink font-medium">{{$it.Name}}</span>
-                    <span class="shrink-0 text-ink-muted">{{$it.Count}}건 ▶</span>
+                    <span class="shrink-0 text-ink-muted">{{if $it.CarryN}}<span class="badge badge-warning mr-1" data-weekly-kpi-carry>이월(지연) {{$it.CarryN}}건</span>{{end}}{{$it.Count}}건 ▶</span>
                   </button>
                 </li>
                 {{else}}
@@ -184,10 +184,10 @@
                     <td class="px-3 py-2 whitespace-nowrap text-ink-muted">{{$r.Date}}</td>
                     <td class="px-3 py-2">{{if $r.Href}}<a class="text-primary hover:text-primary-hover" href="{{$r.Href}}" data-weekly-kpi-row-link>{{$r.Title}}</a>{{else}}{{$r.Title}}{{end}}</td>
                     <td class="px-3 py-2 whitespace-nowrap text-ink-muted">{{$r.Assignee}}</td>
-                    <td class="px-3 py-2 whitespace-nowrap">{{if $r.Status}}<span class="badge badge-neutral">{{$r.Status}}</span>{{end}}</td>
+                    <td class="px-3 py-2 whitespace-nowrap">{{if $r.Status}}<span class="badge {{if $r.Carry}}badge-warning{{else}}badge-neutral{{end}}">{{$r.Status}}</span>{{end}}</td>
                   </tr>
                   {{else}}
-                  <tr><td colspan="5" class="px-3 py-10 text-center text-ink-muted">개별 항목이 없습니다(보고서 줄로만 집계됩니다).</td></tr>
+                  <tr><td colspan="5" class="px-3 py-10 text-center text-ink-muted">개별 항목이 없습니다.</td></tr>
                   {{end}}
                 </tbody>
               </table>
