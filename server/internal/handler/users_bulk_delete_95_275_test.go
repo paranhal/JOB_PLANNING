@@ -60,6 +60,7 @@ func setup275(t *testing.T) (*bulk275, *echo.Echo) {
 	g.Use(h.Auth.AuthMiddleware)
 	g.GET("/users", h.Auth.UserList)
 	g.POST("/users/bulk/delete", h.Auth.UsersBulkDelete)
+	g.POST("/users/:id/update", h.Auth.UserUpdate)
 	g.GET("/admin/users/deleted", h.Auth.DeletedUsers)
 	b.e = e
 	return b, e

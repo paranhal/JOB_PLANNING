@@ -270,14 +270,30 @@
 
 {{if $canEdit}}
 <div id="scrim" class="hidden fixed inset-0 bg-slate-900/40 z-40"></div>
-<aside id="drawer" class="fixed top-0 right-0 bottom-0 w-[430px] max-w-[94vw] bg-white border-l z-50 translate-x-full transition-transform overflow-y-auto flex flex-col">
+<style>
+  #drawer { width: var(--drawer-w, 430px); min-width: min(360px, 94vw); max-width: min(94vw, 960px); }
+  @media (max-width: 639px) { #drawer { width: 94vw; } }
+  body.drawer-resizing { user-select: none; cursor: col-resize; }
+</style>
+<aside id="drawer" class="fixed top-0 right-0 bottom-0 bg-white border-l z-50 translate-x-full transition-transform overflow-y-auto flex flex-col">
+  <div class="sticky top-0 h-0 z-10 hidden sm:block" data-drawer-resize-wrap>
+    <div id="drawer-resize" role="separator" aria-orientation="vertical" aria-label="수정 패널 너비 조절 (좌우 화살표, 더블클릭으로 기본값)" tabindex="0"
+         class="absolute left-0 top-0 w-2 cursor-col-resize hover:bg-primary-soft focus:bg-primary-soft focus:outline-none" style="height:100vh;touch-action:none"></div>
+  </div>
 	<form id="edit-form" method="POST" action="/users" novalidate class="flex flex-col min-h-full shrink-0">
     <div class="p-5 border-b flex justify-between gap-3 sticky top-0 bg-white">
       <div>
         <div class="text-lg font-extrabold" id="dTitle">아이디 생성</div>
         <div class="text-xs text-ink-muted" id="dSub"></div>
       </div>
-      <button type="button" id="dClose" class="px-3 py-1 border rounded-lg text-sm">닫기</button>
+      <div class="flex items-start gap-2 shrink-0">
+        <div class="hidden sm:inline-flex rounded-lg border overflow-hidden text-xs" role="group" aria-label="패널 너비" data-drawer-widths>
+          <button type="button" class="px-2 py-1 border-r" data-drawer-w="360">좁게</button>
+          <button type="button" class="px-2 py-1 border-r" data-drawer-w="430">기본</button>
+          <button type="button" class="px-2 py-1" data-drawer-w="720">넓게</button>
+        </div>
+        <button type="button" id="dClose" class="px-3 py-1 border rounded-lg text-sm">닫기</button>
+      </div>
     </div>
     <div class="p-5 space-y-4 flex-1">
       <input type="hidden" name="prev_role" id="dPrev">
@@ -706,6 +722,58 @@
     var clr=document.getElementById('dSigClear');
     if(clr) clr.addEventListener('click', resetSigPad);
   }
+  // 95-276: 수정 패널 너비 조절(드래그·키보드·버튼). 값은 localStorage 에 저장한다. 사인 캔버스 크기는 건드리지 않는다.
+  (function(){
+    var KEY='users.drawerW', MIN=360, DEF=430;
+    var handle=document.getElementById('drawer-resize');
+    function maxW(){ return Math.max(MIN, Math.min(window.innerWidth*0.9, 960)); }
+    function clamp(w){ w=Math.round(Number(w)); if(!isFinite(w)) w=DEF; return Math.max(MIN, Math.min(w, maxW())); }
+    function wide(){ return window.innerWidth>=640; }
+    function curW(){ return drawer ? drawer.getBoundingClientRect().width : DEF; }
+    function mark(w){
+      var best=null, bd=1e9;
+      document.querySelectorAll('[data-drawer-w]').forEach(function(b){ var d=Math.abs(Number(b.dataset.drawerW)-w); if(d<bd){ bd=d; best=b; } });
+      document.querySelectorAll('[data-drawer-w]').forEach(function(b){
+        var on=b===best; b.setAttribute('aria-pressed', on?'true':'false');
+        b.classList.toggle('bg-primary-soft', on); b.classList.toggle('font-bold', on); b.classList.toggle('text-primary', on);
+      });
+    }
+    function apply(w, save){
+      if(!drawer) return;
+      if(!wide()){ drawer.style.removeProperty('--drawer-w'); return; }
+      w=clamp(w);
+      drawer.style.setProperty('--drawer-w', w+'px');
+      if(handle){ handle.setAttribute('aria-valuenow', String(w)); handle.setAttribute('aria-valuemin', String(MIN)); handle.setAttribute('aria-valuemax', String(Math.round(maxW()))); }
+      mark(w);
+      if(save){ try{ localStorage.setItem(KEY, String(w)); }catch(e){} }
+    }
+    var saved=DEF; try{ var v=localStorage.getItem(KEY); if(v!==null && v!=='') saved=clamp(v); }catch(e){}
+    apply(saved, false);
+    document.querySelectorAll('[data-drawer-w]').forEach(function(b){ b.addEventListener('click', function(){ apply(Number(b.dataset.drawerW), true); }); });
+    window.addEventListener('resize', function(){ if(!drawer) return; var v=drawer.style.getPropertyValue('--drawer-w'); apply(v?parseFloat(v):saved, false); });
+    if(handle){
+      var dragging=false;
+      handle.addEventListener('pointerdown', function(e){
+        if(!wide()) return;
+        dragging=true; try{ handle.setPointerCapture(e.pointerId); }catch(x){}
+        drawer.style.transition='none'; document.body.classList.add('drawer-resizing'); e.preventDefault();
+      });
+      handle.addEventListener('pointermove', function(e){ if(dragging) apply(window.innerWidth-e.clientX, false); });
+      function stop(e){
+        if(!dragging) return; dragging=false;
+        try{ handle.releasePointerCapture(e.pointerId); }catch(x){}
+        drawer.style.transition=''; document.body.classList.remove('drawer-resizing');
+        apply(curW(), true);
+      }
+      handle.addEventListener('pointerup', stop); handle.addEventListener('pointercancel', stop);
+      handle.addEventListener('dblclick', function(){ apply(DEF, true); });
+      handle.addEventListener('keydown', function(e){
+        var step=e.shiftKey?80:20, w=curW();
+        if(e.key==='ArrowLeft'){ apply(w+step, true); e.preventDefault(); }
+        else if(e.key==='ArrowRight'){ apply(w-step, true); e.preventDefault(); }
+      });
+    }
+  })();
   var bs=document.getElementById('btn-sig');
   if(bs) bs.addEventListener('click', function(){
     var id=form && form.getAttribute('data-id');
