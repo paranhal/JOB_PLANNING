@@ -205,3 +205,72 @@ func (h *AuthHandler) usersForBulk(c echo.Context, ids []string) ([]model.User, 
 	}
 	return out, names, nil
 }
+
+// UsersBulkDelete 95-275: 선택한 계정을 소프트 삭제한다(하드 삭제·이관 없음).
+// 비젼관리자만, 읽기전용 세션 거부. 비밀번호·사유가 틀리면 아무것도 지우지 않는다.
+// 담당 업무가 있는 계정은 건너뛰고 이름·건수를 안내한다.
+func (h *AuthHandler) UsersBulkDelete(c echo.Context) error {
+	if loginRole(c) != model.RoleVisionAdmin || isReadOnly(c) {
+		return h.forbidden(c)
+	}
+	_ = c.Request().ParseForm()
+	fail := func(msg string) error {
+		return c.Redirect(http.StatusSeeOther, "/users?err="+url.QueryEscape(msg))
+	}
+	self := ctxString(c, "user_id")
+	var ids []string
+	for _, id := range c.Request().PostForm["user_ids"] {
+		if id = strings.TrimSpace(id); id != "" && id != self {
+			ids = append(ids, id)
+		}
+	}
+	users, _, err := h.usersForBulk(c, ids)
+	if err != nil {
+		return fail(err.Error())
+	}
+	if !h.verifyVisionAdminPassword(c, c.FormValue("vision_password")) {
+		return fail("비젼관리자 비밀번호가 올바르지 않습니다.")
+	}
+	reason := strings.TrimSpace(c.FormValue("reason"))
+	if reason == "" {
+		return fail("삭제 사유가 필요합니다.")
+	}
+	var skipped []string
+	deleted := 0
+	seen := map[string]bool{}
+	for i := range users {
+		u := &users[i]
+		if seen[u.UserID] {
+			continue
+		}
+		seen[u.UserID] = true
+		if n := h.userRepo.AssignedWorkCount(u.UserID); n > 0 {
+			skipped = append(skipped, fmt.Sprintf("%s(업무 %d건)", u.FullName, n))
+			continue
+		}
+		before := userPublic(u)
+		if err := h.userRepo.SoftDelete(u.UserID, self, reason); err != nil {
+			skipped = append(skipped, u.FullName+"(삭제 실패)")
+			continue
+		}
+		deleted++
+		accessLog(c, auditlog.Record{
+			Action: auditlog.ActionDelete, Result: auditlog.ResultOK,
+			TargetTable: "users", TargetID: u.UserID, SubjectType: "user",
+			SubjectID: u.UserID, SubjectName: u.FullName,
+			Detail: "소프트 삭제(일괄)", Reason: reason, BeforeJSON: toJSON(before),
+		})
+	}
+	if deleted == 0 {
+		msg := "삭제된 계정이 없습니다."
+		if len(skipped) > 0 {
+			msg += " 담당 업무가 있어 건너뜀: " + strings.Join(skipped, ", ")
+		}
+		return fail(msg)
+	}
+	loc := fmt.Sprintf("/users?ok=deleted&n=%d", deleted)
+	if len(skipped) > 0 {
+		loc += "&skip=" + url.QueryEscape(strings.Join(skipped, ", "))
+	}
+	return c.Redirect(http.StatusSeeOther, loc)
+}

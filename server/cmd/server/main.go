@@ -975,6 +975,7 @@ func main() {
 	g.POST("/users/bulk/job", h.Auth.UsersBulkJob, adminSec, adminOnly)
 	g.POST("/users/bulk/readonly", h.Auth.UsersBulkReadonly, adminSec, adminOnly)
 	g.POST("/users/bulk/deactivate", h.Auth.UsersBulkDeactivate, adminSec, adminOnly)
+	g.POST("/users/bulk/delete", h.Auth.UsersBulkDelete, adminSec, adminOnly)
 	g.POST("/users", h.Auth.UserCreate, adminSec, adminOnly)
 	g.POST("/users/:id/update", h.Auth.UserUpdate, adminSec, adminOnly)
 	g.POST("/users/:id/signature", h.Auth.UserSignature, adminSec, adminOnly)

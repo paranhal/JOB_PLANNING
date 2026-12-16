@@ -422,6 +422,13 @@ func (h *AuthHandler) UserList(c echo.Context) error {
 		msg = fmt.Sprintf("이름을 바꿨습니다. 담당 글자 %s건을 함께 고쳤습니다.", strings.TrimSpace(c.QueryParam("n")))
 	case "deleted":
 		msg = "계정을 지웠습니다."
+		if n := strings.TrimSpace(c.QueryParam("n")); n != "" { // 95-275 일괄 삭제
+			msg = n + "명 삭제했습니다."
+			if sk := strings.TrimSpace(c.QueryParam("skip")); sk != "" {
+				cnt := strings.Count(sk, "(업무 ") + strings.Count(sk, "(삭제 실패)")
+				msg = fmt.Sprintf("%s명 삭제, %d명은 담당 업무가 있어 건너뜀: %s", n, cnt, sk)
+			}
+		}
 	}
 	errMsg := c.QueryParam("err")
 	canEdit := loginRole(c) == model.RoleVisionAdmin || loginRole(c) == model.RoleOrgAdmin || hasPerm(c, model.PermCodesUsers)

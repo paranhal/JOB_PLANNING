@@ -113,9 +113,26 @@
       <button type="submit" formaction="/users/bulk/readonly" class="px-3 py-1.5 border rounded-lg text-xs bg-white">읽기전용 켜기</button>
       <button type="submit" formaction="/users/bulk/readonly" name="on" value="0" class="px-3 py-1.5 border rounded-lg text-xs bg-white">읽기전용 끄기</button>
       <button type="submit" formaction="/users/bulk/deactivate" class="px-3 py-1.5 border rounded-lg text-xs bg-white">비활성화</button>
-      <button type="button" id="bulk-clear" class="ml-auto px-3 py-1.5 border rounded-lg text-xs bg-white">선택 해제</button>
+      {{if $.IsVision}}<button type="button" id="bulk-delete" data-bulk-delete class="ml-auto px-3 py-1.5 rounded-lg text-xs bg-danger text-white font-semibold">삭제</button>{{end}}
+      <button type="button" id="bulk-clear" class="{{if not $.IsVision}}ml-auto {{end}}px-3 py-1.5 border rounded-lg text-xs bg-white">선택 해제</button>
       <div id="bulk-ids"></div>
     </form>
+    {{if $.IsVision}}
+    <form id="bulk-del-panel" method="POST" action="/users/bulk/delete" class="hidden px-5 py-4 bg-danger-soft border-b border-line space-y-3" data-bulk-delete-panel>
+      <p class="text-sm font-bold text-danger"><span id="bulkDelN">0</span>명을 삭제합니다. 삭제한 계정은 「삭제 내역」에서 확인합니다.</p>
+      <ul id="bulkDelList" class="text-xs text-ink list-disc pl-5"></ul>
+      <p class="text-xs text-ink-muted">담당 업무가 있는 계정은 삭제되지 않고 건너뜁니다. 본인 계정은 제외됩니다.</p>
+      <div class="flex flex-wrap gap-2 items-end">
+        <label class="text-xs font-semibold text-ink-muted">비젼관리자 비밀번호
+          <input type="password" name="vision_password" autocomplete="off" required class="block border rounded-lg px-3 py-2 text-sm w-56 bg-white font-normal"></label>
+        <label class="text-xs font-semibold text-ink-muted grow">삭제 사유(필수)
+          <input type="text" name="reason" required maxlength="200" class="block border rounded-lg px-3 py-2 text-sm w-full bg-white font-normal"></label>
+        <button type="button" id="bulk-del-cancel" class="px-3 py-2 border rounded-lg text-sm bg-white">취소</button>
+        <button type="submit" id="bulk-del-confirm" class="px-3 py-2 rounded-lg text-sm bg-danger text-white font-semibold">삭제 확정</button>
+      </div>
+      <div id="bulk-del-ids"></div>
+    </form>
+    {{end}}
     {{end}}
 
     <p class="hidden px-5 pb-2 text-xs text-ink-muted" data-users-hscroll-hint>→ 오른쪽에 더 있습니다. 「수정」은 오른쪽 끝에 고정되어 있어 스크롤하지 않아도 누를 수 있습니다.</p>
@@ -463,7 +480,28 @@
     var n = document.getElementById('bulkN'); if (n) n.textContent = ids.length+'명 선택';
     var box = document.getElementById('bulk-ids');
     if (box) box.innerHTML = ids.map(function(id){ return '<input type="hidden" name="user_ids" value="'+id+'">'; }).join('');
+    // 95-275: 삭제 확인 패널은 같은 선택(숨겨진 행 제외)을 따른다. 0명이면 닫는다.
+    var dp = document.getElementById('bulk-del-panel');
+    if (dp) {
+      var dbox = document.getElementById('bulk-del-ids');
+      if (dbox) dbox.innerHTML = ids.map(function(id){ return '<input type="hidden" name="user_ids" value="'+id+'">'; }).join('');
+      var dn = document.getElementById('bulkDelN'); if (dn) dn.textContent = ids.length;
+      var dl = document.getElementById('bulkDelList');
+      if (dl) {
+        dl.innerHTML = '';
+        ids.slice(0,10).forEach(function(id){
+          var tr = document.querySelector('.row-ck[data-id="'+id+'"]'); tr = tr && tr.closest('tr');
+          var li = document.createElement('li'); li.textContent = tr ? (tr.dataset.name+' (@'+tr.dataset.user+')') : id; dl.appendChild(li);
+        });
+        if (ids.length>10) { var more=document.createElement('li'); more.textContent='외 '+(ids.length-10)+'명'; dl.appendChild(more); }
+      }
+      if (ids.length===0) { dp.classList.add('hidden'); }
+    }
   }
+  var bdel = document.getElementById('bulk-delete');
+  if (bdel) bdel.addEventListener('click', function(){ var dp=document.getElementById('bulk-del-panel'); if(dp){ dp.classList.remove('hidden'); var pw=dp.querySelector('input[name=vision_password]'); if(pw) pw.focus(); } });
+  var bdc = document.getElementById('bulk-del-cancel');
+  if (bdc) bdc.addEventListener('click', function(){ var dp=document.getElementById('bulk-del-panel'); if(dp){ dp.classList.add('hidden'); dp.reset(); } });
   document.addEventListener('change', function(e){
     if (e.target.id==='dOrg') { fillLink(''); }
     if (e.target.name==='admin_grade') { syncGrade(); }
