@@ -45,7 +45,7 @@ func seed193(t *testing.T) (*StatsRepo, string) {
 // 95-193: 사업 미연결 업무에 제품 라벨 — 정기점검 제품구분, AS 연결 자산, 점검 대상, 행정/지원 연결 자산(여러 개는 「첫 개 외 n」). 모르면 비운다.
 func TestCompanyWeekly95_193_UnassignedProductLabel(t *testing.T) {
 	repo, org := seed193(t)
-	d, err := repo.BuildCompanyWeeklyDraftOrg(time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local), org)
+	d, err := repo.buildDraftManual(time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local), org)
 	if err != nil {
 		t.Fatal(err)
 	}

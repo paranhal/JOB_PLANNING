@@ -186,7 +186,7 @@ func TestWeeklyUnassignedHTTPAddLinkIsolate(t *testing.T) {
 		t.Fatal("옛 문구")
 	}
 	if !strings.Contains(body, "보고서에 포함되지 않은 활동") && !strings.Contains(body, "weekly_unassigned") {
-		if !strings.Contains(body, "사업이 연결되지 않은 업무") && !strings.Contains(body, "보고서 행이 없는 사업") {
+		if !strings.Contains(body, "사업이 연결되지 않은 업무") && !strings.Contains(body, "보고서 행이 없는 사업") && !strings.Contains(body, "기타 업무") && !strings.Contains(body, "미행사업") {
 			t.Fatalf("구역 문구 없음: %s", body[0:min(400, len(body))])
 		}
 	}

@@ -471,7 +471,7 @@ func TestHTTP95_200_WeeklyReportExcludesClosedOccurrences(t *testing.T) {
 	stats := repository.NewStatsRepo(db)
 	anchor, _ := time.ParseInLocation("2006-01-02", "2026-11-09", time.Local)
 	count := func() int {
-		draft, err := stats.BuildCompanyWeeklyDraftOrg(anchor, model.OrgIDLibrary)
+		draft, err := stats.BuildCompanyWeeklyDraftOrgManual(anchor, model.OrgIDLibrary)
 		if err != nil {
 			t.Fatal(err)
 		}

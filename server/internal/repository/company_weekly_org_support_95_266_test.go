@@ -37,7 +37,7 @@ func seed266(t *testing.T) *StatsRepo {
 func draft266(t *testing.T, r *StatsRepo, org string) model.CompanyWeeklyDraft {
 	t.Helper()
 	a, _ := time.ParseInLocation("2006-01-02", "2026-08-17", time.Local)
-	d, err := r.BuildCompanyWeeklyDraftOrg(a, org)
+	d, err := r.buildDraftManual(a, org)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -95,6 +95,8 @@ type CompanyWeeklyUnassigned struct {
 	AssigneeUserID string
 	// ProductLabel 95-193: 어느 제품 업무인지(정기점검 제품, AS·행정/지원의 연결 자산). 알 수 없으면 비어 있다(추정하지 않는다).
 	ProductLabel string
+	// Summary 95-270: 업무 내용 첫 줄 요약(40자 내외). 줄 문구 「업무명 — 요약」에 쓴다. 정기점검·AS는 비어 있다.
+	Summary string
 }
 
 // CompanyWeeklyUnassignedProject 보고서 행이 없는 사업 묶음.

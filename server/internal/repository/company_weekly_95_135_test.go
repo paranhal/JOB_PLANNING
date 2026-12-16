@@ -59,7 +59,7 @@ func TestCompanyWeeklyUnlinkedRowT1T2T3(t *testing.T) {
 	repo := NewStatsRepo(db)
 	anchor := time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local)
 
-	before, err := repo.BuildCompanyWeeklyDraftOrg(anchor, "O03")
+	before, err := repo.buildDraftManual(anchor, "O03")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestCompanyWeeklyUnlinkedRowT1T2T3(t *testing.T) {
 		t.Fatalf("1개 제한: %v", err)
 	}
 
-	draft, err := repo.BuildCompanyWeeklyDraftOrg(anchor, "O03")
+	draft, err := repo.buildDraftManual(anchor, "O03")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestCompanyWeeklyUnlinkedRowT1T2T3(t *testing.T) {
 		t.Fatalf("T3 통칭 행 누락 as=%v mnt=%v task=%v done=%+v plan=%+v", hasAS, hasMnt, hasTask, row.AutoDone, row.AutoPlan)
 	}
 
-	o02, err := repo.BuildCompanyWeeklyDraftOrg(anchor, "O02")
+	o02, err := repo.buildDraftManual(anchor, "O02")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestCompanyWeeklyUnlinkedDoesNotChangeO01GoldenShape(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	repo := NewStatsRepo(db)
-	o01, err := repo.BuildCompanyWeeklyDraftOrg(time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local), model.OrgIDLibrary)
+	o01, err := repo.buildDraftManual(time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local), model.OrgIDLibrary)
 	if err != nil {
 		t.Fatal(err)
 	}

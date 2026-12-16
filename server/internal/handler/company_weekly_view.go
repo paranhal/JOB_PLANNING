@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"regexp"
 	"fmt"
 	"strings"
 	"time"
@@ -92,6 +93,7 @@ type weeklyReportCard struct {
 	HiddenKeys   []string
 	StatBoxes    []model.CompanyWeeklyStatBox
 	ProjectID    string
+	ProjectNo    string            // 95-270 5-3: 이름이 겹치는 사업 행에만 채우는 사업 번호(작은 글씨)
 	LineLinks    map[string]string // 줄 Key(task:ID) → 업무·점검 방문·AS 열기 주소 (95-227)
 	ProgressLine string
 	// 95-181 「금주에 넣기」·「차주에 넣기」 줄(줄바꿈으로 이은 문자열). 구조가 없으면 비어 있다.
@@ -284,6 +286,7 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 	hasTech := false
 	var projNames []string
 	actKinds := map[string]int{}
+	projNoShow := weeklySimilarProjectRows(draft.Rows) // 95-270 5-3: 이름이 겹치는 사업 행은 사업 번호를 작게 붙여 구분한다
 	for _, row := range draft.Rows {
 		saved := doc.Rows[row.RowKey]
 		if v.ActualStale {
@@ -317,6 +320,7 @@ func buildWeeklyReportView(repo *repository.StatsRepo, orgID string, weekMon tim
 		card := weeklyReportCard{
 			RowKey: row.RowKey, Title: row.DisplayName, Customer: cust, Assignee: saved.Assignee,
 			Kind: row.RowKind, Missing: row.MissingProject, ProjectID: row.ProjectID,
+			ProjectNo: projNoShow[row.RowKey],
 			Done: done, Plan: plan, Need: need, Decision: dec,
 			StatBoxes: statByRow[row.RowKey],
 		}
@@ -647,4 +651,31 @@ func weeklyActualRangeLabel(from string) string {
 		return from
 	}
 	return t.Format("01.02") + "~" + t.AddDate(0, 0, 6).Format("01.02")
+}
+
+
+var weeklyNameStrip = regexp.MustCompile(`\([^)]*\)|\s+|공주시|충청남도|충남`)
+
+// weeklySimilarProjectRows 95-270 5-3: 사업 행 중 이름이 서로 같거나 한쪽이 다른 쪽을 포함하는(예: 1차·2차) 행의 키 → 사업 번호.
+func weeklySimilarProjectRows(rows []model.CompanyWeeklyRow) map[string]string {
+	type it struct{ key, pid, base string }
+	var ps []it
+	for _, r := range rows {
+		if r.RowKind != "project" || strings.TrimSpace(r.ProjectID) == "" {
+			continue
+		}
+		ps = append(ps, it{r.RowKey, strings.TrimSpace(r.ProjectID), weeklyNameStrip.ReplaceAllString(r.DisplayName, "")})
+	}
+	out := map[string]string{}
+	for i := range ps {
+		for j := range ps {
+			if i == j || ps[i].pid == ps[j].pid || len([]rune(ps[i].base)) < 6 || len([]rune(ps[j].base)) < 6 {
+				continue
+			}
+			if strings.Contains(ps[i].base, ps[j].base) || strings.Contains(ps[j].base, ps[i].base) {
+				out[ps[i].key] = ps[i].pid
+			}
+		}
+	}
+	return out
 }

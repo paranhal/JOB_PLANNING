@@ -61,7 +61,7 @@
             </td>
             <td class="px-4 py-3 hidden lg:table-cell text-ink-muted max-w-[18rem]">{{.Symptom}}</td>
             <td class="px-4 py-3 text-center whitespace-nowrap">
-              {{if .UpcomingScheduled}}<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-sky-100 text-sky-800" data-as-upcoming>진행예정</span>{{else}}{{statusBadge .Status}}{{end}}
+              {{if .UpcomingScheduled}}<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-info-soft text-info" data-as-upcoming>진행예정</span>{{else}}{{statusBadge .Status}}{{end}}
             </td>
             <td class="px-4 py-3 whitespace-nowrap">
               {{if .VisitScheduledDate}}

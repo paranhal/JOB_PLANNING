@@ -142,6 +142,17 @@ func (r *StatsRepo) BuildCompanyWeeklyDraft(anchor time.Time) (model.CompanyWeek
 }
 
 func (r *StatsRepo) BuildCompanyWeeklyDraftOrg(anchor time.Time, orgID string) (model.CompanyWeeklyDraft, error) {
+	return r.buildCompanyWeeklyDraftOrg(anchor, orgID, true)
+}
+
+// BuildCompanyWeeklyDraftOrgManual 95-270 이전 동작(가상 행 자동 생성 없음). 미포함 판정 층의 점검·진단용.
+func (r *StatsRepo) BuildCompanyWeeklyDraftOrgManual(anchor time.Time, orgID string) (model.CompanyWeeklyDraft, error) {
+	return r.buildCompanyWeeklyDraftOrg(anchor, orgID, false)
+}
+
+// buildCompanyWeeklyDraftOrg autoVirtual=false 는 95-270 이전 동작(행 없는 사업·사업 없는 업무를 미포함 구역에만 둔다).
+// 미포함 판정 층(listCompanyUnassigned)을 따로 시험할 때만 쓴다.
+func (r *StatsRepo) buildCompanyWeeklyDraftOrg(anchor time.Time, orgID string, autoVirtual bool) (model.CompanyWeeklyDraft, error) {
 	orgID, err := reportOrgID(orgID)
 	if err != nil {
 		return model.CompanyWeeklyDraft{}, err
@@ -177,6 +188,22 @@ func (r *StatsRepo) BuildCompanyWeeklyDraftOrg(anchor time.Time, orgID string) (
 	unassigned, err := r.listCompanyUnassigned(p, mapped, orgID)
 	if err != nil {
 		return model.CompanyWeeklyDraft{}, err
+	}
+	// 95-270 5-1: 행이 없는 사업·사업 없는 업무는 가상 행으로 자동 반영한다(저장 전에도 보고서에 보이고, 확정 시 실제 행이 된다).
+	if allRows, e := r.ListWeeklyReportRowsOrg(orgID, false); e == nil && autoVirtual {
+		vproj, vunl := autoVirtualRows(orgID, allRows, unassigned)
+		if len(vproj) > 0 {
+			for _, vr := range vproj {
+				mapped[strings.TrimSpace(vr.ProjectID)] = true
+			}
+			mapRows = insertVirtualProjectRows(mapRows, vproj)
+			if unassigned, err = r.listCompanyUnassigned(p, mapped, orgID); err != nil {
+				return model.CompanyWeeklyDraft{}, err
+			}
+		}
+		if vunl != nil {
+			mapRows = append(mapRows, *vunl)
+		}
 	}
 	if hasMntAsActivity(mapRows) {
 		unassigned = dropUnassignedKindsForActivity(unassigned, orgID)
@@ -1051,7 +1078,23 @@ func (r *StatsRepo) queryAdminLines(q string, args ...interface{}) ([]adminLine,
 		}
 		out = append(out, a)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// 95-270 5-2: 업무명 — 내용 요약. 내용이 다른 같은 업무명은 별도 줄이 된다(합침 키가 문구 전체).
+	var ids []string
+	for _, a := range out {
+		if isTaskAdminLine(a) {
+			ids = append(ids, a.ID)
+		}
+	}
+	desc := r.taskDescriptions(ids)
+	for i := range out {
+		if isTaskAdminLine(out[i]) {
+			out[i].Title = weeklyLineText(out[i].Title, desc[strings.TrimSpace(out[i].ID)])
+		}
+	}
+	return out, nil
 }
 
 func (r *StatsRepo) listCompanyUnassigned(p model.CompanyWeeklyPeriod, mapped map[string]bool, orgID string) ([]model.CompanyWeeklyUnassigned, error) {
@@ -1303,6 +1346,20 @@ func (r *StatsRepo) listCompanyUnassigned(p model.CompanyWeeklyPeriod, mapped ma
 	}
 	irows.Close()
 	r.fillUnassignedProductLabels(out)
+	// 95-270 5-2: 업무(행정/지원/작업/영업) 줄에 쓸 내용 요약.
+	var tids []string
+	for _, u := range out {
+		if u.Kind == model.ScopeWorkAdmin {
+			tids = append(tids, u.ID)
+		}
+	}
+	if descs := r.taskDescriptions(tids); len(descs) > 0 {
+		for i := range out {
+			if out[i].Kind == model.ScopeWorkAdmin {
+				out[i].Summary = weeklyContentSummary(descs[strings.TrimSpace(out[i].ID)])
+			}
+		}
+	}
 	return out, nil
 }
 

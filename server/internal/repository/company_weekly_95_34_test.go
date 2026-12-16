@@ -50,7 +50,7 @@ func TestCompanyWeekly95_34MissingASAndJanggok(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	draft, err := NewStatsRepo(db).BuildCompanyWeeklyDraftOrg(time.Date(2026, 10, 19, 0, 0, 0, 0, time.Local), "O03")
+	draft, err := NewStatsRepo(db).buildDraftManual(time.Date(2026, 10, 19, 0, 0, 0, 0, time.Local), "O03")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestCompanyWeekly95_34MeetingVsReportCounts(t *testing.T) {
 	}
 
 	anchor := time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local)
-	draft, err := NewStatsRepo(db).BuildCompanyWeeklyDraftOrg(anchor, "O03")
+	draft, err := NewStatsRepo(db).buildDraftManual(anchor, "O03")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func TestCompanyWeekly95_34DevKindUnassignedThenRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := NewStatsRepo(db)
-	draft, err := repo.BuildCompanyWeeklyDraftOrg(time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local), "O03")
+	draft, err := repo.buildDraftManual(time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local), "O03")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +192,7 @@ func TestCompanyWeekly95_34DevKindUnassignedThenRow(t *testing.T) {
 	if _, err := repo.AddWeeklyReportRowsFromProjects("O03", []string{"WP-020"}, false); err != nil {
 		t.Fatal(err)
 	}
-	draft, err = repo.BuildCompanyWeeklyDraftOrg(time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local), "O03")
+	draft, err = repo.buildDraftManual(time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local), "O03")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +247,7 @@ func TestCompanyWeekly95_34IsTestExcluded(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := NewStatsRepo(db)
-	draft, err := repo.BuildCompanyWeeklyDraftOrg(time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local), "O03")
+	draft, err := repo.buildDraftManual(time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local), "O03")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -356,7 +356,7 @@ func TestCompanyWeekly95_34ProjectKindChangeReflects(t *testing.T) {
 	if _, err := st.AddWeeklyReportRowsFromProjects("O03", []string{p.ProjectID}, false); err != nil {
 		t.Fatal(err)
 	}
-	before, err := st.BuildCompanyWeeklyDraftOrg(time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local), "O03")
+	before, err := st.buildDraftManual(time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local), "O03")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -376,7 +376,7 @@ func TestCompanyWeekly95_34ProjectKindChangeReflects(t *testing.T) {
 	if err != nil || got.ProjectKind != model.ProjectKindMaintenance {
 		t.Fatalf("종류 저장 %+v %v", got, err)
 	}
-	after, err := st.BuildCompanyWeeklyDraftOrg(time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local), "O03")
+	after, err := st.buildDraftManual(time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local), "O03")
 	if err != nil {
 		t.Fatal(err)
 	}

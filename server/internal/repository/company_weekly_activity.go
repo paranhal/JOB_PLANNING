@@ -122,6 +122,11 @@ func unlinkedAutoKey(it model.CompanyWeeklyUnassigned) string {
 	}
 }
 
+// unlinkedLineTitle 95-270 5-2: 업무명 — 내용 요약. 합침 키도 이 문구이므로 내용이 다르면 별도 줄이다.
+func unlinkedLineTitle(it model.CompanyWeeklyUnassigned) string {
+	return weeklyLineText(it.Title, it.Summary)
+}
+
 func collapseUnlinkedLines(items []model.CompanyWeeklyUnassigned) []model.CompanyWeeklyAutoLine {
 	type grp struct {
 		first model.CompanyWeeklyUnassigned
@@ -130,7 +135,7 @@ func collapseUnlinkedLines(items []model.CompanyWeeklyUnassigned) []model.Compan
 	order := []string{}
 	bag := map[string]*grp{}
 	for _, it := range items {
-		key := it.KindLabel + "\n" + strings.TrimSpace(it.Title)
+		key := it.KindLabel + "\n" + unlinkedLineTitle(it)
 		g, ok := bag[key]
 		if !ok {
 			g = &grp{first: it}
@@ -142,7 +147,7 @@ func collapseUnlinkedLines(items []model.CompanyWeeklyUnassigned) []model.Compan
 	var out []model.CompanyWeeklyAutoLine
 	for _, key := range order {
 		g := bag[key]
-		text := "[" + g.first.KindLabel + "] " + strings.TrimSpace(g.first.Title)
+		text := "[" + g.first.KindLabel + "] " + unlinkedLineTitle(g.first)
 		if g.n > 1 {
 			text += " ×" + strconv.Itoa(g.n)
 		}

@@ -83,10 +83,13 @@ func TestHTTP95_266_SIAndSupportOrgAdmins(t *testing.T) {
 		t.Fatalf("SI 보고서 오류 code=%d", rec.Code)
 	}
 
-	// 지원 조직: 타 조직 사업 행 추가 버튼과 기타 업무 행 추가 버튼이 보인다.
+	// 95-270: 지원 조직은 버튼을 누르지 않아도 타 조직 사업 업무·사업 없는 업무가 자동 가상 행으로 반영된다(추가 버튼은 남은 것이 있을 때만).
 	body = do266(t, e, "GET", w266+"O05", nil, sup).Body.String()
-	if !strings.Contains(body, "data-weekly-foreign-add") || !strings.Contains(body, "data-weekly-unlinked-add") {
-		t.Fatal("타 조직 사업/기타 업무 행 추가 버튼이 없다")
+	if !strings.Contains(body, "사업관리지원업무") || !strings.Contains(body, "사업없는일업무") || strings.Contains(body, "SI행정업무") {
+		t.Fatal("자동 가상 행으로 O05 업무가 반영되지 않았다")
+	}
+	if strings.Contains(body, "data-weekly-foreign-add") || strings.Contains(body, "data-weekly-unlinked-add") {
+		t.Fatal("자동 반영 뒤에는 행 추가 버튼이 남지 않아야 한다")
 	}
 	r := do266(t, e, "POST", "/stats/company-weekly/rows/from-projects", url.Values{"week": {"2026-08-17"}, "org": {"O05"}, "project_id": {"P-MEDIA"}, "confirm_foreign": {"1"}}, sup)
 	if r.Code != http.StatusSeeOther {

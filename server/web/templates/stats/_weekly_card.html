@@ -2,7 +2,7 @@
 <article class="card mb-3 overflow-hidden weekly-card" id="wc-{{.RowKey}}">
   <div class="flex items-center gap-3 px-5 py-4 border-b border-line">
     <span class="w-8 h-8 rounded-control bg-hover grid place-items-center text-ui-xs font-extrabold text-ink-muted">{{printf "%02d" .No}}</span>
-    <div class="flex-1 min-w-0"><b class="block text-ink">{{.Title}}</b><small class="text-ink-muted">{{if .Customer}}고객 · {{.Customer}}{{else}}&nbsp;{{end}}</small></div>
+    <div class="flex-1 min-w-0"><b class="block text-ink">{{.Title}}{{if .ProjectNo}} <small class="font-normal text-ink-muted" data-weekly-project-no>{{.ProjectNo}}</small>{{end}}</b><small class="text-ink-muted">{{if .Customer}}고객 · {{.Customer}}{{else}}&nbsp;{{end}}</small></div>
     {{if .KindLabel}}<span class="badge {{if eq .KindLabel "타팀 지원"}}badge-info{{else}}badge-success{{end}}">{{.KindLabel}}</span>{{end}}
   </div>
   {{if .ProgressLine}}

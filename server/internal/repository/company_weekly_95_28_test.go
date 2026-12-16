@@ -46,7 +46,7 @@ func TestCompanyWeeklyUnassignedNoRowVsNoProject(t *testing.T) {
 	t.Cleanup(func() { db.Close() })
 	seedUnassignedNoRowFixture(t, db)
 
-	draft, err := NewStatsRepo(db).BuildCompanyWeeklyDraftOrg(time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local), "O03")
+	draft, err := NewStatsRepo(db).buildDraftManual(time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local), "O03")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestAddWeeklyReportRowsFromProjectsAndReagg(t *testing.T) {
 	if _, err := repo.AddWeeklyReportRowsFromProjects("O03", []string{"WP-P1"}, false); err != nil {
 		t.Fatal(err)
 	}
-	draft, err := repo.BuildCompanyWeeklyDraftOrg(time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local), "O03")
+	draft, err := repo.buildDraftManual(time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local), "O03")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,7 @@ func TestCompanyWeeklyMatchPendingSplit(t *testing.T) {
 		VALUES ('T-PEND','admin','미매칭','complete',NULL,'O03','2026-08-12','2026-08-12',1)`); err != nil {
 		t.Fatal(err)
 	}
-	draft, err := NewStatsRepo(db).BuildCompanyWeeklyDraftOrg(time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local), "O03")
+	draft, err := NewStatsRepo(db).buildDraftManual(time.Date(2026, 8, 17, 0, 0, 0, 0, time.Local), "O03")
 	if err != nil {
 		t.Fatal(err)
 	}

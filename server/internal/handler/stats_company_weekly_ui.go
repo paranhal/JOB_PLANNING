@@ -322,6 +322,12 @@ func (h *StatsHandler) ConfirmWeeklyReportUI(c echo.Context) error {
 	anchor := companyWeeklyAnchor(week)
 	p := repository.CompanyWeeklyPeriod(anchor)
 	saved, _ := h.repo.GetCompanyWeeklyReport(orgID, p.Anchor)
+	// 95-270 5-1: 확정할 때 가상 행(행 없는 사업·기타 업무)을 실제 행으로 저장한다. 키가 같아 저장본·숨긴 줄이 이어지고 재확정해도 중복되지 않는다.
+	if draft, derr := h.repo.BuildCompanyWeeklyDraftOrg(anchor, orgID); derr == nil {
+		if _, merr := h.repo.MaterializeVirtualWeeklyRows(orgID, draft); merr != nil {
+			return merr
+		}
+	}
 	if err := h.repo.UpsertCompanyWeeklyReport(orgID, p.Anchor, nz(saved.SheetName, p.SheetNameDefault),
 		saved.ContentJSON, ctxString(c, "user_name"), repository.CompanyWeeklyUpsertConfirm); err != nil {
 		return err

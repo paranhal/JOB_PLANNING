@@ -26,7 +26,7 @@ func (r *StatsRepo) listTaggedActivityTaskLines(kind string, p model.CompanyWeek
 	var args []interface{}
 	if done {
 		dateSQL := `COALESCE(NULLIF(TRIM(t.complete_date),''), NULLIF(TRIM(t.work_date),''), NULLIF(TRIM(t.due_date),''))`
-		q = `SELECT t.task_id, t.title FROM work_tasks t
+		q = `SELECT t.task_id, t.title, COALESCE(t.description,''), `+dateSQL+` FROM work_tasks t
 			WHERE t.category_code=? AND t.status='complete'
 			  AND TRIM(COALESCE(` + dateSQL + `,'')) != ''
 			  AND date(` + dateSQL + `) >= date(?) AND date(` + dateSQL + `) < date(?)` + orgSQL + `
@@ -34,7 +34,7 @@ func (r *StatsRepo) listTaggedActivityTaskLines(kind string, p model.CompanyWeek
 		args = append([]interface{}{kind, p.PrevFrom, p.PrevToEx}, orgArgs...)
 	} else {
 		dateSQL := `COALESCE(NULLIF(TRIM(t.work_date),''), NULLIF(TRIM(t.due_date),''))`
-		q = `SELECT t.task_id, t.title FROM work_tasks t
+		q = `SELECT t.task_id, t.title, COALESCE(t.description,''), COALESCE(`+dateSQL+`,'') FROM work_tasks t
 			WHERE t.category_code=? AND t.status NOT IN ('complete','cancelled')
 			  AND (TRIM(COALESCE(` + dateSQL + `,'')) = '' OR date(` + dateSQL + `) < date(?))` + orgSQL + `
 			ORDER BY ` + dateSQL + `, t.title`
@@ -48,15 +48,19 @@ func (r *StatsRepo) listTaggedActivityTaskLines(kind string, p model.CompanyWeek
 		return nil, err
 	}
 	defer rows.Close()
-	var out []keyedLine
+	var tl []taggedTaskLine
 	for rows.Next() {
-		var id, title string
-		if err := rows.Scan(&id, &title); err != nil {
+		var id, title, desc, date string
+		if err := rows.Scan(&id, &title, &desc, &date); err != nil {
 			return nil, err
 		}
-		out = append(out, keyedLine{Key: lineKey("task", id), Text: title})
+		tl = append(tl, taggedTaskLine{ID: id, Text: weeklyLineText(title, desc), Date: date})
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// 95-270 5-2: 「업무명 — 내용 요약」이 같은 건만 기간·횟수를 붙여 1줄로 합친다.
+	return groupTaggedTaskLines(tl, done), nil
 }
 
 // appendTaggedLines 기존 줄에 분류 업무 줄을 중복 없이 이어 붙인다.
