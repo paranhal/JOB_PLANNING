@@ -9,8 +9,6 @@ import (
 	"unicode"
 
 	"golang.org/x/text/unicode/norm"
-
-	"customer-support/internal/model"
 )
 
 // LeavePermitKeys 근태허가원 §6.2 자리표시자. 빠진 키가 있으면 Replace가 {{ 잔여로 막는다.
@@ -111,9 +109,9 @@ func LeavePermitValues(in LeavePermitInput) map[string]string {
 	return m
 }
 
-// FillLeavePermit 서명은 InlineImageAt, 본문은 Replace. 검토 서명은 넣지 않는다.
-// 처리된 칸만 stamps/names를 넘긴다. 둘 다 비면 공란(결재 중). D-94
-func FillLeavePermit(tpl []byte, vals map[string]string, stamps map[string][]byte, names map[string]string, box SignatureBox) ([]byte, error) {
+// FillLeavePermit 결재란은 FillStampCell(칸 안 삽입), 본문은 Replace. 검토 서명은 넣지 않는다.
+// 사인이 있으면 그림만, 없으면 이름 글자만, 둘 다 없으면 비운다. D-94 · 95-271
+func FillLeavePermit(tpl []byte, vals map[string]string, stamps map[string][]byte, names map[string]string) ([]byte, error) {
 	out := tpl
 	for _, key := range []string{"작성사인", "승인사인"} {
 		png := stamps[key]
@@ -121,13 +119,8 @@ func FillLeavePermit(tpl []byte, vals map[string]string, stamps map[string][]byt
 		if len(png) == 0 && name == "" {
 			continue
 		}
-		mark := model.SignatureOrName(png, name, "", "")
-		fallback := mark.Name
-		if fallback == "" {
-			fallback = name
-		}
 		var err error
-		out, err = InlineImageAt(out, key, mark.PNG, box, fallback)
+		out, err = FillStampCell(out, key, png, name)
 		if err != nil {
 			return nil, err
 		}

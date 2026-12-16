@@ -29,10 +29,6 @@ func buildLeaveTpl(t *testing.T) []byte {
 	return tpl
 }
 
-func leaveSigBox() SignatureBox {
-	return SignatureBox{Size: 4600, RightGap: 900, NudgeY: 0}
-}
-
 func TestLeavePlaceholdersStayInOneRun(t *testing.T) {
 	tpl := buildLeaveTpl(t)
 	sec := string(mustZipFile(t, tpl, "Contents/section0.xml"))
@@ -160,7 +156,7 @@ func TestLeaveFillGoldenPeriodModesAndStamps(t *testing.T) {
 			if vals["업무대행자"] != tc.in.Deputy {
 				t.Fatal("업무대행자 공백이 유지되지 않는다")
 			}
-			out, err := FillLeavePermit(tpl, vals, tc.stamps, nil, leaveSigBox())
+			out, err := FillLeavePermit(tpl, vals, tc.stamps, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -201,7 +197,7 @@ func TestLeaveFillNameFallbackPendingAndCorrupt(t *testing.T) {
 		Reason: "이름 대체", AuthorStampDate: "01/07",
 	}
 	vals := LeavePermitValues(base)
-	pending, err := FillLeavePermit(tpl, vals, nil, map[string]string{"작성사인": "신청자"}, leaveSigBox())
+	pending, err := FillLeavePermit(tpl, vals, nil, map[string]string{"작성사인": "신청자"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +222,7 @@ func TestLeaveFillNameFallbackPendingAndCorrupt(t *testing.T) {
 		Reason: "손상", AuthorStampDate: "01/08", ApproveStampDate: "01/08",
 		ApproveMark: "(대결)",
 	}), map[string][]byte{"작성사인": []byte("not-png"), "승인사인": []byte("not-png")},
-		map[string]string{"작성사인": "신청자", "승인사인": "대리인"}, leaveSigBox())
+		map[string]string{"작성사인": "신청자", "승인사인": "대리인"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +235,7 @@ func TestLeaveFillNameFallbackPendingAndCorrupt(t *testing.T) {
 	}
 	long, err := FillLeavePermit(tpl, LeavePermitValues(base), nil, map[string]string{
 		"작성사인": "Alexandria", "승인사인": "남궁민수",
-	}, leaveSigBox())
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +320,7 @@ func TestWriteLeavePermitArtifacts(t *testing.T) {
 		}, nil, map[string]string{"작성사인": "신청자", "승인사인": "신청자"}},
 	}
 	for _, s := range samples {
-		out, err := FillLeavePermit(tpl, LeavePermitValues(s.in), s.stamps, s.names, leaveSigBox())
+		out, err := FillLeavePermit(tpl, LeavePermitValues(s.in), s.stamps, s.names)
 		if err != nil {
 			t.Fatal(err)
 		}

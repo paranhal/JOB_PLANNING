@@ -32,15 +32,15 @@ func (s *Service) FillHWPX(leaveID string) ([]byte, string, error) {
 	if stampMark != "" {
 		approveMark = stampMark
 	}
-	if t := FormatStampDateTime(approveAt); t != "" {
+	if t := FormatStampDate(approveAt); t != "" {
 		approveStamp = t
 	}
 	in := PermitInput(sn, approveStamp, approveMark)
-	if t := FormatStampDateTime(authorAt); t != "" {
+	if t := FormatStampDate(authorAt); t != "" {
 		in.AuthorStampDate = t
 	}
 	vals := hwpx.LeavePermitValues(in)
-	out, err := hwpx.FillLeavePermit(tpl, vals, stamps, names, hwpx.SignatureBox{Size: 4600, RightGap: 900})
+	out, err := hwpx.FillLeavePermit(tpl, vals, stamps, names)
 	if err != nil {
 		return nil, "", err
 	}

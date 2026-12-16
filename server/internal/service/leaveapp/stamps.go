@@ -35,7 +35,7 @@ func (s *Service) StampCells(req *Request) []StampCell {
 
 func stampCell(label string, png []byte, name, mark, actedAt string) StampCell {
 	name = strings.TrimSpace(name)
-	c := StampCell{Label: label, Name: name, Mark: mark, NameClass: model.StampNameClass(name), ActedAt: FormatStampDateTime(actedAt)}
+	c := StampCell{Label: label, Name: name, Mark: mark, NameClass: model.StampNameClass(name), ActedAt: FormatStampDate(actedAt)}
 	if name == "" && len(png) == 0 {
 		c.Empty = true
 		return c
@@ -115,8 +115,8 @@ func (s *Service) leaveStamps(req *Request) (map[string][]byte, map[string]strin
 	return stamps, names, approveMark, authorAt, approveAt
 }
 
-// FormatStampDateTime 결재란 표시용. Asia/Seoul, 분 단위(초 없음).
-func FormatStampDateTime(raw string) string {
+// FormatStampDate 결재란 표시용. Asia/Seoul 날짜만(시각 없음). 95-271
+func FormatStampDate(raw string) string {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return ""
@@ -132,10 +132,10 @@ func FormatStampDateTime(raw string) string {
 	}
 	for _, ly := range layouts {
 		if t, e := time.ParseInLocation(ly, raw, loc); e == nil {
-			return t.In(loc).Format("2006-01-02 15:04")
+			return t.In(loc).Format("2006-01-02")
 		}
 		if t, e := time.Parse(ly, raw); e == nil {
-			return t.In(loc).Format("2006-01-02 15:04")
+			return t.In(loc).Format("2006-01-02")
 		}
 	}
 	return raw

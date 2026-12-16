@@ -95,8 +95,8 @@ func Test95_160_HTTPApproveShowsActedAt(t *testing.T) {
 	if rec.Code != http.StatusOK || strings.Contains(body, "승인 공란") {
 		t.Fatalf("승인 후 %d", rec.Code)
 	}
-	if !regexp.MustCompile(`data-stamp-at>[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}<`).MatchString(body) {
-		t.Fatalf("승인 일시 없음")
+	if !regexp.MustCompile(`data-stamp-at>[0-9]{4}-[0-9]{2}-[0-9]{2}<`).MatchString(body) {
+		t.Fatalf("승인 날짜(YYYY-MM-DD, 시간 없음) 없음")
 	}
 	if !strings.Contains(body, "팀장") {
 		t.Fatal("이름")
@@ -171,7 +171,7 @@ func Test95_160_HTTPAdminEmergencyActedAt(t *testing.T) {
 	if !strings.Contains(body, "관리자") || !strings.Contains(body, "(대결)") {
 		t.Fatalf("긴급 표시 %s", body)
 	}
-	if !regexp.MustCompile(`data-stamp-at>[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}<`).MatchString(body) {
+	if !regexp.MustCompile(`data-stamp-at>[0-9]{4}-[0-9]{2}-[0-9]{2}<`).MatchString(body) {
 		t.Fatal("긴급 일시")
 	}
 }

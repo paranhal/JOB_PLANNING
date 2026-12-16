@@ -11,21 +11,26 @@ import (
 	"customer-support/internal/service/leavecalc"
 )
 
-func TestFormatStampDateTimeKSTMinutes(t *testing.T) {
-	if got := FormatStampDateTime("2026-08-07 10:05:59"); got != "2026-08-07 10:05" {
-		t.Fatalf("naive=%q", got)
+func TestFormatStampDate95_271(t *testing.T) {
+	cases := map[string]string{
+		"2026-12-16 12:33:00":  "2026-12-16",
+		"2026-08-07 10:05:59":  "2026-08-07",
+		"2026-12-15T16:30:00Z": "2026-12-16", // UTC 16:30 → KST 다음 날 01:30
+		"2026-12-16T03:33:00Z": "2026-12-16",
+		"2026-12-16":           "2026-12-16",
+		"":                     "",
+		"  ":                   "",
 	}
-	if got := FormatStampDateTime("2026-08-07T01:00:00Z"); got != "2026-08-07 10:00" {
-		t.Fatalf("utc=%q", got)
-	}
-	if FormatStampDateTime("") != "" {
-		t.Fatal("empty")
+	for in, want := range cases {
+		if got := FormatStampDate(in); got != want {
+			t.Errorf("FormatStampDate(%q)=%q want %q", in, got, want)
+		}
 	}
 }
 
 func Test95_160_StampTimesFourApprovePaths(t *testing.T) {
 	svc, head, staff := testSvc(t)
-	want := "2026-08-07 10:00"
+	want := "2026-08-07"
 	staffAct := approval.Actor{UserID: staff, OrgID: "O01", Role: model.RoleTech, Name: "직원"}
 	headAct := approval.Actor{UserID: head, OrgID: "O01", Role: model.RoleOrgAdmin, Name: "팀장"}
 

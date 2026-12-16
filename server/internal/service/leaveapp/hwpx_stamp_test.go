@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -222,4 +223,69 @@ func mustLeave(t *testing.T, svc *Service, id string) *Request {
 		t.Fatal(err)
 	}
 	return got
+}
+
+// 95-271: 사인 있는 승인자 + 사인 없는 작성자. 작성 칸=이름, 승인 칸=그림(이름 없음), 날짜는 YYYY-MM-DD 뿐.
+func TestFillHWPXApprovedSignatureCellsAndDateOnly271(t *testing.T) {
+	svc, head, staff := testSvc(t)
+	users := repository.NewUserRepo(svc.DB)
+	good := filepath.Join(t.TempDir(), "ok.png")
+	if err := os.WriteFile(good, tinyPNG(t), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := users.UpdateSignaturePath(head, good); err != nil {
+		t.Fatal(err)
+	}
+	id, err := svc.Submit(approval.Actor{UserID: staff, OrgID: "O01", Role: model.RoleTech, Name: "직원"}, Input{
+		TypeKey: leavecalc.TypeAnnual, PeriodMode: "days",
+		StartDate: "2026-08-20", EndDate: "2026-08-20", Reason: "사인칸",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inbox, _ := svc.Eng.ListInbox("O01", head, "2026-08-07")
+	if len(inbox) == 0 {
+		t.Fatal("inbox")
+	}
+	if err := svc.Eng.Approve(approval.Actor{UserID: head, OrgID: "O01", Role: model.RoleOrgAdmin, Name: "팀장"}, inbox[0].RequestID, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	doc, _, err := svc.FillHWPX(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sec := hwpxSection0(t, doc)
+	if strings.Contains(sec, "{{") {
+		t.Fatal("자리표시자")
+	}
+	cell := func(col string) string {
+		for _, c := range regexp.MustCompile(`(?s)<hp:tc [^>]*>.*?</hp:tc>`).FindAllString(sec, -1) {
+			if strings.Contains(c, `rowAddr="1"`) && strings.Contains(c, col) && strings.Contains(c, `paraPrIDRef="14"`) {
+				return c
+			}
+		}
+		t.Fatalf("칸 %s 없음", col)
+		return ""
+	}
+	author, approver := cell(`colAddr="6"`), cell(`colAddr="11"`)
+	if !strings.Contains(author, "직원") || strings.Contains(author, "<hp:pic") {
+		t.Fatalf("작성 칸은 이름만이어야 한다: %s", author)
+	}
+	if !strings.Contains(approver, "<hp:pic") || !strings.Contains(approver, `treatAsChar="1"`) || strings.Contains(approver, "팀장") {
+		t.Fatalf("승인 칸은 그림만이어야 한다: %s", approver)
+	}
+	if strings.Count(sec, `binaryItemIDRef="sig`) != 1 {
+		t.Fatal("그림은 승인 칸 1개뿐")
+	}
+	// 날짜 칸: YYYY-MM-DD 뿐
+	if !strings.Contains(sec, "2026-08-07") {
+		t.Fatal("날짜 없음")
+	}
+	if regexp.MustCompile(`2026-08-07[ T]\d{2}:\d{2}`).MatchString(sec) {
+		t.Fatal("시간이 남았다")
+	}
+	cells := svc.StampCells(mustLeave(t, svc, id))
+	if cells[0].ActedAt != "2026-08-07" || cells[2].ActedAt != "2026-08-07" || !cells[2].HasImage || cells[0].HasImage {
+		t.Fatalf("화면 칸이 HWPX 와 같은 규칙이어야 한다 %+v", cells)
+	}
 }

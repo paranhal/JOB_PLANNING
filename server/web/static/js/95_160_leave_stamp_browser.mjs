@@ -43,7 +43,8 @@ async function open(browser, cookie, viewport) {
   return { context, page };
 }
 
-const atRe = /\d{4}-\d{2}-\d{2} \d{2}:\d{2}/;
+const atRe = /\d{4}-\d{2}-\d{2}(?! \d{2}:\d{2})/; // 95-271: 날짜만(시간 없음)
+const timeRe = /\d{2}:\d{2}/;
 const browser = await launch();
 try {
   fs.mkdirSync(shotDir, { recursive: true });
@@ -80,7 +81,8 @@ try {
   await staff.page.goto(leaveURL, { waitUntil: 'domcontentloaded' });
   await staff.page.locator('[data-stamp-at]').first().waitFor({ timeout: 10000 });
   const stamps = await staff.page.locator('[data-stamps]').innerText();
-  if (!atRe.test(stamps)) fail('승인 일시 없음', stamps);
+  if (!atRe.test(stamps)) fail('승인 날짜 없음', stamps);
+  if (timeRe.test(stamps)) fail('결재란에 시간이 남음', stamps);
   if (stamps.includes('승인 공란')) fail('승인 후에도 공란', stamps);
   await staff.page.screenshot({ path: path.join(shotDir, '95-160-desktop.png'), fullPage: true });
 
@@ -88,7 +90,7 @@ try {
   await mobile.page.goto(leaveURL, { waitUntil: 'domcontentloaded' });
   await mobile.page.locator('[data-stamp-at]').first().waitFor({ timeout: 10000 });
   const mtxt = await mobile.page.locator('[data-stamps]').innerText();
-  if (!atRe.test(mtxt)) fail('390px 일시 없음', mtxt);
+  if (!atRe.test(mtxt)) fail('390px 날짜 없음', mtxt);
   await mobile.page.screenshot({ path: path.join(shotDir, '95-160-390.png'), fullPage: true });
   console.log('95_160_leave_stamp_browser.mjs ok');
 } finally {
