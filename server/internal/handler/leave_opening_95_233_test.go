@@ -60,9 +60,9 @@ func Test95_233_OpeningScreenHRAllOrgs(t *testing.T) {
 	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), staff.FullName) || !strings.Contains(rr.Body.String(), other.FullName) {
 		t.Fatalf("경영지원팀 전체 조회 %d", rr.Code)
 	}
-	// 사용 > 부여는 거부, 아무것도 저장 안 됨
-	if rr := post(hr, url.Values{"year": {"2026"}, "grant-" + staff.UserID: {"15"}, "used-" + staff.UserID: {"16"}}); !strings.Contains(rr.Header().Get("Location"), "err=") {
-		t.Fatalf("사용>부여 허용 %s", rr.Header().Get("Location"))
+	// 0.5일 단위가 아니면 거부, 아무것도 저장 안 됨(95-279: 사용 > 부여는 이제 선사용으로 허용)
+	if rr := post(hr, url.Values{"year": {"2026"}, "grant-" + staff.UserID: {"15"}, "used-" + staff.UserID: {"0.3"}}); !strings.Contains(rr.Header().Get("Location"), "err=") {
+		t.Fatalf("0.5일 단위 아님 허용 %s", rr.Header().Get("Location"))
 	}
 	led := leaveledger.New(db)
 	if reg, _ := led.IsRegistered(db, staff.UserID); reg {

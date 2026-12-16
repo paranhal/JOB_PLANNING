@@ -43,7 +43,7 @@ func Test95_278_ServerRenderLeaveToggle(t *testing.T) {
 		}
 	}
 	// 기본 체크, 라벨 전체가 클릭 영역(label for + 입력이 라벨 안)
-	if !strings.Contains(out, `for="mnt-leave-toggle"`) || !strings.Contains(out, `id="mnt-leave-toggle" class="rounded border-gray-300" checked`) {
+	if !strings.Contains(out, `for="mnt-leave-toggle"`) || !strings.Contains(out, `id="mnt-leave-toggle" class="rounded border-line" checked`) {
 		t.Fatal("기본 체크/라벨 구조")
 	}
 	// 범례 순서: 연차 보기 → 완료 → 예정 → 확인 필요

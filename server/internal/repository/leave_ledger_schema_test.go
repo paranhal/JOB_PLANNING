@@ -32,7 +32,7 @@ func Test95_161_LeaveLedgerMigrationRoundTrip(t *testing.T) {
 		VALUES ('g1','u1','F:2026',480,'2026-01-01','2026-12-31','auto_fiscal')`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`UPDATE leave_grants SET minutes=1 WHERE grant_id='g1'`); err == nil {
+	if _, err := db.Exec(`UPDATE leave_grants SET granted_on='2000-01-01' WHERE grant_id='g1'`); err == nil {
 		t.Fatal("grants update")
 	}
 	if _, err := db.Exec(`DELETE FROM leave_grants WHERE grant_id='g1'`); err == nil {

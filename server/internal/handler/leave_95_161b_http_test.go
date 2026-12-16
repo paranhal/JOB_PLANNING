@@ -92,8 +92,8 @@ func Test95_161B_FormRemainAndPreviewShortage(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "1일") {
 		t.Fatalf("form remain %d", rec.Code)
 	}
-	if !strings.Contains(rec.Body.String(), "absence_consent") {
-		t.Fatal("consent field")
+	if !strings.Contains(rec.Body.String(), `name="shortage_mode"`) {
+		t.Fatal("shortage_mode field(95-277: 결근 동의 체크박스 → 마이너스/결근 선택)")
 	}
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodGet, "/leaves/preview?type_key=annual&period_mode=days&start_date=2026-08-10&end_date=2026-08-14", nil)
