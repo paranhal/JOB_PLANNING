@@ -1002,6 +1002,7 @@ func main() {
 	g.POST("/admin/leaves/hire", h.Leave.SetHire, adminSec)
 	g.POST("/admin/leaves/auto", h.Leave.SetAuto, adminSec)
 	g.POST("/admin/leaves/adjust", h.Leave.Adjust, adminSec)
+	g.POST("/admin/leaves/correct", h.Leave.Correct, adminSec) // 95-277
 	g.GET("/admin/holidays", h.Holiday.List, adminSec)
 	g.POST("/admin/holidays", h.Holiday.Create, adminSec)
 	g.POST("/admin/holidays/update", h.Holiday.Update, adminSec)

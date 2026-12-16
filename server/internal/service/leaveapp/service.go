@@ -132,24 +132,35 @@ func (s *Service) Submit(a approval.Actor, in Input) (string, error) {
 	if asOf == "" {
 		asOf = day.Format("2006-01-02")
 	}
-	deduct, absMin, err := s.ledger().PlanDeduction(tx, a.UserID, in.TypeKey, minutes, asOf, in.AbsenceConsent)
+	mode := strings.TrimSpace(in.ShortageMode)
+	if mode == "" && in.AbsenceConsent {
+		mode = leavecalc.ShortageAbsence // 기존 동의 체크박스 호환
+	}
+	if mode != "" && mode != leavecalc.ShortageAdvance && mode != leavecalc.ShortageAbsence {
+		return "", fmt.Errorf("부족분 처리 방식이 올바르지 않습니다")
+	}
+	deduct, absMin, advMin, err := s.ledger().PlanDeduction(tx, a.UserID, in.TypeKey, minutes, asOf, mode)
 	if err != nil {
 		return "", err
 	}
 	consent := 0
-	if in.AbsenceConsent {
+	if absMin > 0 {
 		consent = 1
+	}
+	shortMode := leavecalc.ShortageAbsence
+	if advMin > 0 {
+		shortMode = leavecalc.ShortageAdvance
 	}
 	_, err = tx.Exec(`INSERT INTO leave_requests(
 		leave_req_id, org_id, user_id, doc_no, type_key, type_note, period_mode,
 		start_date, end_date, start_time, end_time, half_part, work_minutes,
 		swap_date, swap_state, reason, destination, contact_phone, deputy_user_id,
-		approver_deputy_user_id, status, absence_consent, deduct_minutes, absence_minutes)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'draft',?,?,?)`,
+		approver_deputy_user_id, status, absence_consent, deduct_minutes, absence_minutes, shortage_mode, advance_minutes)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'draft',?,?,?,?,?)`,
 		id, a.OrgID, a.UserID, docNo, in.TypeKey, strings.TrimSpace(in.TypeNote), in.PeriodMode,
 		in.StartDate, in.EndDate, nullEmpty(in.StartTime), nullEmpty(in.EndTime), nullEmpty(in.HalfPart), minutes,
 		nullEmpty(in.SwapDate), nullEmpty(in.SwapState), in.Reason, strings.TrimSpace(in.Destination), phone,
-		nullEmpty(in.DeputyUserID), nullEmpty(in.ApproverDeputyUserID), consent, deduct, absMin)
+		nullEmpty(in.DeputyUserID), nullEmpty(in.ApproverDeputyUserID), consent, deduct, absMin, shortMode, advMin)
 	if err != nil {
 		return "", err
 	}
@@ -285,6 +296,7 @@ func (s *Service) getOn(q leaveRowQuery, id string) (*Request, error) {
 		COALESCE(r.approver_deputy_user_id,''), COALESCE(r.approval_request_id,''), r.status, IFNULL(r.created_at,''),
 		COALESCE(NULLIF(TRIM(u.full_name),''), u.username, ''),
 		COALESCE(r.deduct_minutes,0), COALESCE(r.absence_minutes,0), COALESCE(r.absence_consent,0),
+		COALESCE(r.shortage_mode,'absence'), COALESCE(r.advance_minutes,0),
 		COALESCE(r.cancel_request_id,''), COALESCE(r.cancel_reason,''), COALESCE(r.cancel_requested_at,''),
 		COALESCE(r.cancel_by,''), COALESCE(r.cancelled_at,''), COALESCE(r.cancel_kind,'')
 		FROM leave_requests r
@@ -297,7 +309,7 @@ func (s *Service) getOn(q leaveRowQuery, id string) (*Request, error) {
 		&r.StartDate, &r.EndDate, &r.StartTime, &r.EndTime, &r.HalfPart, &r.WorkMinutes, &r.SwapDate, &r.SwapState,
 		&r.Reason, &r.Destination, &r.Phone, &r.DeputyUserID, &r.DeputyName, &r.ApproverDeputyUserID,
 		&r.ApprovalRequestID, &r.Status, &r.CreatedAt, &r.AuthorName,
-		&r.DeductMinutes, &r.AbsenceMinutes, &consent,
+		&r.DeductMinutes, &r.AbsenceMinutes, &consent, &r.ShortageMode, &r.AdvanceMinutes,
 		&r.CancelRequestID, &r.CancelReason, &r.CancelRequestedAt, &r.CancelBy, &r.CancelledAt, &r.CancelKind)
 	r.AbsenceConsent = consent != 0
 	if err == sql.ErrNoRows {

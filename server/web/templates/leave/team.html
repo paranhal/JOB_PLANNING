@@ -21,7 +21,7 @@
           <td class="p-3">{{.Snapshot.GrantedLabel}}</td>
           <td class="p-3">{{.Snapshot.UsedLabel}}</td>
           <td class="p-3">{{.Snapshot.PendingLabel}}</td>
-          <td class="p-3" data-remain>{{.Snapshot.RemainLabel}}</td>
+          <td class="p-3 {{if .Snapshot.RemainNegative}}text-danger font-semibold{{end}}" data-remain>{{.Snapshot.RemainLabel}}</td>
           <td class="p-3" data-schedule>{{if .Schedule}}{{.Schedule}}{{else}}—{{end}}</td>
         </tr>
         {{else}}

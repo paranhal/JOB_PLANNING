@@ -31,6 +31,7 @@ const (
 	KindUse                 = "use"
 	KindRestore             = "restore"
 	KindExpire              = "expire"
+	KindAdvance             = "advance" // 95-277: 선사용 정산(소비). 사용(use)에는 합산하지 않는다.
 	UnitDay                 = "day"
 	UnitTime                = "time"
 )

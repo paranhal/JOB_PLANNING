@@ -139,7 +139,7 @@ func (h *LeaveHandler) OpeningSave(c echo.Context) error {
 	}
 	msg := fmt.Sprintf("%d명의 초기 연차를 저장했습니다.", rep.Applied)
 	if rep.Skipped > 0 {
-		msg += fmt.Sprintf(" 이미 등록된 %d명(%s)은 건너뛰었습니다.", rep.Skipped, strings.Join(rep.SkippedNames, ", "))
+		msg += fmt.Sprintf(" 이미 등록된 %d명(%s)은 건너뛰었습니다(이미 등록된 직원의 부여·사용 일수는 휴가 관리의 「수정」 버튼으로 고칩니다).", rep.Skipped, strings.Join(rep.SkippedNames, ", "))
 	}
 	accessLog(c, auditlog.Record{Action: auditlog.ActionCreate, Result: auditlog.ResultOK, TargetTable: "leave_grants",
 		Detail: fmt.Sprintf("초기 연차 직접 입력 %d명", rep.Applied)})

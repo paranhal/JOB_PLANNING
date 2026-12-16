@@ -70,12 +70,12 @@
   <section class="card p-4 min-w-0 overflow-x-auto">
     <h3 class="text-ui font-bold text-ink mb-3">구성원 · 입사일 · 자동 계산</h3>
     <table class="w-full text-ui min-w-[32rem]" data-members>
-      <thead class="text-ink-muted text-left"><tr><th class="p-2">이름</th><th class="p-2">잔여</th><th class="p-2">입사일</th><th class="p-2">자동</th></tr></thead>
+      <thead class="text-ink-muted text-left"><tr><th class="p-2">이름</th><th class="p-2">잔여</th><th class="p-2">입사일</th><th class="p-2">자동</th>{{if .CanWrite}}<th class="p-2">수정</th>{{end}}</tr></thead>
       <tbody>
         {{range .Members}}
         <tr class="border-t border-line" data-user="{{.UserID}}">
           <td class="p-2">{{.Name}}</td>
-          <td class="p-2">{{.Snapshot.RemainLabel}}</td>
+          <td class="p-2 {{if .Snapshot.RemainNegative}}text-danger font-semibold{{end}}" data-remain>{{.Snapshot.RemainLabel}}</td>
           <td class="p-2 min-w-0">
             {{if $.CanWrite}}
             <form method="post" action="/admin/leaves/hire" class="flex flex-wrap gap-1 items-center min-w-0">
@@ -94,11 +94,62 @@
             </form>
             {{else}}{{if .AutoEnabled}}사용{{else}}끄기{{end}}{{end}}
           </td>
+          {{if $.CanWrite}}
+          {{$st := index $.States .UserID}}
+          <td class="p-2">
+            <button type="button" class="btn btn-secondary" data-correct-open
+              data-user="{{.UserID}}" data-name="{{.Name}}"
+              data-grant="{{daysNum $st.GrantMin}}" data-used="{{daysNum $st.UsedMin}}"
+              data-leave-used="{{daysNum $st.LeaveUsedMin}}" data-pending="{{daysNum $st.PendingMin}}">수정</button>
+          </td>
+          {{end}}
         </tr>
         {{end}}
       </tbody>
     </table>
   </section>
+
+  {{if .CanWrite}}
+  <section class="card p-4 min-w-0 hidden" data-correct-panel id="correct-panel" x-data="{ g: '', u: '', p: 0, lu: 0 }">
+    <h3 class="text-ui font-bold text-ink mb-1">올해 부여·사용 일수 수정 — <span data-correct-name></span></h3>
+    <p class="text-ui-sm text-ink-muted mb-2">0.5일 단위. 승인된 휴가가 쓴 분(<span data-correct-leave-used></span>일)보다 사용 일수를 작게 할 수 없습니다. 사유는 필수이며 이력에 남습니다.</p>
+    <form method="post" action="/admin/leaves/correct" class="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
+      <input type="hidden" name="user_id" data-correct-user>
+      <label class="text-ui-sm text-ink-muted">부여 일수
+        <input class="input w-full min-w-0" type="number" step="0.5" min="0" name="grant_days" data-correct-grant required x-model="g"></label>
+      <label class="text-ui-sm text-ink-muted">사용 일수
+        <input class="input w-full min-w-0" type="number" step="0.5" min="0" name="used_days" data-correct-used required x-model="u"></label>
+      <input class="input w-full min-w-0 sm:col-span-2" name="reason" placeholder="수정 사유 (필수)" required data-correct-reason>
+      <p class="sm:col-span-2 text-ui">수정 후 잔여 <strong data-correct-remain :class="(parseFloat(g||0)-parseFloat(u||0)-p) < 0 ? 'text-danger' : ''" x-text="(parseFloat(g||0)-parseFloat(u||0)-p) + '일'"></strong> <span class="text-ink-muted text-ui-sm">(결재 중 예약 반영)</span></p>
+      <div class="sm:col-span-2 flex gap-2">
+        <button class="btn btn-primary" type="submit" data-correct-save>저장</button>
+        <button class="btn btn-secondary" type="button" data-correct-close>닫기</button>
+      </div>
+    </form>
+  </section>
+  <script>
+  (function(){
+    var panel=document.getElementById('correct-panel'); if(!panel) return;
+    document.addEventListener('click',function(e){
+      var b=e.target.closest('[data-correct-open]');
+      if(b){
+        panel.classList.remove('hidden');
+        panel.querySelector('[data-correct-name]').textContent=b.dataset.name;
+        panel.querySelector('[data-correct-user]').value=b.dataset.user;
+        panel.querySelector('[data-correct-leave-used]').textContent=b.dataset.leaveUsed;
+        var d=window.Alpine&&Alpine.$data(panel);
+        var g=panel.querySelector('[data-correct-grant]'), u=panel.querySelector('[data-correct-used]');
+        g.value=b.dataset.grant; u.value=b.dataset.used;
+        if(d){d.g=b.dataset.grant; d.u=b.dataset.used; d.p=parseFloat(b.dataset.pending||0); d.lu=parseFloat(b.dataset.leaveUsed||0);}
+        panel.querySelector('[data-correct-reason]').value='';
+        panel.scrollIntoView({block:'nearest'});
+        return;
+      }
+      if(e.target.closest('[data-correct-close]')) panel.classList.add('hidden');
+    });
+  })();
+  </script>
+  {{end}}
 
   {{if .CanWrite}}
   <section class="card p-4 min-w-0" data-adjust>
@@ -135,6 +186,20 @@
         <tr class="border-t border-line"><td class="p-2">{{.Kind}}</td><td class="p-2">{{.Days}}</td><td class="p-2">{{.On}}</td><td class="p-2">{{.Note}} {{.Source}}</td></tr>
         {{else}}
         <tr><td class="p-2 text-ink-muted" colspan="4">이력을 보려면 직원을 고르세요.</td></tr>
+        {{end}}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card p-4 min-w-0 overflow-x-auto" data-corrections>
+    <h3 class="text-ui font-bold text-ink mb-2">부여·사용 수정 이력</h3>
+    <table class="w-full text-ui min-w-[28rem]">
+      <thead class="text-ink-muted text-left"><tr><th class="p-2">일시</th><th class="p-2">부여</th><th class="p-2">사용</th><th class="p-2">사유</th><th class="p-2">수정자</th></tr></thead>
+      <tbody>
+        {{range .Corrs}}
+        <tr class="border-t border-line"><td class="p-2">{{.At}}</td><td class="p-2">{{.GrantBefore}} → {{.GrantAfter}}</td><td class="p-2">{{.UsedBefore}} → {{.UsedAfter}}</td><td class="p-2">{{.Reason}}</td><td class="p-2">{{.By}}</td></tr>
+        {{else}}
+        <tr><td class="p-2 text-ink-muted" colspan="5">{{if .HistUser}}수정 이력이 없습니다.{{else}}직원을 고르면 수정 이력을 봅니다.{{end}}</td></tr>
         {{end}}
       </tbody>
     </table>

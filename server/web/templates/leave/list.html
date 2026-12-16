@@ -25,7 +25,7 @@
     <div class="card p-3 min-w-0"><p class="text-ui-xs text-ink-muted">발생</p><p class="text-ui-lg font-bold text-ink truncate" data-granted>{{.Snap.GrantedLabel}}</p></div>
     <div class="card p-3 min-w-0"><p class="text-ui-xs text-ink-muted">사용</p><p class="text-ui-lg font-bold text-ink truncate" data-used>{{.Snap.UsedLabel}}</p></div>
     <div class="card p-3 min-w-0"><p class="text-ui-xs text-ink-muted">결재 중 예약</p><p class="text-ui-lg font-bold text-ink truncate" data-pending>{{.Snap.PendingLabel}}</p></div>
-    <div class="card p-3 min-w-0"><p class="text-ui-xs text-ink-muted">잔여</p><p class="text-ui-lg font-bold text-ink truncate" data-remain>{{.Snap.RemainLabel}}</p></div>
+    <div class="card p-3 min-w-0"><p class="text-ui-xs text-ink-muted">잔여</p><p class="text-ui-lg font-bold truncate {{if .Snap.RemainNegative}}text-danger{{else}}text-ink{{end}}" data-remain>{{.Snap.RemainLabel}}</p></div>
   </div>
   <p class="text-ui-sm text-ink-muted">만료 예정 {{.Snap.ExpireOn}} (회계연도 12/31, 이월 없음)</p>
   <div class="card min-w-0 overflow-x-auto">
@@ -50,6 +50,15 @@
       </tbody>
     </table>
   </div>
+  {{if .Corrs}}
+  <div class="card min-w-0 overflow-x-auto" data-my-corrections>
+    <h3 class="text-ui font-bold text-ink p-3">부여·사용 일수 수정 이력</h3>
+    <table class="w-full text-ui min-w-[24rem]">
+      <thead class="text-ink-muted text-left"><tr><th class="p-3">일시</th><th class="p-3">부여</th><th class="p-3">사용</th><th class="p-3">사유</th></tr></thead>
+      <tbody>{{range .Corrs}}<tr class="border-t border-line"><td class="p-3">{{.At}}</td><td class="p-3">{{.GrantBefore}} → {{.GrantAfter}}</td><td class="p-3">{{.UsedBefore}} → {{.UsedAfter}}</td><td class="p-3">{{.Reason}}</td></tr>{{end}}</tbody>
+    </table>
+  </div>
+  {{end}}
   <div class="card min-w-0 overflow-x-auto" data-military>
     <h3 class="text-ui font-bold text-ink p-3">예비군(공가)</h3>
     <table class="w-full text-ui min-w-[20rem]">

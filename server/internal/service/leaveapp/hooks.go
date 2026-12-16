@@ -76,6 +76,11 @@ func (s *Service) AfterApproved(tx *sql.Tx, req approval.Request) error {
 	if err := s.ledger().ConvertAbsence(tx, leave.UserID, leave.LeaveReqID, leave.AbsenceMinutes, "연차 부족분 결근"); err != nil {
 		return err
 	}
+	if leave.AdvanceMinutes > 0 { // 95-277: 마이너스(선사용) 기록
+		if err := s.ledger().RecordAdvance(tx, leave.UserID, leave.LeaveReqID, "leave", "연차 선사용", leave.AdvanceMinutes, leave.UserID); err != nil {
+			return err
+		}
+	}
 	kind, ok := staffKind(leave.TypeKey, leave.HalfPart)
 	if ok {
 		rows, err := tx.Query(`SELECT leave_date FROM leave_request_days WHERE leave_req_id=?`, leave.LeaveReqID)

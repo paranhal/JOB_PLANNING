@@ -108,11 +108,19 @@ func (h *LeaveHandler) Admin(c echo.Context) error {
 	}
 	histUser := strings.TrimSpace(c.QueryParam("user_id"))
 	var hist []leaveledger.HistoryRow
+	var corrs []leaveledger.CorrectionRow
+	states := map[string]leaveledger.CorrectionState{} // 95-277: 수정 폼 초기값
+	for _, m := range members {
+		if st, err := led.CorrectionStateOf(m.UserID); err == nil {
+			states[m.UserID] = st
+		}
+	}
 	if histUser != "" {
 		if _, err := h.scopedUserOrg(c, histUser); err != nil {
 			return err
 		}
 		hist, _ = led.History(histUser)
+		corrs, _ = led.Corrections(histUser)
 	}
 	return c.Render(http.StatusOK, "leave/admin.html", map[string]interface{}{
 		"Title":    "휴가 관리",
@@ -123,6 +131,8 @@ func (h *LeaveHandler) Admin(c echo.Context) error {
 		"Absence":  abs,
 		"Settle":   settle,
 		"Hist":     hist,
+		"Corrs":    corrs,
+		"States":   states,
 		"HistUser": histUser,
 		"Month":    month,
 		"ShowOrg":  scope == "",
@@ -254,4 +264,49 @@ func parseLeaveDays(s string) (int, error) {
 		return 0, fmt.Errorf("조정 분(일수)이 없다")
 	}
 	return min, nil
+}
+
+// Correct 95-277: 올해 부여·사용 일수를 사유와 함께 수정한다.
+func (h *LeaveHandler) Correct(c echo.Context) error {
+	if !h.canLeaveAdminWrite(c) {
+		return echo.ErrForbidden
+	}
+	userID := strings.TrimSpace(c.FormValue("user_id"))
+	org, err := h.scopedUserOrg(c, userID)
+	if err != nil {
+		return err
+	}
+	back := func(key, msg string) error {
+		return c.Redirect(http.StatusSeeOther, "/admin/leaves?"+key+"="+url.QueryEscape(msg)+"&user_id="+url.QueryEscape(userID))
+	}
+	g, err := parseLeaveDaysZero(c.FormValue("grant_days"), "부여 일수")
+	if err != nil {
+		return back("err", err.Error())
+	}
+	u, err := parseLeaveDaysZero(c.FormValue("used_days"), "사용 일수")
+	if err != nil {
+		return back("err", err.Error())
+	}
+	res, err := h.ledger().CorrectYear(userID, org, currentUserID(c), c.FormValue("reason"), g, u)
+	if err != nil {
+		return back("err", err.Error())
+	}
+	if !res.Changed {
+		return back("ok", "변경된 내용이 없어 저장하지 않았습니다.")
+	}
+	accessLog(c, auditlog.Record{Action: auditlog.ActionUpdate, Result: auditlog.ResultOK, TargetTable: "leave_grants", SubjectName: userID, Detail: "연차 부여·사용 일수 수정"})
+	return back("ok", "수정했습니다. 수정 후 잔여 "+leavecalc.FormatDays(res.RemainAfter))
+}
+
+func parseLeaveDaysZero(s, label string) (int, error) {
+	s = strings.TrimSpace(s)
+	f, err := strconv.ParseFloat(s, 64)
+	if err != nil || f < 0 {
+		return 0, fmt.Errorf("%s를 0 이상의 숫자로 입력하세요", label)
+	}
+	m := f * float64(leavecalc.DefaultWorkMinutesPerDay)
+	if math.Abs(m-math.Round(m)) > 1e-6 {
+		return 0, fmt.Errorf("0.5일 단위로 입력하세요")
+	}
+	return int(math.Round(m)), nil
 }

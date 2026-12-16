@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"time"
 )
 
 func applyLeaveLedgerV107(db *sql.DB) {
@@ -37,4 +38,34 @@ func leaveLedgerSQL(name string) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("%s 없음", name)
+}
+
+const settingMigration134Done = "migration_134_done"
+
+// applyLeaveAdvancesV134 95-277: 선사용(leave_advances)·수정 이력(leave_corrections)·신청서 shortage_mode/advance_minutes. 멱등.
+func applyLeaveAdvancesV134(db *sql.DB) {
+	if db == nil {
+		return
+	}
+	var done string
+	_ = db.QueryRow(`SELECT setting_value FROM app_settings WHERE setting_key=?`, settingMigration134Done).Scan(&done)
+	if done != "" {
+		return
+	}
+	up, err := leaveLedgerSQL("134_leave_advances.sql")
+	if err != nil {
+		log.Printf("134 leave_advances: %v", err)
+		return
+	}
+	if err := execWorkGroupSQLIgnoreDupCol(db, up); err != nil {
+		log.Printf("134 leave_advances apply: %v", err)
+		return
+	}
+	addNamedColumn(db, "leave_requests", "shortage_mode",
+		`ALTER TABLE leave_requests ADD COLUMN shortage_mode TEXT NOT NULL DEFAULT 'absence'`)
+	addNamedColumn(db, "leave_requests", "advance_minutes",
+		`ALTER TABLE leave_requests ADD COLUMN advance_minutes INTEGER NOT NULL DEFAULT 0`)
+	now := time.Now().Format(time.RFC3339)
+	_, _ = db.Exec(`INSERT OR REPLACE INTO app_settings(setting_key, setting_value, updated_at) VALUES(?,?,?)`, settingMigration134Done, now, now)
+	log.Printf("134 leave_advances: 선사용·수정 이력 테이블 생성")
 }

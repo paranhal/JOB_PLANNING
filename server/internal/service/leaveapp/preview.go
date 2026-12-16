@@ -57,12 +57,29 @@ func (s *Service) Preview(userID string, in Input) (Preview, error) {
 		out.AfterLabel = sn.RemainLabel
 		return out, nil
 	}
-	deduct, abs := leavecalc.SplitNeed(minutes, sn.Balance.AvailableMinutes)
+	avail := sn.Balance.AvailableMinutes
+	if avail < 0 {
+		avail = 0 // 이미 마이너스면 신청분 전부가 부족분
+	}
+	deduct, abs := leavecalc.SplitNeed(minutes, avail)
 	out.AbsenceLabel = leavecalc.FormatDays(abs)
-	out.AfterLabel = leavecalc.FormatDays(sn.Balance.AvailableMinutes - deduct)
 	out.Shortage = abs > 0
-	if out.Shortage {
-		out.Message = fmt.Sprintf("부족한 %s은 결근 처리되어 급여에서 일당이 차감됩니다", leavecalc.FormatDays(abs))
+	switch in.ShortageMode {
+	case leavecalc.ShortageAdvance: // 95-277: 부족분만큼 잔여가 음수가 된다
+		out.AfterLabel = leavecalc.FormatDays(sn.Balance.AvailableMinutes - minutes)
+		if out.Shortage {
+			out.Message = fmt.Sprintf("부족한 %s은 마이너스(선사용)로 기록되며, 다음 연차가 부여되면 자동 정산됩니다", leavecalc.FormatDays(abs))
+		}
+	case "":
+		out.AfterLabel = leavecalc.FormatDays(sn.Balance.AvailableMinutes - deduct)
+		if out.Shortage {
+			out.Message = fmt.Sprintf("부족한 %s을 마이너스(선사용) 또는 결근 처리 중 어떻게 할지 선택하세요", leavecalc.FormatDays(abs))
+		}
+	default:
+		out.AfterLabel = leavecalc.FormatDays(sn.Balance.AvailableMinutes - deduct)
+		if out.Shortage {
+			out.Message = fmt.Sprintf("부족한 %s은 결근 처리되어 급여에서 일당이 차감됩니다", leavecalc.FormatDays(abs))
+		}
 	}
 	return out, nil
 }

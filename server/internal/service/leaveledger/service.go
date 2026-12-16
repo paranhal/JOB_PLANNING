@@ -135,18 +135,55 @@ func (s *Service) Adjust(userID, actorID, note, carryApprover string, minutes in
 		}
 		note = note + " 이월승인자:" + carryApprover
 	}
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
 	if minutes > 0 {
 		id := "LG-" + strings.ReplaceAll(uuid.NewString(), "-", "")
 		key := "ADJ:" + strings.ReplaceAll(uuid.NewString(), "-", "")[:8]
-		_, err := s.DB.Exec(`INSERT INTO leave_grants(grant_id, user_id, grant_key, minutes, granted_on, expires_on, source, note, created_by)
-			VALUES (?,?,?,?,?,?,?,?,?)`, id, userID, key, minutes, asOf, expiresOn, leavecalc.SourceManual, note, actorID)
-		return err
+		if _, err := tx.Exec(`INSERT INTO leave_grants(grant_id, user_id, grant_key, minutes, granted_on, expires_on, source, note, created_by)
+			VALUES (?,?,?,?,?,?,?,?,?)`, id, userID, key, minutes, asOf, expiresOn, leavecalc.SourceManual, note, actorID); err != nil {
+			return err
+		}
+		if _, err := s.SettleAdvances(tx, userID, asOf); err != nil { // 95-277
+			return err
+		}
+		return tx.Commit()
 	}
 	need := -minutes
-	if err := s.EnsureFiscalGrants(s.DB, userID, asOf); err != nil {
+	if err := s.EnsureFiscalGrants(tx, userID, asOf); err != nil {
 		return err
 	}
-	return s.ConsumeApproved(s.DB, userID, "", asOf, need)
+	// 95-277: 잔여를 넘는 − 조정은 오류 대신 초과분을 선사용으로 기록한다(사유는 위에서 필수 검증).
+	grants, _, err := s.loadGrants(tx, userID)
+	if err != nil {
+		return err
+	}
+	cons, err := s.loadCons(tx, userID)
+	if err != nil {
+		return err
+	}
+	valid, err := leavecalc.ValidRemainingMinutes(grants, cons, asOf)
+	if err != nil {
+		return err
+	}
+	cover := need
+	if cover > valid {
+		cover = valid
+	}
+	if cover > 0 {
+		if err := s.ConsumeApproved(tx, userID, "", asOf, cover); err != nil {
+			return err
+		}
+	}
+	if need > cover {
+		if err := s.RecordAdvance(tx, userID, "", "adjust", note, need-cover, actorID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (s *Service) AddOpening(userID, grantedOn, expiresOn string, minutes int, seq string) error {
@@ -169,8 +206,14 @@ func (s *Service) AddOpeningOn(q execer, userID, grantedOn, expiresOn string, mi
 	if strings.TrimSpace(note) == "" {
 		note = "기초 잔액"
 	}
-	_, err := q.Exec(`INSERT OR IGNORE INTO leave_grants(grant_id, user_id, grant_key, minutes, granted_on, expires_on, source, note)
+	res, err := q.Exec(`INSERT OR IGNORE INTO leave_grants(grant_id, user_id, grant_key, minutes, granted_on, expires_on, source, note)
 		VALUES (?,?,?,?,?,?,?,?)`, id, userID, key, minutes, grantedOn, expiresOn, leavecalc.SourceOpening, note)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		_, err = s.SettleAdvances(q, userID, "") // 95-277
+	}
 	return err
 }
 
@@ -251,10 +294,20 @@ func (s *Service) EnsureFiscalGrants(q execer, userID, asOf string) error {
 	if err != nil {
 		return err
 	}
+	added := false
 	for _, g := range gr.Grants {
 		id := "LG-" + userID + "-" + strings.ReplaceAll(g.GrantKey, ":", "")
-		if _, err := q.Exec(`INSERT OR IGNORE INTO leave_grants(grant_id, user_id, grant_key, minutes, granted_on, expires_on, source)
-			VALUES (?,?,?,?,?,?,?)`, id, userID, g.GrantKey, g.Minutes, g.GrantedOn, g.ExpiresOn, g.Source); err != nil {
+		res, err := q.Exec(`INSERT OR IGNORE INTO leave_grants(grant_id, user_id, grant_key, minutes, granted_on, expires_on, source)
+			VALUES (?,?,?,?,?,?,?)`, id, userID, g.GrantKey, g.Minutes, g.GrantedOn, g.ExpiresOn, g.Source)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			added = true
+		}
+	}
+	if added { // 95-277: 새 부여 → 오래된 선사용부터 정산
+		if _, err := s.SettleAdvances(q, userID, asOf); err != nil {
 			return err
 		}
 	}
@@ -339,36 +392,44 @@ func (s *Service) BalanceOn(q execer, userID, asOf string) (leavecalc.Balance, e
 	if err != nil {
 		return leavecalc.Balance{}, err
 	}
-	return leavecalc.EvaluateLoaded(grants, cons, pending, asOf)
+	bal, err := leavecalc.EvaluateLoaded(grants, cons, pending, asOf)
+	if err != nil || !bal.Measurable {
+		return bal, err
+	}
+	// 95-277: 잔여 = 기존 Available − 미정산 선사용. 음수를 허용한다.
+	adv, err := s.AdvanceOutstanding(q, userID)
+	if err != nil {
+		return leavecalc.Balance{}, err
+	}
+	bal.AdvanceMinutes = adv
+	bal.AvailableMinutes -= adv
+	return bal, nil
 }
 
-// PlanDeduction 신청 시 차감·결근 분. 미등록·비차감 유형은 0.
-func (s *Service) PlanDeduction(q execer, userID, typeKey string, need int, asOf string, consent bool) (deduct, absence int, err error) {
+// PlanDeduction 신청 시 차감·결근·선사용 분. 미등록·비차감 유형은 0.
+// 부족분이 있으면 mode(advance|absence)가 필요하고, 비어 있으면 ErrAbsenceConsent(기존과 같은 오류). 95-277
+func (s *Service) PlanDeduction(q execer, userID, typeKey string, need int, asOf, mode string) (deduct, absence, advance int, err error) {
 	if !leavecalc.DeductsBalance(typeKey) {
-		return 0, 0, nil
+		return 0, 0, 0, nil
 	}
 	ok, err := s.IsRegistered(q, userID)
 	if err != nil || !ok {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	if asOf == "" {
 		asOf = s.asOf()
 	}
 	if err := s.EnsureFiscalGrants(q, userID, asOf); err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	bal, err := s.BalanceOn(q, userID, asOf)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	if !bal.Measurable {
-		return 0, 0, nil
+		return 0, 0, 0, nil
 	}
-	deduct, absence = leavecalc.SplitNeed(need, bal.AvailableMinutes)
-	if absence > 0 && !consent {
-		return 0, 0, leavecalc.ErrAbsenceConsent
-	}
-	return deduct, absence, nil
+	return leavecalc.SplitShortage(need, bal.AvailableMinutes, mode)
 }
 
 func (s *Service) ConsumeApproved(q execer, userID, leaveReqID, asOf string, deductMin int) error {
@@ -476,6 +537,9 @@ func (s *Service) RestoreApprovedExpired(q execer, userID, leaveReqID string) (e
 			VALUES (?,?,?,?,?,?)`, id, userID, leaveReqID, -net, leavecalc.KindRestore, "취소 상쇄"); err != nil {
 			return expiredMin, err
 		}
+	}
+	if err := s.cancelAdvancesFor(q, userID, leaveReqID); err != nil { // 95-277: 선사용·정산분 되돌림
+		return expiredMin, err
 	}
 	_, err = q.Exec(`DELETE FROM staff_leaves WHERE source_request_id=?`, leaveReqID)
 	return expiredMin, err

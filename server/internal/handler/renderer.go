@@ -20,6 +20,7 @@ import (
 	"customer-support/internal/appclock"
 	"customer-support/internal/config"
 	"customer-support/internal/model"
+	"customer-support/internal/service/leavecalc"
 	"customer-support/internal/repository"
 )
 
@@ -644,6 +645,7 @@ func funcMap() template.FuncMap {
 		"formatKoreanTime":    model.FormatKoreanTime,
 		"formatLocalDateTime": model.FormatLocalDateTime,
 		"formatUTCDateTime":   model.FormatUTCDateTime,
+		"daysNum":             func(min int) string { return strconv.FormatFloat(leavecalc.DaysFloat(min), 'f', -1, 64) }, // 95-277
 		"transferDetailLabel": model.TransferDetailLabel,
 		"workPrefixLabel": func(s string) string {
 			return model.WorkPrefixLabel(s)

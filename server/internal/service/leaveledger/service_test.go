@@ -119,18 +119,18 @@ func Test95_161_PlanConsentFIFO(t *testing.T) {
 	if err := s.Enable(uid, "O01", "2026-01-01"); err != nil {
 		t.Fatal(err)
 	}
-	_, abs, err := s.PlanDeduction(s.DB, uid, leavecalc.TypeAnnual, 20*480, "2026-06-01", false)
+	_, abs, _, err := s.PlanDeduction(s.DB, uid, leavecalc.TypeAnnual, 20*480, "2026-06-01", "")
 	if err != leavecalc.ErrAbsenceConsent || abs != 0 {
 		t.Fatalf("consent err=%v abs=%d", err, abs)
 	}
-	deduct, abs, err := s.PlanDeduction(s.DB, uid, leavecalc.TypeAnnual, 16*480, "2026-06-01", true)
+	deduct, abs, _, err := s.PlanDeduction(s.DB, uid, leavecalc.TypeAnnual, 16*480, "2026-06-01", "absence")
 	if err != nil || deduct != 15*480 || abs != 480 {
 		t.Fatalf("split d=%d a=%d err=%v", deduct, abs, err)
 	}
-	if _, _, err := s.PlanDeduction(s.DB, uid, leavecalc.TypeMilitaryTraining, 480, "2026-06-01", false); err != nil {
+	if _, _, _, err := s.PlanDeduction(s.DB, uid, leavecalc.TypeMilitaryTraining, 480, "2026-06-01", ""); err != nil {
 		t.Fatal(err)
 	}
-	d0, a0, err := s.PlanDeduction(s.DB, uid, leavecalc.TypeMilitaryTraining, 480, "2026-06-01", false)
+	d0, a0, _, err := s.PlanDeduction(s.DB, uid, leavecalc.TypeMilitaryTraining, 480, "2026-06-01", "")
 	if err != nil || d0 != 0 || a0 != 0 {
 		t.Fatalf("military %d %d %v", d0, a0, err)
 	}
@@ -187,7 +187,7 @@ func Test95_161_ConcurrentPlan(t *testing.T) {
 				t.Error(err)
 				return
 			}
-			d, _, err := s.PlanDeduction(tx, uid, leavecalc.TypeAnnual, 15*480, "2026-06-01", true)
+			d, _, _, err := s.PlanDeduction(tx, uid, leavecalc.TypeAnnual, 15*480, "2026-06-01", "absence")
 			if err != nil {
 				t.Error(err)
 				return

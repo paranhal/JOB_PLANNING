@@ -232,7 +232,8 @@ type Balance struct {
 	UsedMinutes      int
 	ExpiredMinutes   int
 	PendingMinutes   int
-	AvailableMinutes int
+	AvailableMinutes int // 95-277: 미정산 선사용을 뺀 값이라 음수일 수 있다(표시 「-N일」).
+	AdvanceMinutes   int // 95-277: 미정산 선사용 분
 	Grants           []Grant
 }
 
@@ -261,7 +262,7 @@ func Evaluate(hireDate, asOf string, policy Policy, cons []Consumption, pendingM
 		switch c.Kind {
 		case KindUse:
 			used += c.Minutes
-		case KindRestore:
+		case KindRestore, KindAdvance: // 95-277: 선사용 정산분도 사용으로 본다(미정산분은 잔여에서만 뺀다)
 			used += c.Minutes // restore minutes are negative
 		case KindExpire:
 			expired += c.Minutes
@@ -305,7 +306,7 @@ func EvaluateLoaded(grants []Grant, cons []Consumption, pendingMinutes int, asOf
 		switch c.Kind {
 		case KindUse:
 			used += c.Minutes
-		case KindRestore:
+		case KindRestore, KindAdvance:
 			used += c.Minutes
 		case KindExpire:
 			expired += c.Minutes
@@ -327,3 +328,24 @@ func EvaluateLoaded(grants []Grant, cons []Consumption, pendingMinutes int, asOf
 		Grants:           grants,
 	}, nil
 }
+
+// SplitShortage 95-277: 잔여 부족분을 선택한 방식으로 나눈다. mode 가 비어 있으면 ErrAbsenceConsent.
+// 선택은 advance(마이너스·선사용) 또는 absence(결근). 부족이 없으면 mode 는 무시한다.
+func SplitShortage(need, available int, mode string) (deduct, absence, advance int, err error) {
+	deduct, short := SplitNeed(need, available)
+	if short == 0 {
+		return deduct, 0, 0, nil
+	}
+	switch mode {
+	case ShortageAdvance:
+		return deduct, 0, short, nil
+	case ShortageAbsence:
+		return deduct, short, 0, nil
+	}
+	return 0, 0, 0, ErrAbsenceConsent
+}
+
+const (
+	ShortageAdvance = "advance"
+	ShortageAbsence = "absence"
+)

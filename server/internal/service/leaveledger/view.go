@@ -9,14 +9,16 @@ import (
 )
 
 type Snapshot struct {
-	Registered   bool
-	Measurable   bool
-	RemainLabel  string
-	GrantedLabel string
-	UsedLabel    string
-	PendingLabel string
-	ExpireOn     string
-	Balance      leavecalc.Balance
+	Registered     bool
+	Measurable     bool
+	RemainLabel    string
+	RemainNegative bool   // 95-277
+	AdvanceLabel   string // 95-277 미정산 선사용
+	GrantedLabel   string
+	UsedLabel      string
+	PendingLabel   string
+	ExpireOn       string
+	Balance        leavecalc.Balance
 }
 
 func UnregisteredRemain() string { return "— (기초 잔액 등록 필요)" }
@@ -70,6 +72,8 @@ func (s *Service) Snapshot(userID, asOf string) (Snapshot, error) {
 	out.UsedLabel = leavecalc.FormatDays(bal.UsedMinutes)
 	out.PendingLabel = leavecalc.FormatDays(bal.PendingMinutes)
 	out.RemainLabel = leavecalc.FormatDays(bal.AvailableMinutes)
+	out.RemainNegative = bal.AvailableMinutes < 0 // 95-277: 붉은색 「-N일」
+	out.AdvanceLabel = leavecalc.FormatDays(bal.AdvanceMinutes)
 	return out, nil
 }
 

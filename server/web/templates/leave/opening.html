@@ -29,7 +29,7 @@
             <td class="p-2 font-medium">{{.Name}}</td>
             {{if $.ShowOrg}}<td class="p-2">{{.OrgName}}</td>{{end}}
             {{if .Registered}}
-            <td class="p-2 text-ink-muted" colspan="3">등록됨 · 남은 연차 {{.RemainLabel}} <span class="badge badge-success">입력 완료</span></td>
+            <td class="p-2 text-ink-muted" colspan="3">등록됨 · 남은 연차 {{.RemainLabel}} <span class="badge badge-success">입력 완료</span> <a class="text-primary text-ui-sm" href="/admin/leaves?user_id={{.UserID}}#correct-panel" data-opening-correct>고치려면 휴가 관리의 「수정」</a></td>
             {{else}}
             <td class="p-2"><input class="input w-32 min-w-0" type="date" name="hire-{{.UserID}}" value="{{.HireDate}}" aria-label="입사일"></td>
             <td class="p-2"><input class="input w-20 min-w-0" type="number" step="0.5" min="0" name="grant-{{.UserID}}" x-model="g" aria-label="올해 부여"></td>

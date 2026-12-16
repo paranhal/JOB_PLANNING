@@ -11,8 +11,8 @@
     <strong class="ml-2">{{if .ApproverName}}{{.ApproverName}}{{else}}지정 가능한 결재자 없음{{end}}</strong>
   </div>
   <div class="card p-3 text-ui" data-leave-remain>
-    <p>현재 잔여 <strong data-remain>{{.Snap.RemainLabel}}</strong></p>
-    <p class="mt-1">신청 후 예상 잔여 <strong data-after x-text="afterLabel">{{.Snap.RemainLabel}}</strong></p>
+    <p>현재 잔여 <strong data-remain class="{{if .Snap.RemainNegative}}text-danger{{end}}">{{.Snap.RemainLabel}}</strong></p>
+    <p class="mt-1">신청 후 예상 잔여 <strong data-after x-text="afterLabel" :class="afterLabel.startsWith('-') ? 'text-danger' : ''">{{.Snap.RemainLabel}}</strong></p>
   </div>
   <form method="post" action="/leaves" class="card p-4 space-y-4 text-ui" id="leave-form">
     <div>
@@ -61,10 +61,17 @@
     </div>
     <div x-show="shortage" x-cloak data-absence-box>
       <p class="flash-warning rounded-control" data-absence-warn x-text="message">부족한 분은 결근 처리되어 급여에서 일당이 차감됩니다</p>
-      <label class="flex items-start gap-2 mt-2">
-        <input type="checkbox" name="absence_consent" value="1" data-absence-consent {{if .In.AbsenceConsent}}checked{{end}} x-bind:required="shortage">
-        <span>위 내용에 동의합니다. 체크하지 않으면 상신할 수 없습니다.</span>
-      </label>
+      <div class="mt-2 space-y-1" role="radiogroup" aria-label="부족분 처리 방식" data-shortage-mode>
+        <label class="flex items-start gap-2">
+          <input type="radio" name="shortage_mode" value="advance" data-shortage-advance {{if eq .In.ShortageMode "advance"}}checked{{end}} x-bind:required="shortage" @change="refresh()">
+          <span><strong>마이너스(선사용)</strong> — 부족분만큼 잔여가 음수가 되고, 다음 연차가 부여되면 자동으로 정산합니다.</span>
+        </label>
+        <label class="flex items-start gap-2">
+          <input type="radio" name="shortage_mode" value="absence" data-absence-consent {{if or (eq .In.ShortageMode "absence") .In.AbsenceConsent}}checked{{end}} x-bind:required="shortage" @change="refresh()">
+          <span><strong>결근 처리</strong> — 부족분은 결근으로 급여에서 일당이 차감됩니다.</span>
+        </label>
+        <p class="text-ui-sm text-ink-muted">둘 중 하나를 선택해야 상신할 수 있습니다.</p>
+      </div>
     </div>
     <div>
       <label class="label" for="reason">사유</label>
@@ -156,7 +163,7 @@ function leaveFormPreview() {
       var tk = f.querySelector('[name="type_key"]:checked');
       if (tk) q.set('type_key', tk.value);
       q.set('period_mode', this.periodMode());
-      f.querySelectorAll('[name="start_date"],[name="end_date"],[name="start_time"],[name="end_time"],[name="half_part"]').forEach(function(el) {
+      f.querySelectorAll('[name="start_date"],[name="end_date"],[name="start_time"],[name="end_time"],[name="half_part"],[name="shortage_mode"]').forEach(function(el) {
         if (el.disabled || !el.value) return;
         if (el.type === 'radio' && !el.checked) return;
         q.set(el.name, el.value);

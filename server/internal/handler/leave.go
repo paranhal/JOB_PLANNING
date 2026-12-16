@@ -76,8 +76,10 @@ func (h *LeaveHandler) List(c echo.Context) error {
 		year = h.nowDate()
 	}
 	var used, military []leaveledger.YearItem
+	var corrs []leaveledger.CorrectionRow
 	if h.svc.Ledger != nil {
 		used, military, _ = h.svc.Ledger.YearUsage(currentUserID(c), year)
+		corrs, _ = h.svc.Ledger.Corrections(currentUserID(c)) // 95-277
 	}
 	// 95-234: 취소된 문서는 「취소 문서함」 폴더로 옮겨 보인다(삭제가 아니라 상태 cancelled 로 보존). 기본 목록에는 두지 않는다.
 	folder := strings.TrimSpace(c.QueryParam("folder"))
@@ -106,6 +108,7 @@ func (h *LeaveHandler) List(c echo.Context) error {
 		"Snap":            sn,
 		"Used":            used,
 		"Military":        military,
+		"Corrs":           corrs,
 		"CanTeam":         h.canTeamView(c),
 		"CanApply":        h.requireLeaveWrite(c) == nil,
 		"ApplyBlockedMsg": leaveapp.RoleAccountBlockedMsg,
@@ -204,7 +207,7 @@ func (h *LeaveHandler) Preview(c echo.Context) error {
 		TypeKey: c.QueryParam("type_key"), PeriodMode: c.QueryParam("period_mode"),
 		StartDate: c.QueryParam("start_date"), EndDate: c.QueryParam("end_date"),
 		StartTime: c.QueryParam("start_time"), EndTime: c.QueryParam("end_time"),
-		HalfPart: c.QueryParam("half_part"),
+		HalfPart: c.QueryParam("half_part"), ShortageMode: c.QueryParam("shortage_mode"),
 	}
 	pv, err := h.svc.Preview(currentUserID(c), in)
 	if err != nil {
@@ -228,6 +231,7 @@ func (h *LeaveHandler) Create(c echo.Context) error {
 		Phone: c.FormValue("contact_phone"), DeputyUserID: c.FormValue("deputy_user_id"),
 		ApproverDeputyUserID: c.FormValue("approver_deputy_user_id"),
 		AbsenceConsent:       c.FormValue("absence_consent") == "1" || c.FormValue("absence_consent") == "on",
+		ShortageMode:         strings.TrimSpace(c.FormValue("shortage_mode")), // 95-277
 	}
 	if in.EndDate == "" {
 		in.EndDate = in.StartDate

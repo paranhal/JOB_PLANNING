@@ -10,6 +10,8 @@ type Input struct {
 	Reason, Destination, Phone             string
 	DeputyUserID, ApproverDeputyUserID     string
 	AbsenceConsent                         bool
+	// 95-277: 잔여 부족 시 처리 방식. advance(마이너스·선사용) | absence(결근). 비면 AbsenceConsent(true=absence)를 따른다.
+	ShortageMode string
 }
 
 type Request struct {
@@ -26,6 +28,8 @@ type Request struct {
 	CreatedAt, AuthorName            string
 	DeductMinutes, AbsenceMinutes    int
 	AbsenceConsent                   bool
+	ShortageMode                     string // 95-277
+	AdvanceMinutes                   int    // 95-277: 선사용으로 기록된 분
 	CancelRequestID, CancelReason    string
 	CancelRequestedAt                string
 	// 95-234: 취소된 문서의 처리 정보(문서는 삭제하지 않고 status='cancelled' 로 보존한다).
