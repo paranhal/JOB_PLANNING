@@ -299,6 +299,8 @@
     .mnt-cal-main { min-width: 560px; }
   }
   .mnt-cal-chip-locked { @apply cursor-not-allowed; }
+  /* 95-278: 「연차 보기」 해제 시 연차 블록만 숨긴다(Alpine x-show 는 안쪽 div 에만 있어 충돌하지 않는다). */
+  #mnt_calendar.mnt-hide-leaves [data-mnt-leaves] { display: none; }
   .mnt-cal-cell [draggable="true"] { @apply cursor-grab; }
   .mnt-cal-drop { @apply bg-selected ring-1 ring-inset ring-line-strong; }
   .mnt-cal-splitter { @apply w-1.5 shrink-0 cursor-col-resize self-stretch bg-line; }

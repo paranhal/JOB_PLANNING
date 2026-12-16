@@ -1031,7 +1031,10 @@ window.mntAssigneeMulti = function (cfg) {
         {{end}}
         <a href="{{.TodayHref}}" class="btn-secondary btn-sm">오늘</a>
       </div>
-      <div class="flex flex-wrap items-center gap-3 text-ui-xs text-ink-muted">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-ui-xs text-ink-muted" data-mnt-legend>
+        <label class="inline-flex items-center gap-1 cursor-pointer select-none" for="mnt-leave-toggle" data-mnt-leave-label>
+          <input type="checkbox" id="mnt-leave-toggle" class="rounded border-gray-300" checked>연차 보기
+        </label>
         <span class="inline-flex items-center gap-1"><span class="mnt-cal-dot-done"></span>완료</span>
         <span class="inline-flex items-center gap-1"><span class="mnt-cal-dot-planned"></span>예정</span>
         <span class="inline-flex items-center gap-1"><span class="mnt-cal-dot-check"></span>확인 필요</span>
@@ -1066,7 +1069,7 @@ window.mntAssigneeMulti = function (cfg) {
             <p class="text-[9px] leading-tight truncate mb-1" style="{{.DayStyle}}" title="{{.HolidayName}}">{{.HolidayName}}</p>
             {{end}}
             {{if .Leaves.Shown}}
-            <div class="mb-1 space-y-0.5" x-data="{open:false}">
+            <div class="mb-1 space-y-0.5" x-data="{open:false}" data-mnt-leaves>
               {{range .Leaves.Shown}}
               <span class="block truncate rounded px-1 py-px text-[9px] leading-tight text-white {{if .Bold}}font-bold{{end}}"
                     style="background-color:{{.Color}}" title="{{.Text}}">{{.Text}}</span>
@@ -1225,6 +1228,7 @@ window.mntAssigneeMulti = function (cfg) {
 </div>
 <script src="/static/js/mnt_calendar_resize.js?v={{.AssetQuery}}"></script>
 <script src="/static/js/mnt_calendar_dnd.js?v={{.AssetQuery}}"></script>
+<script src="/static/js/mnt_leave_toggle.js?v={{.AssetQuery}}"></script>
 {{end}}
 
 {{define "mnt_kanban"}}
