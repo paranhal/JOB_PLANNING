@@ -26,6 +26,7 @@ type CorrectionState struct {
 	UsedMin         int // 사용 합(승인 휴가·선사용 포함)
 	LeaveUsedMin    int // 수정으로 줄일 수 없는 하한(승인 휴가 소비 + 휴가·조정에서 생긴 선사용)
 	AdvanceMin      int // 미정산 선사용 전체
+	ScheduledMin    int // 95-280: 결재는 끝났지만 일자가 아직 오지 않은 승인 휴가 분(사용 일수에 넣지 않는다)
 	PendingMin      int
 	TargetGrantKey  string
 	openUsedMin     int // OPEN-USED 소비
@@ -63,7 +64,14 @@ func (s *Service) correctionState(q execer, userID string, year int) (Correction
 		userID, end, leavecalc.KindAdvance).Scan(&st.editAdvCons)
 	_ = q.QueryRow(`SELECT COALESCE(SUM(minutes-settled_minutes),0) FROM leave_advances WHERE user_id=? AND status='open' AND source IN `+editableAdvanceSources, userID).Scan(&st.editAdvUnsettle)
 	st.AdvanceMin, _ = s.AdvanceOutstanding(q, userID)
-	st.UsedMin = consUsed + st.AdvanceMin
+	// 95-280: 도래하지 않은 승인 휴가(예정)는 사용 일수가 아니다. 소비 행은 그대로 두고 조회 때만 뺀다.
+	if sch, err := s.ScheduledMinutes(q, userID, s.asOf()); err == nil {
+		st.ScheduledMin = sch
+	}
+	st.UsedMin = consUsed + st.AdvanceMin - st.ScheduledMin
+	if st.UsedMin < 0 {
+		st.UsedMin = 0
+	}
 	st.LeaveUsedMin = st.UsedMin - st.openUsedMin - st.editAdvCons - st.editAdvUnsettle
 	if st.LeaveUsedMin < 0 {
 		st.LeaveUsedMin = 0
@@ -86,6 +94,7 @@ type CorrectionResult struct {
 	BeforeUsed, AfterUsed   int
 	RemainAfter             int // 음수 가능(선사용)
 	AdvanceAfter            int // 수정 후 미정산 선사용
+	ScheduledAfter          int // 수정 후 예정(사용 일수에 미포함)
 }
 
 // CorrectYear 올해 부여 일수·사용 일수를 수정한다. 사유 필수, 0.5일 단위, 한 트랜잭션.
@@ -122,7 +131,7 @@ func (s *Service) CorrectYear(userID, orgID, actorID, reason string, grantMin, u
 		return res, nil // 같은 값 — 이력 없음
 	}
 	if usedMin < st.LeaveUsedMin {
-		return res, fmt.Errorf("사용 일수는 승인된 휴가·조정에서 생긴 사용분 %s보다 작게 수정할 수 없습니다(최소 %s)",
+		return res, fmt.Errorf("사용 일수는 이미 지난 승인 휴가·조정의 사용분 %s보다 작게 수정할 수 없습니다(최소 %s)",
 			leavecalc.FormatDays(st.LeaveUsedMin), leavecalc.FormatDays(st.LeaveUsedMin))
 	}
 	start := fmt.Sprintf("%d-01-01", year)
@@ -213,7 +222,8 @@ func (s *Service) CorrectYear(userID, orgID, actorID, reason string, grantMin, u
 	if err != nil {
 		return res, fmt.Errorf("수정 후 잔여를 계산하지 못했습니다")
 	}
-	res.RemainAfter = bal.AvailableMinutes
+	res.RemainAfter = bal.RemainMinutes // 화면 잔여(예정 미차감)
+	res.ScheduledAfter = bal.ScheduledMinutes
 	res.AdvanceAfter = after.AdvanceMin
 	if err := tx.Commit(); err != nil {
 		return res, err

@@ -17,6 +17,9 @@ type Preview struct {
 	Shortage     bool   `json:"shortage"`
 	Message      string `json:"message"`
 	Deducts      bool   `json:"deducts"`
+	// 95-280: 사용 가능(예정·결재 중 제외)과 예정
+	AvailableLabel string `json:"available_label"`
+	ScheduledLabel string `json:"scheduled_label"`
 }
 
 func (s *Service) Preview(userID string, in Input) (Preview, error) {
@@ -29,11 +32,13 @@ func (s *Service) Preview(userID string, in Input) (Preview, error) {
 		return Preview{}, err
 	}
 	out := Preview{
-		Registered:  sn.Registered,
-		Measurable:  sn.Measurable,
-		RemainLabel: sn.RemainLabel,
-		AfterLabel:  sn.RemainLabel,
-		Deducts:     leavecalc.DeductsBalance(in.TypeKey),
+		Registered:     sn.Registered,
+		Measurable:     sn.Measurable,
+		RemainLabel:    sn.RemainLabel,
+		AfterLabel:     sn.RemainLabel,
+		Deducts:        leavecalc.DeductsBalance(in.TypeKey),
+		AvailableLabel: sn.AvailableLabel,
+		ScheduledLabel: sn.ScheduledLabel,
 	}
 	if in.TypeKey == "" {
 		return out, nil
@@ -66,17 +71,17 @@ func (s *Service) Preview(userID string, in Input) (Preview, error) {
 	out.Shortage = abs > 0
 	switch in.ShortageMode {
 	case leavecalc.ShortageAdvance: // 95-277: 부족분만큼 잔여가 음수가 된다
-		out.AfterLabel = leavecalc.FormatDays(sn.Balance.AvailableMinutes - minutes)
+		out.AfterLabel = leavecalc.FormatDays(sn.Balance.AvailableMinutes - minutes + sn.Balance.ScheduledMinutes)
 		if out.Shortage {
 			out.Message = fmt.Sprintf("부족한 %s은 마이너스(선사용)로 기록되며, 다음 연차가 부여되면 자동 정산됩니다", leavecalc.FormatDays(abs))
 		}
 	case "":
-		out.AfterLabel = leavecalc.FormatDays(sn.Balance.AvailableMinutes - deduct)
+		out.AfterLabel = leavecalc.FormatDays(sn.Balance.AvailableMinutes - deduct + sn.Balance.ScheduledMinutes)
 		if out.Shortage {
 			out.Message = fmt.Sprintf("부족한 %s을 마이너스(선사용) 또는 결근 처리 중 어떻게 할지 선택하세요", leavecalc.FormatDays(abs))
 		}
 	default:
-		out.AfterLabel = leavecalc.FormatDays(sn.Balance.AvailableMinutes - deduct)
+		out.AfterLabel = leavecalc.FormatDays(sn.Balance.AvailableMinutes - deduct + sn.Balance.ScheduledMinutes)
 		if out.Shortage {
 			out.Message = fmt.Sprintf("부족한 %s은 결근 처리되어 급여에서 일당이 차감됩니다", leavecalc.FormatDays(abs))
 		}

@@ -234,6 +234,10 @@ type Balance struct {
 	PendingMinutes   int
 	AvailableMinutes int // 95-277: 미정산 선사용을 뺀 값이라 음수일 수 있다(표시 「-N일」).
 	AdvanceMinutes   int // 95-277: 미정산 선사용 분
+	// 95-280: 결재는 끝났지만 휴가 일자가 아직 오지 않은 분(예정). UsedMinutes 에는 넣지 않는다.
+	// AvailableMinutes(신청 검증용)는 예정까지 뺀 값이고, RemainMinutes(화면 잔여)는 예정을 되돌린 값이다.
+	ScheduledMinutes int
+	RemainMinutes    int
 	Grants           []Grant
 }
 

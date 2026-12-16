@@ -21,7 +21,7 @@
           <td class="p-3">{{.Snapshot.GrantedLabel}}</td>
           <td class="p-3">{{.Snapshot.UsedLabel}}</td>
           <td class="p-3">{{.Snapshot.PendingLabel}}</td>
-          <td class="p-3 {{if .Snapshot.RemainNegative}}text-danger font-semibold{{end}}" data-remain>{{.Snapshot.RemainLabel}}</td>
+          <td class="p-3 {{if .Snapshot.RemainNegative}}text-danger font-semibold{{end}}" data-remain>{{.Snapshot.RemainLabel}}{{if .Snapshot.ScheduledMin}} <span class="text-ink-muted text-ui-sm font-normal" data-scheduled title="결재는 끝났지만 휴가 날짜가 아직 오지 않은 연차입니다. 날짜가 지나면 사용으로 바뀝니다.">· 예정 {{.Snapshot.ScheduledLabel}}</span>{{end}}</td>
           <td class="p-3" data-schedule>{{if .Schedule}}{{.Schedule}}{{else}}—{{end}}</td>
         </tr>
         {{else}}

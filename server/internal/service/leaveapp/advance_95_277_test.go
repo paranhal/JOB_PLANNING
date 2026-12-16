@@ -3,6 +3,7 @@ package leaveapp
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"customer-support/internal/model"
 	"customer-support/internal/service/approval"
@@ -165,5 +166,43 @@ func Test95_279_ApproveAfterBalanceDropped(t *testing.T) {
 	b, _ := svc.ledger().Balance(staff, "2026-08-13")
 	if b.AvailableMinutes != -3*480 {
 		t.Fatalf("remain %d", b.AvailableMinutes)
+	}
+}
+
+// 95-280: 결재 승인된 미래 휴가는 예정, 날짜가 지나면 사용, 취소하면 예정이 사라진다.
+func Test95_280_ApprovedFutureLeaveIsScheduledThenUsedThenCancel(t *testing.T) {
+	svc, head, staff := testSvc(t)
+	svc.Now = func() time.Time { return time.Date(2026, 8, 7, 9, 0, 0, 0, time.UTC) }
+	if err := svc.ledger().Enable(staff, "O01", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.ledger().AddOpening(staff, "2026-01-01", "2026-12-31", 5*480, "1"); err != nil {
+		t.Fatal(err)
+	}
+	a := approval.Actor{UserID: staff, OrgID: "O01", Role: model.RoleTech}
+	id, err := svc.Submit(a, Input{TypeKey: leavecalc.TypeAnnual, PeriodMode: "days", StartDate: "2026-08-10", EndDate: "2026-08-11", Reason: "예정"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inbox, _ := svc.Eng.ListInbox("O01", head, "2026-08-07")
+	if err := svc.Eng.Approve(approval.Actor{UserID: head, OrgID: "O01", Role: model.RoleOrgAdmin}, inbox[0].RequestID, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := svc.ledger().Balance(staff, "2026-08-07")
+	if b.ScheduledMinutes != 2*480 || b.UsedMinutes != 0 || b.RemainMinutes != 5*480 || b.AvailableMinutes != 3*480 {
+		t.Fatalf("approved: %+v", b)
+	}
+	svc.Now = func() time.Time { return time.Date(2026, 8, 12, 9, 0, 0, 0, time.UTC) }
+	b, _ = svc.ledger().Balance(staff, "2026-08-12")
+	if b.ScheduledMinutes != 0 || b.UsedMinutes != 2*480 || b.RemainMinutes != 3*480 {
+		t.Fatalf("elapsed: %+v", b)
+	}
+	svc.Now = func() time.Time { return time.Date(2026, 8, 7, 9, 0, 0, 0, time.UTC) }
+	if err := svc.CancelApproved(id); err != nil {
+		t.Fatal(err)
+	}
+	b, _ = svc.ledger().Balance(staff, "2026-08-07")
+	if b.ScheduledMinutes != 0 || b.RemainMinutes != 5*480 || b.AvailableMinutes != 5*480 {
+		t.Fatalf("cancelled: %+v", b)
 	}
 }

@@ -12,6 +12,9 @@
   </div>
   <div class="card p-3 text-ui" data-leave-remain>
     <p>현재 잔여 <strong data-remain class="{{if .Snap.RemainNegative}}text-danger{{end}}">{{.Snap.RemainLabel}}</strong></p>
+    {{if and .Snap.AvailableLabel (or .Snap.ScheduledMin .Snap.Balance.PendingMinutes)}}
+    <p class="mt-1 text-ui-sm text-ink-muted" data-leave-available title="결재는 끝났지만 휴가 날짜가 아직 오지 않은 연차입니다. 날짜가 지나면 사용으로 바뀝니다. 사용 가능 = 잔여 − 예정 − 결재 중입니다.">{{if .Snap.ScheduledMin}}예정 {{.Snap.ScheduledLabel}} · {{end}}사용 가능 <strong data-available>{{.Snap.AvailableLabel}}</strong></p>
+    {{end}}
     <p class="mt-1">신청 후 예상 잔여 <strong data-after x-text="afterLabel" :class="afterLabel.startsWith('-') ? 'text-danger' : ''">{{.Snap.RemainLabel}}</strong></p>
   </div>
   <form method="post" action="/leaves" class="card p-4 space-y-4 text-ui" id="leave-form">

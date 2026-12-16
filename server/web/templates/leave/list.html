@@ -25,7 +25,7 @@
     <div class="card p-3 min-w-0"><p class="text-ui-xs text-ink-muted">발생</p><p class="text-ui-lg font-bold text-ink truncate" data-granted>{{.Snap.GrantedLabel}}</p></div>
     <div class="card p-3 min-w-0"><p class="text-ui-xs text-ink-muted">사용</p><p class="text-ui-lg font-bold text-ink truncate" data-used>{{.Snap.UsedLabel}}</p></div>
     <div class="card p-3 min-w-0"><p class="text-ui-xs text-ink-muted">결재 중 예약</p><p class="text-ui-lg font-bold text-ink truncate" data-pending>{{.Snap.PendingLabel}}</p></div>
-    <div class="card p-3 min-w-0"><p class="text-ui-xs text-ink-muted">잔여</p><p class="text-ui-lg font-bold truncate {{if .Snap.RemainNegative}}text-danger{{else}}text-ink{{end}}" data-remain>{{.Snap.RemainLabel}}</p></div>
+    <div class="card p-3 min-w-0"><p class="text-ui-xs text-ink-muted">잔여</p><p class="text-ui-lg font-bold truncate {{if .Snap.RemainNegative}}text-danger{{else}}text-ink{{end}}" data-remain>{{.Snap.RemainLabel}}</p>{{if .Snap.ScheduledMin}}<p class="text-ui-xs text-ink-muted" data-scheduled title="결재는 끝났지만 휴가 날짜가 아직 오지 않은 연차입니다. 날짜가 지나면 사용으로 바뀝니다.">예정 {{.Snap.ScheduledLabel}} · 사용 가능 {{.Snap.AvailableLabel}}</p>{{end}}</div>
   </div>
   <p class="text-ui-sm text-ink-muted">만료 예정 {{.Snap.ExpireOn}} (회계연도 12/31, 이월 없음)</p>
   <div class="card min-w-0 overflow-x-auto">

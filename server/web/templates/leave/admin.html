@@ -75,7 +75,7 @@
         {{range .Members}}
         <tr class="border-t border-line" data-user="{{.UserID}}">
           <td class="p-2">{{.Name}}</td>
-          <td class="p-2 {{if .Snapshot.RemainNegative}}text-danger font-semibold{{end}}" data-remain>{{.Snapshot.RemainLabel}}</td>
+          <td class="p-2 {{if .Snapshot.RemainNegative}}text-danger font-semibold{{end}}" data-remain>{{.Snapshot.RemainLabel}}{{if .Snapshot.ScheduledMin}} <span class="text-ink-muted text-ui-sm font-normal" data-scheduled title="결재는 끝났지만 휴가 날짜가 아직 오지 않은 연차입니다. 날짜가 지나면 사용으로 바뀝니다.">· 예정 {{.Snapshot.ScheduledLabel}}</span>{{end}}</td>
           <td class="p-2 min-w-0">
             {{if $.CanWrite}}
             <form method="post" action="/admin/leaves/hire" class="flex flex-wrap gap-1 items-center min-w-0">
@@ -100,7 +100,7 @@
             <button type="button" class="btn btn-secondary" data-correct-open
               data-user="{{.UserID}}" data-name="{{.Name}}"
               data-grant="{{daysNum $st.GrantMin}}" data-used="{{daysNum $st.UsedMin}}"
-              data-leave-used="{{daysNum $st.LeaveUsedMin}}" data-pending="{{daysNum $st.PendingMin}}">수정</button>
+              data-leave-used="{{daysNum $st.LeaveUsedMin}}" data-pending="{{daysNum $st.PendingMin}}" data-scheduled="{{daysNum $st.ScheduledMin}}">수정</button>
           </td>
           {{end}}
         </tr>
@@ -110,9 +110,9 @@
   </section>
 
   {{if .CanWrite}}
-  <section class="card p-4 min-w-0 hidden" data-correct-panel id="correct-panel" x-data="{ g: '', u: '', p: 0, lu: 0 }">
+  <section class="card p-4 min-w-0 hidden" data-correct-panel id="correct-panel" x-data="{ g: '', u: '', p: 0, lu: 0, sc: 0 }">
     <h3 class="text-ui font-bold text-ink mb-1">올해 부여·사용 일수 수정 — <span data-correct-name></span></h3>
-    <p class="text-ui-sm text-ink-muted mb-2">0.5일 단위. 사용 일수가 부여 일수보다 커도 됩니다 — 넘는 만큼은 마이너스(선사용)로 기록되어 잔여가 음수가 되고, 이후 부여가 생기면 자동 정산됩니다. 승인된 휴가 등에서 생긴 사용분(<span data-correct-leave-used></span>일)보다는 사용 일수를 작게 할 수 없습니다. 사유는 필수이며 이력에 남습니다.</p>
+    <p class="text-ui-sm text-ink-muted mb-2">0.5일 단위. 사용 일수가 부여 일수보다 커도 됩니다 — 넘는 만큼은 마이너스(선사용)로 기록되어 잔여가 음수가 되고, 이후 부여가 생기면 자동 정산됩니다. 이미 지난 승인 휴가 등의 사용분(<span data-correct-leave-used></span>일)보다는 사용 일수를 작게 할 수 없습니다. 결재는 끝났지만 날짜가 아직 오지 않은 휴가는 「예정」이라 사용 일수에 넣지 않습니다. 사유는 필수이며 이력에 남습니다.</p>
     <form method="post" action="/admin/leaves/correct" class="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
       <input type="hidden" name="user_id" data-correct-user>
       <label class="text-ui-sm text-ink-muted">부여 일수
@@ -126,7 +126,8 @@
       <p class="sm:col-span-2 text-ui">수정 후 잔여
         <strong data-correct-remain :class="(parseFloat(g||0)-parseFloat(u||0)-p) < 0 ? 'text-danger' : ''"
                 x-text="((parseFloat(g||0)-parseFloat(u||0)-p) < 0 ? '-' : '') + Math.abs(parseFloat(g||0)-parseFloat(u||0)-p) + '일' + ((parseFloat(g||0)-parseFloat(u||0)-p) < 0 ? '(선사용)' : '')"></strong>
-        <span class="text-ink-muted text-ui-sm">(결재 중 예약 반영)</span></p>
+        <span class="text-ink-muted text-ui-sm">(결재 중 예약 반영, 예정 미포함)</span></p>
+      <p class="sm:col-span-2 text-ui-sm text-ink-muted" data-correct-scheduled x-show="sc > 0" x-cloak>예정 <span x-text="sc + '일'"></span> → 사용 가능 <strong :class="(parseFloat(g||0)-parseFloat(u||0)-p-sc) < 0 ? 'text-danger' : ''" x-text="((parseFloat(g||0)-parseFloat(u||0)-p-sc) < 0 ? '-' : '') + Math.abs(parseFloat(g||0)-parseFloat(u||0)-p-sc) + '일'"></strong></p>
       <div class="sm:col-span-2 flex gap-2">
         <button class="btn btn-primary" type="submit" data-correct-save>저장</button>
         <button class="btn btn-secondary" type="button" data-correct-close>닫기</button>
@@ -146,7 +147,7 @@
         var d=window.Alpine&&Alpine.$data(panel);
         var g=panel.querySelector('[data-correct-grant]'), u=panel.querySelector('[data-correct-used]');
         g.value=b.dataset.grant; u.value=b.dataset.used;
-        if(d){d.g=b.dataset.grant; d.u=b.dataset.used; d.p=parseFloat(b.dataset.pending||0); d.lu=parseFloat(b.dataset.leaveUsed||0);}
+        if(d){d.g=b.dataset.grant; d.u=b.dataset.used; d.p=parseFloat(b.dataset.pending||0); d.lu=parseFloat(b.dataset.leaveUsed||0); d.sc=parseFloat(b.dataset.scheduled||0);}
         panel.querySelector('[data-correct-reason]').value='';
         panel.scrollIntoView({block:'nearest'});
         return;

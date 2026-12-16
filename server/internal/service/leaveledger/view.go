@@ -12,7 +12,12 @@ type Snapshot struct {
 	Registered     bool
 	Measurable     bool
 	RemainLabel    string
-	RemainNegative bool   // 95-277
+	RemainNegative bool // 95-277
+	// 95-280: 화면 잔여(RemainLabel)는 예정을 차감하지 않은 값, AvailableLabel 은 신청에 쓸 수 있는 값(예정·결재 중 제외).
+	ScheduledMin   int
+	ScheduledLabel string
+	AvailableLabel string
+	RemainText     string // 「4일 · 예정 2일」(예정이 있을 때만 덧붙인다)
 	AdvanceLabel   string // 95-277 미정산 선사용
 	GrantedLabel   string
 	UsedLabel      string
@@ -53,6 +58,7 @@ func (s *Service) Snapshot(userID, asOf string) (Snapshot, error) {
 			return out, e
 		}
 		out.RemainLabel = UnregisteredRemain()
+		out.RemainText = out.RemainLabel
 		out.GrantedLabel = "—"
 		out.UsedLabel, out.PendingLabel = leavecalc.FormatDays(used), leavecalc.FormatDays(pending)
 		return out, nil
@@ -65,14 +71,22 @@ func (s *Service) Snapshot(userID, asOf string) (Snapshot, error) {
 	out.Measurable = bal.Measurable
 	if !bal.Measurable {
 		out.RemainLabel = UnregisteredRemain()
+		out.RemainText = out.RemainLabel
 		out.GrantedLabel, out.UsedLabel, out.PendingLabel = "—", "—", "—"
 		return out, nil
 	}
 	out.GrantedLabel = leavecalc.FormatDays(bal.GrantedMinutes)
 	out.UsedLabel = leavecalc.FormatDays(bal.UsedMinutes)
 	out.PendingLabel = leavecalc.FormatDays(bal.PendingMinutes)
-	out.RemainLabel = leavecalc.FormatDays(bal.AvailableMinutes)
-	out.RemainNegative = bal.AvailableMinutes < 0 // 95-277: 붉은색 「-N일」
+	out.RemainLabel = leavecalc.FormatDays(bal.RemainMinutes)
+	out.RemainNegative = bal.RemainMinutes < 0 // 95-277: 붉은색 「-N일」
+	out.RemainText = out.RemainLabel
+	out.AvailableLabel = leavecalc.FormatDays(bal.AvailableMinutes)
+	out.ScheduledMin = bal.ScheduledMinutes
+	out.ScheduledLabel = leavecalc.FormatDays(bal.ScheduledMinutes)
+	if bal.ScheduledMinutes > 0 {
+		out.RemainText = out.RemainLabel + " · 예정 " + out.ScheduledLabel
+	}
 	out.AdvanceLabel = leavecalc.FormatDays(bal.AdvanceMinutes)
 	return out, nil
 }

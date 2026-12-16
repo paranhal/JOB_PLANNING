@@ -403,6 +403,17 @@ func (s *Service) BalanceOn(q execer, userID, asOf string) (leavecalc.Balance, e
 	}
 	bal.AdvanceMinutes = adv
 	bal.AvailableMinutes -= adv
+	// 95-280: 도래하지 않은 승인 휴가 분은 「예정」이다. 원장 소비 행은 그대로 두고 조회 때만 나눈다.
+	sch, err := s.ScheduledMinutes(q, userID, s.asOf())
+	if err != nil {
+		return leavecalc.Balance{}, err
+	}
+	bal.ScheduledMinutes = sch
+	bal.UsedMinutes -= sch
+	if bal.UsedMinutes < 0 {
+		bal.UsedMinutes = 0
+	}
+	bal.RemainMinutes = bal.AvailableMinutes + sch
 	return bal, nil
 }
 

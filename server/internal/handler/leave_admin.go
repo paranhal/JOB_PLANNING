@@ -54,6 +54,9 @@ func (h *LeaveHandler) leaveScopeOrg(c echo.Context) string {
 
 func (h *LeaveHandler) ledger() *leaveledger.Service {
 	if h.svc != nil && h.svc.Ledger != nil {
+		if h.svc.Now != nil {
+			h.svc.Ledger.Now = h.svc.Now // 95-280: 예정/사용 구분이 서비스와 같은 시계를 쓴다
+		}
 		return h.svc.Ledger
 	}
 	return leaveledger.New(h.svc.DB)
@@ -299,6 +302,9 @@ func (h *LeaveHandler) Correct(c echo.Context) error {
 	msg := "수정했습니다. 수정 후 잔여 " + leavecalc.FormatDays(res.RemainAfter)
 	if res.AdvanceAfter > 0 {
 		msg += " (선사용 " + leavecalc.FormatDays(res.AdvanceAfter) + " 포함)"
+	}
+	if res.ScheduledAfter > 0 {
+		msg += " · 예정 " + leavecalc.FormatDays(res.ScheduledAfter)
 	}
 	return back("ok", msg)
 }
