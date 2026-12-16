@@ -47,34 +47,34 @@ func TestNavRoleVisibilityTable(t *testing.T) {
 		{
 			name: "비전",
 			ctx:  visionMenuCtx(),
-			want: []string{"/exec", "/", "/work", "/work-groups", "/meeting/board", "/meeting/weekly", "/meeting/weekly/me", "/approvals/inbox", "/leaves", "/as", "/sales/dashboard", "/quotes", "/projects", "/stats", "/stats/company-weekly", "/admin/users", "/admin/system", "/admin/test-stats", "/account"},
+			want: []string{"/exec", "/", "/work", "/work-groups", "/meeting/board", "/approvals/inbox", "/leaves", "/as", "/sales/dashboard", "/quotes", "/projects", "/stats", "/stats/company-weekly", "/admin/users", "/admin/system", "/admin/test-stats", "/account"},
 			hide: []string{"/admin-work", "/plan/unplanned", "/work-status"},
 		},
 		{
 			name: "조직관리자",
 			ctx: MenuCtx{Role: model.RoleOrgAdmin, LoginRole: model.RoleOrgAdmin, ShowProjects: true,
 				Perms: model.DefaultPermissions(model.RoleOrgAdmin)},
-			want: []string{"/", "/work", "/work-groups", "/as", "/meeting/board", "/meeting/weekly", "/meeting/weekly/me", "/admin/users", "/admin/holidays", "/stats", "/stats/company-weekly", "/stats/reports"},
+			want: []string{"/", "/work", "/work-groups", "/as", "/meeting/board", "/admin/users", "/admin/holidays", "/stats", "/stats/company-weekly", "/stats/reports"},
 			hide: []string{"/admin/system", "/admin/data", "/admin/permissions"},
 		},
 		{
 			name: "영업",
 			ctx: MenuCtx{Role: model.RoleSales, LoginRole: model.RoleSales, ShowProjects: true,
 				Perms: model.DefaultPermissions(model.RoleSales)},
-			want: []string{"/", "/work", "/work-groups", "/as", "/sales?view=pipeline", "/items", "/meeting/board", "/meeting/weekly/me"},
-			hide: []string{"/admin/users", "/admin/system", "/meeting/weekly"},
+			want: []string{"/", "/work", "/work-groups", "/as", "/sales?view=pipeline", "/items", "/meeting/board"},
+			hide: []string{"/admin/users", "/admin/system", "/meeting/weekly", "/meeting/weekly/me"},
 		},
 		{
 			name: "기술",
 			ctx: MenuCtx{Role: model.RoleTech, LoginRole: model.RoleTech, ShowProjects: true,
 				Perms: model.DefaultPermissions(model.RoleTech)},
-			want: []string{"/", "/work", "/work-groups", "/as", "/maintenance", "/meeting/board", "/meeting/weekly/me"},
+			want: []string{"/", "/work", "/work-groups", "/as", "/maintenance", "/meeting/board"},
 			hide: []string{"/admin/users", "/maintenance/sites", "/meeting/weekly"},
 		},
 		{
 			name: "읽기전용",
 			ctx:  MenuCtx{Role: model.RoleTech, LoginRole: model.RoleTech, IsReadOnly: true, ShowProjects: true},
-			want: []string{"/", "/work", "/work-groups", "/as", "/meeting/board", "/meeting/weekly/me"},
+			want: []string{"/", "/work", "/work-groups", "/as", "/meeting/board"},
 			hide: []string{"/admin/users", "/meeting/weekly"},
 		},
 		{
@@ -147,14 +147,17 @@ func TestNavCompanyWeeklyVisibleByRole(t *testing.T) {
 			t.Errorf("%s: /stats/company-weekly 표시=%v want %v hrefs=%v", r.name, has, r.want, got)
 		}
 		if r.want && !containsHref(got, "/stats/reports") {
-			t.Errorf("%s: 보고서 (예전) 메뉴가 없다", r.name)
+			t.Errorf("%s: 보고서·출력물 메뉴가 없다", r.name)
 		}
 		res := FilterNav(r.ctx, NavDashboard, NavBadges{})
 		if r.want && !navHasLabel(res.Groups, "보고서") {
 			t.Errorf("%s: 라벨 보고서 없음", r.name)
 		}
-		if r.want && !navHasLabel(res.Groups, "보고서 (예전)") {
-			t.Errorf("%s: 라벨 보고서 (예전) 없음", r.name)
+		if r.want && !navHasLabel(res.Groups, "보고서·출력물") {
+			t.Errorf("%s: 라벨 보고서·출력물 없음", r.name)
+		}
+		if navHasLabel(res.Groups, "보고서 (예전)") {
+			t.Errorf("%s: 「(예전)」 라벨이 남았다", r.name)
 		}
 		if navHasLabel(res.Groups, "주간업무보고") {
 			t.Errorf("%s: 별도 주간업무보고 항목이 남아 있다", r.name)
@@ -238,24 +241,22 @@ func TestNavAutoExpandCurrentMoreAndParent(t *testing.T) {
 		t.Fatal("수행관계는 더 보기 자동 펼침이어야 한다")
 	}
 	work := FilterNav(ctx, NavWorkAll, NavBadges{})
-	// 95-20: 오늘/전체 업무는 '예전 화면 보기' 하위로 옮겼다. 활성 시 그 그룹이 펼쳐져야 한다.
-	if !containsHref(work.CurParents, "legacy_views") {
-		t.Fatal("전체 업무는 예전 화면 보기 자동 펼침")
+	// 95-274: 오늘/전체 업무·보고서·출력물은 상위 항목이라 펼칠 부모가 없다.
+	if len(work.CurParents) != 0 {
+		t.Fatalf("전체 업무는 상위 항목이다 parents=%v", work.CurParents)
 	}
 	rep := FilterNav(ctx, NavStatsReports, NavBadges{})
-	if !containsHref(rep.CurParents, "legacy_views") {
-		t.Fatal("보고서 (예전) 은 예전 화면 보기 자동 펼침")
+	if len(rep.CurParents) != 0 || rep.CurGroup != "work" {
+		t.Fatalf("보고서·출력물은 업무관리 상위 항목 group=%s parents=%v", rep.CurGroup, rep.CurParents)
 	}
 	if work.CurGroup != "work" {
 		t.Fatalf("전체 업무 그룹=%s", work.CurGroup)
 	}
-	meet := FilterNav(ctx, NavMeetingWeekly, NavBadges{})
-	if !containsHref(meet.CurParents, "legacy_views") {
-		t.Fatal("주간 회의 (예전) 은 예전 화면 보기 자동 펼침")
-	}
-	me := FilterNav(ctx, NavMeetingWeeklyMe, NavBadges{})
-	if !containsHref(me.CurParents, "legacy_views") {
-		t.Fatal("내 자료 (예전) 은 예전 화면 보기 자동 펼침")
+	for _, key := range []string{NavMeetingWeekly, NavMeetingWeeklyMe, NavMeeting, NavASShowLegacy} {
+		r := FilterNav(ctx, key, NavBadges{})
+		if len(r.CurParents) != 0 {
+			t.Fatalf("%s: 사이드바에서 뺀 화면은 펼칠 부모가 없다 %v", key, r.CurParents)
+		}
 	}
 }
 
@@ -297,27 +298,22 @@ func TestOldSidebarHrefsClassified(t *testing.T) {
 func TestNavAssignBadgeOnWorkReview(t *testing.T) {
 	ctx := visionMenuCtx()
 	res := FilterNav(ctx, NavDashboard, NavBadges{Assign: 3, Approvals: 2, Leaves: 1})
-	var review, today, appr NavItemView
+	var today, appr NavItemView
 	for _, g := range res.Groups {
 		if g.ID != "work" {
 			continue
 		}
 		for _, it := range g.Items {
-			if it.ID == "legacy_views" {
-				review = it
-				for _, ch := range it.Children {
-					if ch.ID == "work_today" {
-						today = ch
-					}
-				}
+			if it.ID == "work_today" {
+				today = it
 			}
 			if it.ID == "approval" {
 				appr = it
 			}
 		}
 	}
-	if review.Badge != 3 || today.Badge != 3 {
-		t.Fatalf("미배정 배지 legacy=%d today=%d", review.Badge, today.Badge)
+	if today.Badge != 3 {
+		t.Fatalf("미배정 배지 today=%d", today.Badge)
 	}
 	if appr.Badge != 3 {
 		t.Fatalf("결재 합산 배지=%d", appr.Badge)

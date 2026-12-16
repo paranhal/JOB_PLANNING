@@ -441,44 +441,39 @@ func TestPersonalBoardMenuAndLegacyURLs(t *testing.T) {
 	if !containsHref(hrefs, "/workboard/board") {
 		t.Fatal("업무 관리 주소 없음")
 	}
-	var legacy NavItemView
+	// 95-274: 예전 화면 보기 그룹을 없애고 세 화면을 업무관리 상위 항목으로 올렸다.
+	want := map[string]string{
+		"/workboard/register": "일일 업무 등록",
+		"/work":               "오늘 업무",
+		"/work/all":           "전체 업무",
+		"/stats/reports":      "보고서·출력물",
+	}
+	found := map[string]bool{}
 	for _, g := range res.Groups {
 		if g.ID != "work" {
 			continue
 		}
 		for _, it := range g.Items {
-			if it.ID == "legacy_views" {
-				legacy = it
+			if it.ID == "legacy_views" || strings.Contains(it.Label, "예전") {
+				t.Fatalf("예전 항목이 남았다: %s", it.Label)
 			}
 			if it.ID == "work_review" || it.Label == "업무 확인" {
 				t.Fatal("업무 확인이 최상위에 있다")
 			}
-			if it.Label == "일일 업무 등록" {
-				t.Fatal("일일 업무 등록이 최상위에 있다")
+			found[it.Href] = true
+			if w, ok := want[it.Href]; ok && w != it.Label {
+				t.Errorf("%s label=%s", it.Href, it.Label)
 			}
-		}
-	}
-	want := map[string]string{
-		"/workboard/register": "일일 업무 등록 (예전)",
-		"/work":               "오늘 업무 (예전)",
-		"/work/all":           "전체 업무 (예전)",
-		"/stats/reports":      "보고서 (예전)",
-	}
-	found := map[string]bool{}
-	for _, ch := range legacy.Children {
-		found[ch.Href] = true
-		if w, ok := want[ch.Href]; ok && w != ch.Label {
-			t.Errorf("%s label=%s", ch.Href, ch.Label)
 		}
 	}
 	for h := range want {
 		if !found[h] {
-			t.Errorf("예전 메뉴 %s 없음", h)
+			t.Errorf("상위 메뉴 %s 없음", h)
 		}
 	}
 	exp := FilterNav(ctx, NavWorkRegister, NavBadges{})
-	if !containsHref(exp.CurParents, "legacy_views") {
-		t.Fatal("예전 화면 활성 시 그룹이 안 펼쳐짐")
+	if len(exp.CurParents) != 0 || exp.CurGroup != "work" {
+		t.Fatalf("일일 업무 등록은 상위 항목이어야 한다 %v", exp.CurParents)
 	}
 
 	e, _, me, _, _ := seedPersonalBoard(t, "sqlite", filepath.Join(t.TempDir(), "b13.db"))

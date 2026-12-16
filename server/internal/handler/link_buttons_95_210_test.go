@@ -89,7 +89,7 @@ var converted95210 = [][2]string{
 	{"stats/_weekly_unassigned.html", "사업 연결"},
 	{"stats/_weekly_unassigned.html", "사업 연결"},
 	{"stats/company_weekly.html", "다른 출력물"},
-	{"stats/company_weekly.html", "예전 화면으로"},
+	{"stats/company_weekly.html", "보고서·출력물로"},
 	{"stats/company_weekly.html", "행 관리"},
 	{"stats/reports.html", "행 관리"},
 	{"workboard/_modals.html", "계획 관리에서 등록"},

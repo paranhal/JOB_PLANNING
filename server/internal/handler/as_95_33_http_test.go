@@ -338,9 +338,10 @@ func TestAS95_33OtherOrg404AndCLevelReadOnly(t *testing.T) {
 }
 
 func TestAS95_33NavLegacyItem(t *testing.T) {
+	// 95-274: AS 예전 화면은 사이드바에서 뺐고 AS 화면의 「예전 화면으로」 링크로만 간다.
 	res := FilterNav(visionMenuCtx(), NavASShowLegacy, NavBadges{})
 	hrefs := strings.Join(collectNavHrefs(res.Groups), "\n")
-	if !strings.Contains(hrefs, "/as?legacy=1") {
-		t.Fatal("예전 화면 보기 AS 항목 없음")
+	if strings.Contains(hrefs, "/as?legacy=1") {
+		t.Fatal("사이드바에 AS 예전 화면이 남아 있다")
 	}
 }

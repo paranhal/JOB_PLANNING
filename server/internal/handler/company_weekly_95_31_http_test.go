@@ -67,8 +67,8 @@ func TestReportsPageStaysLegacyNoRedirect(t *testing.T) {
 	if !strings.Contains(ub, "다른 출력물") || !strings.Contains(ub, `href="/stats/reports#outputs"`) {
 		t.Fatal("다른 출력물 링크 없음")
 	}
-	if !strings.Contains(ub, "예전 화면으로") {
-		t.Fatal("예전 화면으로 링크 없음")
+	if !strings.Contains(ub, "보고서·출력물로") {
+		t.Fatal("보고서·출력물로 링크 없음")
 	}
 	if !strings.Contains(ub, "jp_weekly_nav_notice") {
 		t.Fatal("최초 안내 없음")

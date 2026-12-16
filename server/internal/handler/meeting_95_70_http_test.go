@@ -25,8 +25,9 @@ func Test95_70_MeetingMenuMoveAndLegacyRoutes(t *testing.T) {
 	if !containsHref(hrefs, "/meeting/board") {
 		t.Fatal("업무 회의 메뉴가 /meeting/board 가 아니다")
 	}
-	if !containsHref(hrefs, "/meeting") || !containsHref(hrefs, "/meeting/weekly") || !containsHref(hrefs, "/meeting/weekly/me") {
-		t.Fatal("예전 회의 주소가 사이드바에 없다")
+	// 95-274: 예전 회의 주소는 사이드바에서 뺐다(라우트는 그대로).
+	if containsHref(hrefs, "/meeting") || containsHref(hrefs, "/meeting/weekly") || containsHref(hrefs, "/meeting/weekly/me") {
+		t.Fatal("예전 회의 주소가 사이드바에 남아 있다")
 	}
 	var workMeeting navDefItem
 	for _, g := range navDefinition() {
@@ -49,13 +50,12 @@ func Test95_70_MeetingMenuMoveAndLegacyRoutes(t *testing.T) {
 	if containsHref(sh, "/meeting/weekly") {
 		t.Fatal("영업에 주간 팀 (예전) 이 보인다")
 	}
-	if !containsHref(sh, "/meeting/board") || !containsHref(sh, "/meeting/weekly/me") {
-		t.Fatal("영업에 업무 회의·내 자료 (예전) 이 없다")
+	if !containsHref(sh, "/meeting/board") {
+		t.Fatal("영업에 업무 회의가 없다")
 	}
-
-	legacy := FilterNav(visionMenuCtx(), NavMeeting, NavBadges{})
-	if !containsHref(legacy.CurParents, "legacy_views") {
-		t.Fatal("일일 회의 (예전) 이 예전 화면 보기 아래가 아니다")
+	// 95-274: 예전 회의 화면은 사이드바에서 뺐다(회의 보드 버튼으로 접근).
+	if containsHref(sh, "/meeting/weekly/me") || containsHref(sh, "/meeting") {
+		t.Fatal("사이드바에 예전 회의 화면이 남아 있다")
 	}
 
 	db, err := repository.InitDB(filepath.Join(t.TempDir(), "m70.db"))

@@ -20,7 +20,7 @@ func TestHTTP95_209_TopLinksAreButtons(t *testing.T) {
 	body := v.do(t, "GET", w205, nil, oa).Body.String()
 	for _, c := range []struct{ href, text string }{
 		{`/stats/reports#outputs`, "다른 출력물"},
-		{`/stats/reports`, "예전 화면으로"},
+		{`/stats/reports`, "보고서·출력물로"},
 	} {
 		re := regexp.MustCompile(`<a class="([^"]*)" href="` + regexp.QuoteMeta(c.href) + `">` + c.text + `</a>`)
 		m := re.FindStringSubmatch(body)
