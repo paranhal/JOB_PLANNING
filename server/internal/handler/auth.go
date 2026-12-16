@@ -3,6 +3,7 @@ package handler
 import (
 	"database/sql"
 	"encoding/json"
+	"html/template"
 	"fmt"
 	"log"
 	"net/http"
@@ -440,6 +441,9 @@ func (h *AuthHandler) UserList(c echo.Context) error {
 		"PasswordMinLen": passwd.MinLen, "VisionAdminCount": 0,
 		"WorkCounts": map[string]int{},
 	}
+	linkInfo, linkCands := h.linkedUserView(users)
+	data["LinkInfo"] = linkInfo
+	data["LinkCandidatesJSON"] = linkCandidatesJSON(linkCands)
 	orgNames := map[string]string{}
 	for _, o := range orgs {
 		orgNames[o.OrgID] = o.OrgName
@@ -647,7 +651,14 @@ func (h *AuthHandler) UserUpdate(c echo.Context) error {
 	if orig.IsReadOnly && !u.IsReadOnly && reason == "" {
 		return c.Redirect(http.StatusSeeOther, "/users?err="+url.QueryEscape("읽기전용을 끄려면 사유가 필요합니다."))
 	}
+	linkedDetail, linkedErr := h.applyLinkedUser(c, &orig, u)
+	if linkedErr != "" {
+		return c.Redirect(http.StatusSeeOther, "/users?err="+url.QueryEscape(linkedErr))
+	}
 	details := userChangeDetails(&orig, u)
+	if linkedDetail != "" {
+		details = append(details, linkedDetail)
+	}
 	if len(details) > 0 {
 		sum := strings.Join(details, " · ")
 		if err := h.userRepo.UpdateAudited(u, reason, sum, toJSON(before), toJSON(userPublic(u))); err != nil {
@@ -1187,4 +1198,122 @@ func claimBool(claims jwt.MapClaims, key string) bool {
 	}
 	s := strings.TrimSpace(fmt.Sprint(v))
 	return s == "1" || strings.EqualFold(s, "true")
+}
+
+// applyLinkedUser 95-273: 조직관리자 계정에 「실제 사용자」를 연결한다(결재란 표시용 대체).
+// 비전관리자만 바꿀 수 있고, 대상 등급이 조직관리자일 때만 값을 둔다. 검증 실패 시 한글 오류를 돌려준다.
+// 반환: (감사 문구, 오류). 변경이 없으면 둘 다 빈 문자열.
+func (h *AuthHandler) applyLinkedUser(c echo.Context, orig, u *model.User) (string, string) {
+	if model.NormalizeRole(u.Role) != model.RoleOrgAdmin {
+		u.LinkedUserID = "" // 조직관리자가 아니면 연결값을 비운다
+	} else if loginRole(c) != model.RoleVisionAdmin {
+		u.LinkedUserID = orig.LinkedUserID // 조작해 보내도 무시
+	} else {
+		form, _ := c.FormParams()
+		if _, sent := form["linked_user_id"]; sent {
+			want := strings.TrimSpace(c.FormValue("linked_user_id"))
+			if want != "" {
+				if msg := h.validateLinkedUser(u, want); msg != "" {
+					return "", msg
+				}
+			}
+			u.LinkedUserID = want
+		} else {
+			u.LinkedUserID = orig.LinkedUserID
+		}
+	}
+	if strings.TrimSpace(orig.LinkedUserID) == strings.TrimSpace(u.LinkedUserID) {
+		return "", ""
+	}
+	return fmt.Sprintf("실제 사용자 연결: %s → %s", h.linkedUserLabel(orig.LinkedUserID), h.linkedUserLabel(u.LinkedUserID)), ""
+}
+
+func (h *AuthHandler) linkedUserLabel(id string) string {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return "(없음)"
+	}
+	if t, err := h.userRepo.GetByID(id); err == nil && t != nil {
+		return t.FullName
+	}
+	return id
+}
+
+// validateLinkedUser 연결 후보: 존재·활성·미삭제·같은 조직·관리 등급 없음·자기 자신 아님.
+func (h *AuthHandler) validateLinkedUser(acct *model.User, linkedID string) string {
+	if linkedID == acct.UserID {
+		return "자기 자신은 실제 사용자로 연결할 수 없습니다."
+	}
+	t, err := h.userRepo.GetByID(linkedID)
+	if err != nil || t == nil || strings.TrimSpace(t.DeletedAt) != "" {
+		return "연결할 사용자를 찾을 수 없습니다."
+	}
+	if !t.IsActive {
+		return "비활성 사용자는 연결할 수 없습니다."
+	}
+	if strings.TrimSpace(t.OrgID) == "" || strings.TrimSpace(t.OrgID) != strings.TrimSpace(acct.OrgID) {
+		return "같은 조직의 사용자만 연결할 수 있습니다."
+	}
+	if model.IsAdminGrade(t.Role) || t.Role == model.RoleCLevel {
+		return "관리 등급 계정은 실제 사용자로 연결할 수 없습니다."
+	}
+	return ""
+}
+
+type linkedInfo struct {
+	Name string
+	Bad  string // 비어 있지 않으면 경고 문구(연결 사용자 비활성 등)
+}
+
+type linkCandidate struct {
+	UserID, Name, OrgID string
+}
+
+// linkedUserView 95-273: 목록의 「실제 사용자」 보조 표시와 편집 패널의 연결 후보(활성 일반 사용자).
+func (h *AuthHandler) linkedUserView(users []model.User) (map[string]linkedInfo, []linkCandidate) {
+	info := map[string]linkedInfo{}
+	var cands []linkCandidate
+	for i := range users {
+		u := &users[i]
+		if u.IsActive && strings.TrimSpace(u.DeletedAt) == "" && strings.TrimSpace(u.OrgID) != "" &&
+			!model.IsAdminGrade(u.Role) && u.Role != model.RoleCLevel {
+			cands = append(cands, linkCandidate{UserID: u.UserID, Name: u.FullName, OrgID: u.OrgID})
+		}
+		if model.NormalizeRole(u.Role) != model.RoleOrgAdmin || strings.TrimSpace(u.LinkedUserID) == "" {
+			continue
+		}
+		t, err := h.userRepo.GetByID(u.LinkedUserID)
+		li := linkedInfo{Name: u.LinkedUserID}
+		switch {
+		case err != nil || t == nil || strings.TrimSpace(t.DeletedAt) != "":
+			li.Bad = "연결 사용자 삭제됨"
+		default:
+			li.Name = t.FullName
+			if !t.IsActive {
+				li.Bad = "연결 사용자 비활성"
+			} else if strings.TrimSpace(t.OrgID) != strings.TrimSpace(u.OrgID) {
+				li.Bad = "연결 사용자 조직 불일치"
+			}
+		}
+		info[u.UserID] = li
+	}
+	return info, cands
+}
+
+func linkCandidatesJSON(cands []linkCandidate) template.JS {
+	type row struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+		Org  string `json:"org"`
+	}
+	rows := make([]row, 0, len(cands))
+	for _, c := range cands {
+		rows = append(rows, row{ID: c.UserID, Name: c.Name, Org: c.OrgID})
+	}
+	b, err := json.Marshal(rows)
+	if err != nil {
+		return template.JS("[]")
+	}
+	// </script> 이탈 방지
+	return template.JS(strings.ReplaceAll(string(b), "<", "\\u003c"))
 }

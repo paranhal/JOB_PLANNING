@@ -1321,6 +1321,7 @@ INSERT OR IGNORE INTO codes (code_id, code_group, code_value, code_name, sort_or
 	applyUserProfileColumns(db)
 	applyReportSignatureV62(db)
 	applyReportSignaturePath2(db)
+	applyUsersLinkedUser(db)
 	applyRoleFlagsV57(db)
 	applyRolePermissionsV58(db)
 	applyUsernameNocaseV58(db)

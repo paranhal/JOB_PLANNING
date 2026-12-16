@@ -83,3 +83,15 @@ func settingInt(db *sql.DB, key string, fallback int, positiveOnly bool) int {
 	}
 	return n
 }
+
+const usersLinkedUserMetaKey = "__meta:users_linked_user_v1"
+
+// applyUsersLinkedUser 조직관리자 계정에 연결하는 실제 사용자 ID. 95-273
+func applyUsersLinkedUser(db *sql.DB) {
+	if db == nil || metaDone(db, usersLinkedUserMetaKey) {
+		return
+	}
+	addNamedColumn(db, "users", "linked_user_id",
+		`ALTER TABLE users ADD COLUMN linked_user_id TEXT DEFAULT ''`)
+	markMetaDone(db, usersLinkedUserMetaKey)
+}

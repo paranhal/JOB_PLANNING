@@ -148,6 +148,7 @@
             data-mobile="{{.Mobile}}" data-tel="{{.Tel}}" data-active="{{if .IsActive}}1{{else}}0{{end}}"
             data-sig="{{if .SignaturePath}}1{{else}}0{{end}}"
             data-sig2="{{if .SignaturePath2}}1{{else}}0{{end}}"
+            data-linked="{{.LinkedUserID}}"
             data-perms="{{range userPermList .}}{{.}} {{end}}">
           <td class="px-4 py-3">{{if $canEdit}}<input type="checkbox" class="row-ck" data-id="{{.UserID}}">{{end}}</td>
           <td class="px-4 py-3">
@@ -156,6 +157,7 @@
               <div class="min-w-[200px]">
                 <div class="font-bold text-ink whitespace-nowrap">{{if $canEdit}}<button type="button" class="edit-name text-left font-bold hover:underline" data-edit="{{.UserID}}" title="이름을 누르면 수정 창이 열립니다">{{.FullName}}</button>{{else}}{{.FullName}}{{end}}</div>
                 <div class="text-xs font-mono font-bold text-ink whitespace-nowrap" data-user-id>아이디: {{if .Username}}{{.Username}}{{else}}(아이디 없음){{end}}</div>
+                {{$li := index $.LinkInfo .UserID}}{{if $li.Name}}<div class="text-xs whitespace-nowrap {{if $li.Bad}}text-warning font-semibold{{else}}text-ink-muted{{end}}" data-linked-user>실제 사용자: {{$li.Name}}{{if $li.Bad}} · {{$li.Bad}}{{end}}</div>{{end}}
                 <div class="text-xs text-ink-muted break-all">{{if .Email}}{{.Email}} · {{end}}{{if .Mobile}}{{.Mobile}} · {{end}}<span class="perm-src">{{userPermSource .}}</span></div>
               </div>
             </div>
@@ -326,6 +328,15 @@
           {{range $.Orgs}}<option value="{{.OrgID}}">{{.OrgName}}</option>{{end}}
         </select>
       </div>
+      {{if $.IsVision}}
+      <div id="wLink" class="hidden" data-linked-box>
+        <label class="block text-xs font-semibold text-ink-muted mb-1" for="dLink">실제 사용자 연결</label>
+        <select name="linked_user_id" id="dLink" class="w-full border rounded-lg px-3 py-2 text-sm" disabled>
+          <option value="">연결 안 함</option>
+        </select>
+        <p class="text-[11px] text-ink-subtle mt-1">이 계정으로 결재하면 승인란에 연결한 사용자의 사인·이름이 표시됩니다. 계정 사인이 있으면 계정 사인이 우선합니다.</p>
+      </div>
+      {{end}}
       <div id="wJob">
         <label class="block text-xs font-semibold text-ink-muted mb-1">업무</label>
         <select name="job" id="dJob" class="w-full border rounded-lg px-3 py-2 text-sm">
@@ -407,6 +418,7 @@
 </aside>
 {{end}}
 
+<script type="application/json" id="link-cands">{{.LinkCandidatesJSON}}</script>
 <script>
 (function(){
   var rows = Array.prototype.slice.call(document.querySelectorAll('#rows tr'));
@@ -453,6 +465,8 @@
     if (box) box.innerHTML = ids.map(function(id){ return '<input type="hidden" name="user_ids" value="'+id+'">'; }).join('');
   }
   document.addEventListener('change', function(e){
+    if (e.target.id==='dOrg') { fillLink(''); }
+    if (e.target.name==='admin_grade') { syncGrade(); }
     if (e.target.id==='all') {
       document.querySelectorAll('.row-ck').forEach(function(ck){
         if (ck.closest('tr').style.display !== 'none') ck.checked = e.target.checked;
@@ -467,6 +481,20 @@
   function openD(){ if(drawer){ drawer.style.transform='translateX(0)'; } if(scrim){ scrim.classList.remove('hidden'); } }
   function closeD(){ if(drawer){ drawer.style.transform='translateX(100%)'; } if(scrim){ scrim.classList.add('hidden'); } }
   function grade(){ var r=form && form.querySelector('input[name="admin_grade"]:checked'); return r?r.value:'none'; }
+  // 95-273: 조직관리자 계정에 연결할 실제 사용자(같은 조직 활성 일반 사용자). 비전관리자에게만 보인다.
+  var linkCands = []; try { linkCands = JSON.parse((document.getElementById('link-cands')||{}).textContent||'[]'); } catch(e) {}
+  var linkEditId = '';
+  function fillLink(selected){
+    var sel=document.getElementById('dLink'), org=document.getElementById('dOrg'); if(!sel||!org) return;
+    sel.innerHTML=''; var o0=document.createElement('option'); o0.value=''; o0.textContent='연결 안 함'; sel.appendChild(o0);
+    linkCands.forEach(function(c){ if(c.org===org.value && c.id!==linkEditId){ var o=document.createElement('option'); o.value=c.id; o.textContent=c.name; sel.appendChild(o); } });
+    sel.value=selected||''; if(sel.value!==(selected||'')) sel.value='';
+  }
+  function syncLink(){
+    var w=document.getElementById('wLink'), sel=document.getElementById('dLink'); if(!w||!sel) return;
+    var show = grade()==='org' && linkEditId!=='';
+    w.classList.toggle('hidden', !show); sel.disabled=!show; if(!show) sel.value='';
+  }
   function syncGrade(){
     var g = grade();
     var wOrg=document.getElementById('wOrg'), wJob=document.getElementById('wJob'), wTest=document.getElementById('wTest');
@@ -475,6 +503,7 @@
     if (g==='vision' || g==='exec'){ wOrg.classList.add('hidden'); wJob.classList.add('hidden'); wTest.classList.add('hidden'); dOrg.disabled=true; dJob.disabled=true; dTest.disabled=true; dOrg.value=''; dJob.value=''; dTest.checked=false; }
     else if (g==='org'){ wOrg.classList.remove('hidden'); wJob.classList.add('hidden'); wTest.classList.add('hidden'); dOrg.disabled=false; dJob.disabled=true; dTest.disabled=true; dJob.value=''; dTest.checked=false; if(roHint) roHint.textContent='옛 옵저버와 같습니다.'; }
     else { wOrg.classList.remove('hidden'); wJob.classList.remove('hidden'); wTest.classList.remove('hidden'); dOrg.disabled=false; dJob.disabled=false; dTest.disabled=false; if(roHint) roHint.textContent='볼 수는 있고 아무것도 바꿀 수 없습니다.'; }
+      syncLink();
   }
   function roleFromForm(){
     var g = grade();
@@ -519,7 +548,7 @@
     document.getElementById('btn-sig-del').classList.add('hidden');
     document.getElementById('btn-sig-del2').classList.add('hidden');
     document.getElementById('dSigHint').classList.remove('hidden');
-    form.querySelector('input[name="admin_grade"][value="none"]').checked=true; syncGrade(); openD();
+    form.querySelector('input[name="admin_grade"][value="none"]').checked=true; linkEditId=''; syncGrade(); openD();
   }
   function fillEdit(tr){
     form.action='/users/'+tr.dataset.id+'/update';
@@ -568,7 +597,7 @@
     } else {
       link.classList.add('hidden'); link.textContent='';
     }
-    syncGrade(); openD();
+    linkEditId=tr.dataset.id; fillLink(tr.dataset.linked||''); syncGrade(); openD();
     var df=document.getElementById('del-form');
     if(df){ df.classList.remove('hidden'); df.action='/users/'+tr.dataset.id+'/delete'; }
     var rpw=document.getElementById('reset-pw-form');

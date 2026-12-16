@@ -42,7 +42,7 @@ const userSelect = `SELECT user_id, username, full_name, role,
 	COALESCE(signature_box,''),
 	COALESCE(profile_done,0), COALESCE(username_changed_at,''), COALESCE(is_test,0),
 	COALESCE(is_readonly,0), created_at,
-	COALESCE(deleted_at,''), COALESCE(deleted_by,''), COALESCE(delete_reason,''), COALESCE(must_change_password,0) FROM users`
+	COALESCE(deleted_at,''), COALESCE(deleted_by,''), COALESCE(delete_reason,''), COALESCE(must_change_password,0), COALESCE(linked_user_id,'') FROM users`
 const userSelectAuth = `SELECT user_id, username, password_hash, full_name, role,
 	COALESCE(permissions,''), is_active, COALESCE(org_id,''), COALESCE(base_role,''),
 	COALESCE(mobile,''), COALESCE(tel,''), COALESCE(email,''), COALESCE(signature_path,''),
@@ -50,7 +50,7 @@ const userSelectAuth = `SELECT user_id, username, password_hash, full_name, role
 	COALESCE(signature_box,''),
 	COALESCE(profile_done,0), COALESCE(username_changed_at,''), COALESCE(is_test,0),
 	COALESCE(is_readonly,0), created_at,
-	COALESCE(deleted_at,''), COALESCE(deleted_by,''), COALESCE(delete_reason,''), COALESCE(must_change_password,0) FROM users`
+	COALESCE(deleted_at,''), COALESCE(deleted_by,''), COALESCE(delete_reason,''), COALESCE(must_change_password,0), COALESCE(linked_user_id,'') FROM users`
 
 func scanUser(rows interface {
 	Scan(dest ...interface{}) error
@@ -63,12 +63,12 @@ func scanUser(rows interface {
 		err = rows.Scan(&u.UserID, &u.Username, &u.PasswordHash, &u.FullName, &u.Role,
 			&u.Permissions, &active, &u.OrgID, &u.BaseRole,
 			&u.Mobile, &u.Tel, &u.Email, &u.SignaturePath, &u.SignaturePath2, &u.SignatureBox, &profileDone, &u.UsernameChangedAt, &isTest, &isRO, &createdStr,
-			&u.DeletedAt, &u.DeletedBy, &u.DeleteReason, &mustCh)
+			&u.DeletedAt, &u.DeletedBy, &u.DeleteReason, &mustCh, &u.LinkedUserID)
 	} else {
 		err = rows.Scan(&u.UserID, &u.Username, &u.FullName, &u.Role,
 			&u.Permissions, &active, &u.OrgID, &u.BaseRole,
 			&u.Mobile, &u.Tel, &u.Email, &u.SignaturePath, &u.SignaturePath2, &u.SignatureBox, &profileDone, &u.UsernameChangedAt, &isTest, &isRO, &createdStr,
-			&u.DeletedAt, &u.DeletedBy, &u.DeleteReason, &mustCh)
+			&u.DeletedAt, &u.DeletedBy, &u.DeleteReason, &mustCh, &u.LinkedUserID)
 	}
 	if err != nil {
 		return u, err
@@ -336,9 +336,9 @@ func (r *UserRepo) Update(u *model.User) error {
 	err := touchUpdate(r.db, "users", "user_id", u.UserID, u.FullName, func() error {
 		_, err := r.db.Exec(`
 		UPDATE users SET full_name=?,role=?,permissions=?,is_active=?,base_role=?,org_id=?,
-			mobile=?,tel=?,email=?,profile_done=?,is_test=?,is_readonly=? WHERE user_id=?`,
+			mobile=?,tel=?,email=?,profile_done=?,is_test=?,is_readonly=?,linked_user_id=? WHERE user_id=?`,
 			u.FullName, u.Role, u.Permissions, boolToInt(u.IsActive), u.BaseRole, u.OrgID,
-			u.Mobile, u.Tel, u.Email, boolToInt(u.ProfileDone), boolToInt(u.IsTest), boolToInt(u.IsReadOnly), u.UserID)
+			u.Mobile, u.Tel, u.Email, boolToInt(u.ProfileDone), boolToInt(u.IsTest), boolToInt(u.IsReadOnly), u.LinkedUserID, u.UserID)
 		return err
 	})
 	if err == nil {
@@ -367,9 +367,9 @@ func (r *UserRepo) UpdateAudited(u *model.User, reason, summary, beforeJSON, aft
 	}
 	_, err = tx.Exec(`
 		UPDATE users SET full_name=?,role=?,permissions=?,is_active=?,base_role=?,org_id=?,
-			mobile=?,tel=?,email=?,profile_done=?,is_test=?,is_readonly=? WHERE user_id=?`,
+			mobile=?,tel=?,email=?,profile_done=?,is_test=?,is_readonly=?,linked_user_id=? WHERE user_id=?`,
 		u.FullName, u.Role, u.Permissions, boolToInt(u.IsActive), u.BaseRole, u.OrgID,
-		u.Mobile, u.Tel, u.Email, boolToInt(u.ProfileDone), boolToInt(u.IsTest), boolToInt(u.IsReadOnly), u.UserID)
+		u.Mobile, u.Tel, u.Email, boolToInt(u.ProfileDone), boolToInt(u.IsTest), boolToInt(u.IsReadOnly), u.LinkedUserID, u.UserID)
 	if err != nil {
 		_ = tx.Rollback()
 		return err

@@ -81,17 +81,18 @@ func userPublic(u *model.User) map[string]any {
 		return nil
 	}
 	return map[string]any{
-		"user_id":     u.UserID,
-		"username":    u.Username,
-		"full_name":   u.FullName,
-		"role":        u.Role,
-		"permissions": u.Permissions,
-		"org_id":      u.OrgID,
-		"is_readonly": u.IsReadOnly,
-		"is_test":     u.IsTest,
-		"mobile":      u.Mobile,
-		"tel":         u.Tel,
-		"email":       u.Email,
+		"user_id":        u.UserID,
+		"username":       u.Username,
+		"full_name":      u.FullName,
+		"role":           u.Role,
+		"permissions":    u.Permissions,
+		"org_id":         u.OrgID,
+		"is_readonly":    u.IsReadOnly,
+		"is_test":        u.IsTest,
+		"mobile":         u.Mobile,
+		"tel":            u.Tel,
+		"email":          u.Email,
+		"linked_user_id": u.LinkedUserID, // 95-273: 경로·이미지가 아닌 ID 만 남긴다
 	}
 }
 

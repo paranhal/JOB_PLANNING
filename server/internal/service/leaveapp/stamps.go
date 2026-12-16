@@ -27,9 +27,9 @@ type StampCell struct {
 func (s *Service) StampCells(req *Request) []StampCell {
 	stamps, names, mark, authorAt, approveAt := s.leaveStamps(req)
 	return []StampCell{
-		stampCell("작성", stamps["작성사인"], names["작성사인"], "", authorAt),
+		withTip(stampCell("작성", stamps["작성사인"], names["작성사인"], "", authorAt), names["작성사인#tip"]),
 		{Label: "검토", Empty: true},
-		stampCell("승인", stamps["승인사인"], names["승인사인"], mark, approveAt),
+		withTip(stampCell("승인", stamps["승인사인"], names["승인사인"], mark, approveAt), names["승인사인#tip"]),
 	}
 }
 
@@ -66,7 +66,10 @@ func (s *Service) leaveStamps(req *Request) (map[string][]byte, map[string]strin
 	if st == "" || st == "withdrawn" || st == "draft" {
 		return stamps, names, "", "", ""
 	}
-	png, name := s.userStamp(req.UserID)
+	png, name, tip := s.resolveStampIdentity(req.UserID)
+	if tip != "" {
+		names["작성사인#tip"] = tip
+	}
 	if name == "" {
 		name = strings.TrimSpace(req.AuthorName)
 	}
@@ -109,9 +112,12 @@ func (s *Service) leaveStamps(req *Request) (map[string][]byte, map[string]strin
 	if actorID == "" {
 		actorID = req.UserID
 	}
-	png, name = s.userStamp(actorID)
+	png, name, tip = s.resolveStampIdentity(actorID)
 	stamps["승인사인"] = png
 	names["승인사인"] = name
+	if tip != "" {
+		names["승인사인#tip"] = tip
+	}
 	return stamps, names, approveMark, authorAt, approveAt
 }
 
@@ -179,4 +185,54 @@ func (s *Service) UserName(userID string) string {
 		return model.PersonDisplayName("", "", userID)
 	}
 	return model.PersonDisplayName(full, user, userID)
+}
+
+func withTip(c StampCell, tip string) StampCell {
+	if tip != "" && !c.Empty {
+		c.Tip = tip
+	}
+	return c
+}
+
+// resolveStampIdentity 결재란에 쓸 사인·이름. 95-273
+//  1. 조직관리자 계정에 유효한 「실제 사용자」 연결이 있으면
+//     계정 본인 사인 → 연결 사용자 사인 → 연결 사용자 이름 순으로 쓴다.
+//  2. 연결이 없거나 무효(비활성·삭제·조직 불일치·관리 등급)면 종전대로 계정 사인, 없으면 계정 이름.
+//
+// 연결은 표시용 대체일 뿐이라 결재 이력(acted_by)은 건드리지 않는다. tip 은 화면 확인용 문구.
+func (s *Service) resolveStampIdentity(userID string) (png []byte, name, tip string) {
+	png, name = s.userStamp(userID)
+	userID = strings.TrimSpace(userID)
+	if s == nil || s.DB == nil || userID == "" {
+		return png, name, ""
+	}
+	var role, org, linked string
+	if err := s.DB.QueryRow(`SELECT COALESCE(role,''), COALESCE(org_id,''), COALESCE(linked_user_id,'') FROM users WHERE user_id=?`, userID).
+		Scan(&role, &org, &linked); err != nil {
+		return png, name, ""
+	}
+	linked = strings.TrimSpace(linked)
+	if linked == "" || model.NormalizeRole(role) != model.RoleOrgAdmin || linked == userID {
+		return png, name, ""
+	}
+	var lFull, lUser, lPath, lRole, lOrg, lDeleted string
+	var lActive int
+	if err := s.DB.QueryRow(`SELECT COALESCE(full_name,''), COALESCE(username,''), COALESCE(signature_path,''),
+		COALESCE(role,''), COALESCE(org_id,''), COALESCE(deleted_at,''), is_active FROM users WHERE user_id=?`, linked).
+		Scan(&lFull, &lUser, &lPath, &lRole, &lOrg, &lDeleted, &lActive); err != nil {
+		return png, name, ""
+	}
+	if lActive != 1 || strings.TrimSpace(lDeleted) != "" || strings.TrimSpace(lOrg) == "" ||
+		strings.TrimSpace(lOrg) != strings.TrimSpace(org) || model.IsAdminGrade(lRole) || model.NormalizeRole(lRole) == model.RoleCLevel {
+		return png, name, ""
+	}
+	linkedName := model.PersonDisplayName(lFull, lUser, linked)
+	if len(png) > 0 { // 계정 본인 사인이 우선. 이름은 확인용으로만 연결 사용자 이름.
+		return png, linkedName, ""
+	}
+	tip = name + " 대신 연결 사용자 표시"
+	if lp := readStampPNG(lPath); model.UsableSignaturePNG(lp) {
+		return lp, linkedName, tip
+	}
+	return nil, linkedName, tip
 }
