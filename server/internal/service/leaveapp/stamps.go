@@ -167,3 +167,16 @@ func readStampPNG(path string) []byte {
 	}
 	return b
 }
+
+// UserName 결재 단계 표시용 성명. 없으면 아이디, 그것도 없으면 사용자 ID. 95-272
+func (s *Service) UserName(userID string) string {
+	userID = strings.TrimSpace(userID)
+	if s == nil || s.DB == nil || userID == "" {
+		return userID
+	}
+	var full, user string
+	if err := s.DB.QueryRow(`SELECT COALESCE(full_name,''), COALESCE(username,'') FROM users WHERE user_id=?`, userID).Scan(&full, &user); err != nil {
+		return model.PersonDisplayName("", "", userID)
+	}
+	return model.PersonDisplayName(full, user, userID)
+}

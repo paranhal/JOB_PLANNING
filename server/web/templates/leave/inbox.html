@@ -16,9 +16,9 @@
       <tbody>
         {{range .Items}}
         <tr class="border-t border-line">
-          <td class="p-3"><a class="text-primary" href="/approvals/{{.RequestID}}">{{.Title}}</a></td>
-          <td class="p-3">{{.DocType}}</td>
-          <td class="p-3"><span class="badge badge-warning">{{.Status}}</span></td>
+          <td class="p-3"><a class="text-primary" href="/approvals/{{.RequestID}}">{{.Title}}</a>{{if .Summary}}<div class="text-ui-sm text-ink-muted" data-inbox-summary>{{.Summary}}</div>{{end}}</td>
+          <td class="p-3">{{.Kind}}</td>
+          <td class="p-3"><span class="badge badge-warning">{{.StatusText}}</span></td>
         </tr>
         {{else}}
         <tr><td class="p-3 text-ink-muted" colspan="3">대기 문서가 없습니다.</td></tr>

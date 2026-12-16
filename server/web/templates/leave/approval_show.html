@@ -5,14 +5,23 @@
   {{if .OK}}<div class="flash-success rounded-control">{{.OK}}</div>{{end}}
   {{if .Error}}<div class="flash-danger rounded-control">{{.Error}}</div>{{end}}
   {{if .Leave}}
-  <div class="card p-4 text-ui space-y-1">
-    <p>{{.Leave.DocNo}} · {{.Leave.AuthorName}}</p>
-    <p>{{.Leave.StartDate}} ~ {{.Leave.EndDate}}</p>
-    <p>{{.Leave.Reason}}</p>
+  <div class="card p-4 text-ui space-y-2" data-approval-leave>
+    <p><span class="text-ink-muted">문서번호</span> {{.Leave.DocNo}} · <span class="text-ink-muted">작성자</span> {{.Leave.AuthorName}}{{if .Applied}} · <span class="text-ink-muted">신청일</span> {{.Applied}}{{end}}</p>
     {{if eq .AR.DocType "leave_cancel"}}
     <p class="text-danger font-medium" data-leave-cancel-request>취소 신청 · 사유: {{.Leave.CancelReason}}</p>
     <p class="text-ink-muted">승인하면 차감된 연차가 복원되고, 반려하면 원 문서와 차감이 그대로 유지됩니다.</p>
-    {{else}}
+    <p class="text-ink-muted text-ui-sm">취소하려는 원 문서</p>
+    {{end}}
+    <p data-leave-type><span class="text-ink-muted">구분</span> <span class="font-medium text-ink">{{.Type}}</span>{{if .Leave.TypeNote}} · {{.Leave.TypeNote}}{{end}}</p>
+    <p data-leave-period><span class="text-ink-muted">기간</span> {{.Period}}{{if .WorkText}} · <span class="text-ink-muted">합계</span> {{.WorkText}}{{end}}</p>
+    {{if .Swap}}<p data-leave-swap><span class="text-ink-muted">대체근무</span> {{.Swap}}</p>{{end}}
+    <p data-leave-reason><span class="text-ink-muted">사유</span> {{.Leave.Reason}}</p>
+    <p class="flex flex-wrap gap-x-4 gap-y-1">
+      <span><span class="text-ink-muted">행선지</span> {{if .Leave.Destination}}{{.Leave.Destination}}{{else}}—{{end}}</span>
+      <span><span class="text-ink-muted">연락처</span> {{if .Leave.Phone}}{{.Leave.Phone}}{{else}}—{{end}}</span>
+      <span><span class="text-ink-muted">업무대행자</span> {{if .Leave.DeputyName}}{{.Leave.DeputyName}}{{else}}—{{end}}</span>
+    </p>
+    {{if ne .AR.DocType "leave_cancel"}}
     <a class="btn btn-secondary btn-sm" href="/leaves/{{.Leave.LeaveReqID}}/hwpx">HWPX</a>
     {{end}}
   </div>
@@ -20,9 +29,17 @@
   <div class="card p-4 text-ui">
     <p class="font-medium text-ink mb-2">결재란 (작성 / 검토 / 승인)</p>
     {{template "leave_stamps" .Stamps}}
-    {{range .Steps}}
-    <p class="mt-2">{{.StepNo}} {{.Status}} {{if eq .ActMode "delegate"}}<span class="badge badge-info">대리 결재</span>{{end}}</p>
-    {{end}}
+    <ol class="mt-3 space-y-1" data-approval-steps>
+      {{range .StepRows}}
+      <li class="flex flex-wrap items-center gap-2 {{if .Current}}font-medium text-ink{{end}}" {{if .Current}}data-step-current{{end}}>
+        <span>{{.StepNo}}단계</span> · <span>{{.Name}}</span>
+        <span class="badge {{.Tone}}">{{.Label}}</span>
+        {{if .Mode}}<span class="badge badge-info">{{.Mode}}</span>{{end}}
+        {{if .ActedDate}}<span class="text-ink-muted text-ui-sm">{{.ActedDate}}</span>{{end}}
+        {{if .Current}}<span class="text-primary text-ui-sm">← 지금 결재할 단계</span>{{end}}
+      </li>
+      {{end}}
+    </ol>
   </div>
   {{if .CanAct}}
   <form method="post" action="/approvals/{{.AR.RequestID}}/approve" class="card p-4 space-y-2">

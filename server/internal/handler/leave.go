@@ -401,10 +401,14 @@ func (h *LeaveHandler) Inbox(c echo.Context) error {
 	if err != nil {
 		return err
 	}
+	rows := make([]inboxRow, 0, len(items))
+	for _, it := range items {
+		rows = append(rows, inboxRow{Request: it, Summary: h.leaveInboxSummary(it)})
+	}
 	return c.Render(http.StatusOK, "leave/inbox.html", map[string]interface{}{
 		"Title":  "결재할 문서",
 		"Active": NavApprovalsInbox,
-		"Items":  items,
+		"Items":  rows,
 		"OK":     strings.TrimSpace(c.QueryParam("ok")),
 		"Error":  strings.TrimSpace(c.QueryParam("err")),
 	})
@@ -445,7 +449,13 @@ func (h *LeaveHandler) ApprovalShow(c echo.Context) error {
 		"AR":       ar,
 		"Steps":    steps,
 		"Leave":    leave,
+		"Type":     approvalLeaveType(leave),
+		"Period":   leavePeriodText(leave),
+		"WorkText": leaveWorkText(leave),
+		"Applied":  leaveAppliedDate(leave),
+		"Swap":     leaveSwapText(leave),
 		"Stamps":   stamps,
+		"StepRows": h.approvalStepViews(steps),
 		"CanAct":   canAct,
 		"ActLabel": actLabel,
 		"OK":       strings.TrimSpace(c.QueryParam("ok")),
@@ -602,4 +612,18 @@ func dropCancelled(in []leaveledger.YearItem) []leaveledger.YearItem {
 		}
 	}
 	return out
+}
+
+func approvalLeaveType(l *leaveapp.Request) string {
+	if l == nil {
+		return ""
+	}
+	return typeLabel(l.TypeKey)
+}
+
+func leaveAppliedDate(l *leaveapp.Request) string {
+	if l == nil {
+		return ""
+	}
+	return leaveapp.FormatStampDate(l.CreatedAt)
 }
