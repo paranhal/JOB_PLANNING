@@ -34,8 +34,8 @@ func (s *Service) ApplyOpening(rows []OpeningInput, year int, names map[string]s
 		if r.GrantMin <= 0 {
 			return rep, fmt.Errorf("%s: 부여 일수를 입력하세요", n)
 		}
-		if r.UsedMin < 0 || r.UsedMin > r.GrantMin {
-			return rep, fmt.Errorf("%s: 사용 일수는 0 이상, 부여 일수 이하여야 합니다", n)
+		if r.UsedMin < 0 {
+			return rep, fmt.Errorf("%s: 사용 일수는 0 이상이어야 합니다", n)
 		}
 		if r.GrantMin%(leavecalc.DefaultWorkMinutesPerDay/2) != 0 || r.UsedMin%(leavecalc.DefaultWorkMinutesPerDay/2) != 0 {
 			return rep, fmt.Errorf("%s: 0.5일 단위로 입력하세요", n)
@@ -72,8 +72,18 @@ func (s *Service) ApplyOpening(rows []OpeningInput, year int, names map[string]s
 		if r.UsedMin > 0 {
 			req := fmt.Sprintf("OPEN-USED:%s:%d", r.UserID, year)
 			if !s.HasConsReq(tx, req) {
-				if err := s.ConsumeApproved(tx, r.UserID, req, start, r.UsedMin); err != nil {
-					return rep, fmt.Errorf("%s: %w", names[r.UserID], err)
+				// 95-279: 사용이 부여보다 크면 부여만큼만 소비하고 넘는 분은 선사용(마이너스)으로 기록한다.
+				take := r.UsedMin
+				if take > r.GrantMin {
+					take = r.GrantMin
+				}
+				if err := s.ConsumeApproved(tx, r.UserID, req, start, take); err != nil {
+					return rep, fmt.Errorf("%s: 사용 일수를 반영하지 못했습니다", names[r.UserID])
+				}
+				if over := r.UsedMin - take; over > 0 {
+					if err := s.recordAdvanceNoSettle(tx, r.UserID, "opening", "초기 연차 입력: 사용이 부여보다 큼", over, ""); err != nil {
+						return rep, err
+					}
 				}
 			}
 		}

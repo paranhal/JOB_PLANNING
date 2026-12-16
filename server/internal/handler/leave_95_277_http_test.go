@@ -4,6 +4,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -211,7 +214,7 @@ func Test95_277_AdminCorrectBelowConsumedRejected(t *testing.T) {
 		t.Fatalf("거부됐는데 값이 바뀜 %d", st.UsedMin)
 	}
 	// 부여를 사용(5일)보다 작게
-	r = post277(t, e, head, "/admin/leaves/correct", correctForm(staff.UserID, "4", "5", "부여 작게"))
+	r = post277(t, e, head, "/admin/leaves/correct", correctForm(staff.UserID, "1", "5", "부여 작게"))
 	if !strings.Contains(loc277(r), "err=") {
 		t.Fatalf("grant below used: %s", loc277(r))
 	}
@@ -280,4 +283,72 @@ func Test95_277_TeamAndOpeningShowNegative(t *testing.T) {
 		t.Fatal("팀 휴가 음수 표시")
 	}
 	_ = h
+}
+
+// 95-279: 사용 > 부여 수정, 영문 오류 금지, 권한.
+func Test95_279_HTTPCorrectUsedOverGrant(t *testing.T) {
+	e, h, head, staff, led := setup277Admin(t)
+	// 초기: 부여 15 / 사용 3. 부여 16 / 사용 18 → 선사용 2일
+	r := post277(t, e, head, "/admin/leaves/correct", correctForm(staff.UserID, "16", "18", "사용 정정"))
+	l := loc277(r)
+	if r.Code != http.StatusSeeOther || strings.Contains(l, "err=") || !strings.Contains(l, "ok=") || !strings.Contains(l, "-2일") {
+		t.Fatalf("correct: %d %s", r.Code, l)
+	}
+	b, _ := led.Balance(staff.UserID, "2026-08-10")
+	if b.AvailableMinutes != -2*480 {
+		t.Fatalf("remain %d", b.AvailableMinutes)
+	}
+	body := get277(t, e, head, "/admin/leaves?user_id="+staff.UserID)
+	for _, w := range []string{"-2일", "text-danger", "선사용 2일 포함", "data-correct-minus-banner", "마이너스(선사용)"} {
+		if !strings.Contains(body, w) {
+			t.Fatalf("관리 화면 누락 %q", w)
+		}
+	}
+	// 어떤 수정 오류도 영문 insufficient 를 내지 않는다
+	for _, f := range []url.Values{
+		correctForm(staff.UserID, "1", "40", "큰 값"),
+		correctForm(staff.UserID, "16", "0", "작게"),
+		correctForm(staff.UserID, "-1", "3", "음수"),
+		correctForm(staff.UserID, "x", "3", "문자"),
+	} {
+		l := strings.ToLower(loc277(post277(t, e, head, "/admin/leaves/correct", f)))
+		if strings.Contains(l, "insufficient") || strings.Contains(l, "balance") {
+			t.Fatalf("영문 오류 노출: %s", l)
+		}
+	}
+	// 권한(403)
+	if r := post277(t, e, staff, "/admin/leaves/correct", correctForm(staff.UserID, "16", "18", "x")); r.Code != http.StatusForbidden {
+		t.Fatalf("staff %d", r.Code)
+	}
+	_ = h
+}
+
+func Test95_279_Browser(t *testing.T) {
+	if os.Getenv("SKIP_PLAYWRIGHT") == "1" {
+		t.Skip("playwright skip")
+	}
+	e, h, head, staff, _ := setup277Admin(t)
+	// 세션 갱신 시 프로필 미완료로 되돌아가지 않도록 DB 의 사용자도 프로필 완료로 둔다.
+	if _, err := h.Leave.svc.DB.Exec(`UPDATE users SET profile_done=1, mobile='010-0000-0000', email='t279@example.test' WHERE user_id IN (?,?)`, head.UserID, staff.UserID); err != nil {
+		t.Fatal(err)
+	}
+	staticDir, err := filepath.Abs(filepath.Join(findTemplateRoot(t), "..", "static"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Static("/static", staticDir)
+	srv := httptest.NewServer(e)
+	t.Cleanup(srv.Close)
+	cmd := exec.Command("node", "95_279_leave_minus_browser.mjs")
+	cmd.Dir = filepath.Join(findTemplateRoot(t), "..", "static", "js")
+	cmd.Env = append(os.Environ(), "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1", "BASE_URL="+srv.URL,
+		"HEAD_COOKIE="+jwtCookieUserClaims(t, head).Value, "STAFF_ID="+staff.UserID)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		s := string(out)
+		if strings.Contains(s, "Executable doesn't exist") || strings.Contains(s, "browserType.launch") || strings.Contains(s, "playwright") && strings.Contains(s, "install") {
+			t.Skip(s)
+		}
+		t.Fatalf("browser: %v\n%s", err, s)
+	}
 }

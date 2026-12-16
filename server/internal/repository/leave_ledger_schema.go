@@ -69,3 +69,21 @@ func applyLeaveAdvancesV134(db *sql.DB) {
 	_, _ = db.Exec(`INSERT OR REPLACE INTO app_settings(setting_key, setting_value, updated_at) VALUES(?,?,?)`, settingMigration134Done, now, now)
 	log.Printf("134 leave_advances: 선사용·수정 이력 테이블 생성")
 }
+
+const settingMigration135Done = "migration_135_done"
+
+// applyLeaveCorrectionAdvanceV135 95-279: leave_corrections.advance_after_min. 멱등.
+func applyLeaveCorrectionAdvanceV135(db *sql.DB) {
+	if db == nil {
+		return
+	}
+	var done string
+	_ = db.QueryRow(`SELECT setting_value FROM app_settings WHERE setting_key=?`, settingMigration135Done).Scan(&done)
+	if done != "" {
+		return
+	}
+	addNamedColumn(db, "leave_corrections", "advance_after_min",
+		`ALTER TABLE leave_corrections ADD COLUMN advance_after_min INTEGER NOT NULL DEFAULT 0`)
+	now := time.Now().Format(time.RFC3339)
+	_, _ = db.Exec(`INSERT OR REPLACE INTO app_settings(setting_key, setting_value, updated_at) VALUES(?,?,?)`, settingMigration135Done, now, now)
+}

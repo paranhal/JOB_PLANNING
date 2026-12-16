@@ -99,3 +99,71 @@ func Test95_277_PreviewMessageBranches(t *testing.T) {
 		t.Fatalf("absence preview %+v", pv)
 	}
 }
+
+// 95-279: 선사용 문서 승인 직전 재계산 — 연속 승인·신청 후 잔여가 줄어든 경우에도 승인이 막히지 않는다.
+func Test95_279_ConsecutiveAdvanceApprovalsNoError(t *testing.T) {
+	svc, head, staff := testSvc(t)
+	if err := svc.ledger().Enable(staff, "O01", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.ledger().AddOpening(staff, "2026-01-01", "2026-12-31", 480, "1"); err != nil {
+		t.Fatal(err)
+	}
+	a := approval.Actor{UserID: staff, OrgID: "O01", Role: model.RoleTech}
+	ids := []string{}
+	for _, d := range [][2]string{{"2026-08-10", "2026-08-12"}, {"2026-09-07", "2026-09-09"}} {
+		id, err := svc.Submit(a, Input{TypeKey: leavecalc.TypeAnnual, PeriodMode: "days", StartDate: d[0], EndDate: d[1], Reason: "선사용", ShortageMode: "advance"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	inbox, _ := svc.Eng.ListInbox("O01", head, "2026-08-07")
+	if len(inbox) < 2 {
+		t.Fatalf("inbox %d", len(inbox))
+	}
+	for _, it := range inbox {
+		if err := svc.Eng.Approve(approval.Actor{UserID: head, OrgID: "O01", Role: model.RoleOrgAdmin}, it.RequestID, "", ""); err != nil {
+			t.Fatalf("연속 승인 실패: %v", err)
+		}
+	}
+	b, _ := svc.ledger().Balance(staff, "2026-09-10")
+	if b.AvailableMinutes != (1-6)*480 {
+		t.Fatalf("remain %d", b.AvailableMinutes)
+	}
+}
+
+func Test95_279_ApproveAfterBalanceDropped(t *testing.T) {
+	svc, head, staff := testSvc(t)
+	if err := svc.ledger().Enable(staff, "O01", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.ledger().AddOpening(staff, "2026-01-01", "2026-12-31", 2*480, "1"); err != nil {
+		t.Fatal(err)
+	}
+	a := approval.Actor{UserID: staff, OrgID: "O01", Role: model.RoleTech}
+	id, err := svc.Submit(a, Input{TypeKey: leavecalc.TypeAnnual, PeriodMode: "days", StartDate: "2026-08-10", EndDate: "2026-08-12", Reason: "선사용", ShortageMode: "advance"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := svc.Get(id)
+	if got.DeductMinutes != 2*480 || got.AdvanceMinutes != 480 {
+		t.Fatalf("plan %+v", got)
+	}
+	// 상신 뒤 관리자가 잔여를 모두 차감 → 승인 시 재계산되어 전부 선사용
+	if err := svc.ledger().Adjust(staff, "admin", "정정", "", -2*480, ""); err != nil {
+		t.Fatal(err)
+	}
+	inbox, _ := svc.Eng.ListInbox("O01", head, "2026-08-07")
+	if err := svc.Eng.Approve(approval.Actor{UserID: head, OrgID: "O01", Role: model.RoleOrgAdmin}, inbox[0].RequestID, "", ""); err != nil {
+		t.Fatalf("승인 실패: %v", err)
+	}
+	got, _ = svc.Get(id)
+	if got.DeductMinutes != 0 || got.AdvanceMinutes != 3*480 {
+		t.Fatalf("재계산 %+v", got)
+	}
+	b, _ := svc.ledger().Balance(staff, "2026-08-13")
+	if b.AvailableMinutes != -3*480 {
+		t.Fatalf("remain %d", b.AvailableMinutes)
+	}
+}

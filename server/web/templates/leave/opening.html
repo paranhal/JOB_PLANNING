@@ -8,7 +8,7 @@
       <a href="/admin/leaves" class="btn btn-secondary">휴가 관리</a>
     </div>
   </div>
-  <p class="text-ui text-ink-muted">{{.Year}}년 연차를 처음 등록하는 화면입니다. 직원별로 <strong>올해 부여</strong>와 <strong>이미 사용</strong>한 일수를 입력하면 남은 연차가 자동 계산됩니다. 비워 둔 직원은 저장하지 않으며, 이미 등록된 직원은 수정하지 않습니다(조정은 휴가 관리에서). 0.5일 단위로 입력합니다.</p>
+  <p class="text-ui text-ink-muted">{{.Year}}년 연차를 처음 등록하는 화면입니다. 직원별로 <strong>올해 부여</strong>와 <strong>이미 사용</strong>한 일수를 입력하면 남은 연차가 자동 계산됩니다. 비워 둔 직원은 저장하지 않으며, 이미 등록된 직원은 수정하지 않습니다(조정은 휴가 관리에서). 0.5일 단위로 입력합니다. <strong>이미 사용이 올해 부여보다 크면</strong> 넘는 만큼은 마이너스(선사용)로 기록되어 남은 연차가 붉은색 음수로 표시되고, 이후 부여가 생기면 자동 정산됩니다.</p>
   {{if .OK}}<div class="flash-success rounded-control" data-opening-ok>{{.OK}}</div>{{end}}
   {{if .Error}}<div id="form-error" class="flash-danger rounded-control" data-form-error>{{.Error}}</div>{{end}}
   <p class="text-ui" data-opening-todo>연차 미등록 <strong>{{.Todo}}</strong>명</p>
@@ -34,7 +34,7 @@
             <td class="p-2"><input class="input w-32 min-w-0" type="date" name="hire-{{.UserID}}" value="{{.HireDate}}" aria-label="입사일"></td>
             <td class="p-2"><input class="input w-20 min-w-0" type="number" step="0.5" min="0" name="grant-{{.UserID}}" x-model="g" aria-label="올해 부여"></td>
             <td class="p-2"><input class="input w-20 min-w-0" type="number" step="0.5" min="0" name="used-{{.UserID}}" x-model="u" aria-label="이미 사용"></td>
-            <td class="p-2 font-bold" :class="(g !== '' && (parseFloat(u||0) > parseFloat(g))) ? 'text-danger' : ''" x-text="g === '' ? '—' : (parseFloat(g) - parseFloat(u||0)) + '일'" data-opening-remain>—</td>
+            <td class="p-2 font-bold" :class="(g !== '' && (parseFloat(u||0) > parseFloat(g))) ? 'text-danger' : ''" x-text="g === '' ? '—' : (parseFloat(g) - parseFloat(u||0)) + '일' + ((parseFloat(g) - parseFloat(u||0)) < 0 ? '(선사용)' : '')" data-opening-remain>—</td>
             {{end}}
           </tr>
           {{else}}

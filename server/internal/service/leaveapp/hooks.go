@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"customer-support/internal/service/approval"
+	"customer-support/internal/service/leavecalc"
 )
 
 func (s *Service) Snapshot(tx *sql.Tx, docType, docID string) (string, string, error) {
@@ -70,14 +71,34 @@ func (s *Service) AfterApproved(tx *sql.Tx, req approval.Request) error {
 	if asOf == "" {
 		asOf = s.now().Format("2006-01-02")
 	}
-	if err := s.ledger().ConsumeApproved(tx, leave.UserID, leave.LeaveReqID, asOf, leave.DeductMinutes); err != nil {
+	// 95-279: 선사용 문서는 신청 때의 계획이 아니라 승인 직전의 잔여로 다시 나눈다.
+	// 같은 직원의 선사용 문서가 연달아 승인돼도 차감은 남은 만큼만, 나머지는 선사용으로 기록해 승인이 막히지 않는다.
+	deductMin, advMin := leave.DeductMinutes, leave.AdvanceMinutes
+	if leave.ShortageMode == leavecalc.ShortageAdvance && (leave.DeductMinutes > 0 || leave.AdvanceMinutes > 0) {
+		need := leave.DeductMinutes + leave.AdvanceMinutes
+		bal, err := s.ledger().BalanceOn(tx, leave.UserID, asOf)
+		if err != nil {
+			return err
+		}
+		avail := bal.AvailableMinutes
+		if avail < 0 {
+			avail = 0
+		}
+		deductMin, advMin = leavecalc.SplitNeed(need, avail)
+		if deductMin != leave.DeductMinutes || advMin != leave.AdvanceMinutes {
+			if _, err := tx.Exec(`UPDATE leave_requests SET deduct_minutes=?, advance_minutes=? WHERE leave_req_id=?`, deductMin, advMin, leave.LeaveReqID); err != nil {
+				return err
+			}
+		}
+	}
+	if err := s.ledger().ConsumeApproved(tx, leave.UserID, leave.LeaveReqID, asOf, deductMin); err != nil {
 		return err
 	}
 	if err := s.ledger().ConvertAbsence(tx, leave.UserID, leave.LeaveReqID, leave.AbsenceMinutes, "연차 부족분 결근"); err != nil {
 		return err
 	}
-	if leave.AdvanceMinutes > 0 { // 95-277: 마이너스(선사용) 기록
-		if err := s.ledger().RecordAdvance(tx, leave.UserID, leave.LeaveReqID, "leave", "연차 선사용", leave.AdvanceMinutes, leave.UserID); err != nil {
+	if advMin > 0 { // 95-277: 마이너스(선사용) 기록
+		if err := s.ledger().RecordAdvance(tx, leave.UserID, leave.LeaveReqID, "leave", "연차 선사용", advMin, leave.UserID); err != nil {
 			return err
 		}
 	}

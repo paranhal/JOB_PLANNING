@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -289,13 +290,17 @@ func (h *LeaveHandler) Correct(c echo.Context) error {
 	}
 	res, err := h.ledger().CorrectYear(userID, org, currentUserID(c), c.FormValue("reason"), g, u)
 	if err != nil {
-		return back("err", err.Error())
+		return back("err", leaveErrKorean(err))
 	}
 	if !res.Changed {
 		return back("ok", "변경된 내용이 없어 저장하지 않았습니다.")
 	}
 	accessLog(c, auditlog.Record{Action: auditlog.ActionUpdate, Result: auditlog.ResultOK, TargetTable: "leave_grants", SubjectName: userID, Detail: "연차 부여·사용 일수 수정"})
-	return back("ok", "수정했습니다. 수정 후 잔여 "+leavecalc.FormatDays(res.RemainAfter))
+	msg := "수정했습니다. 수정 후 잔여 " + leavecalc.FormatDays(res.RemainAfter)
+	if res.AdvanceAfter > 0 {
+		msg += " (선사용 " + leavecalc.FormatDays(res.AdvanceAfter) + " 포함)"
+	}
+	return back("ok", msg)
 }
 
 func parseLeaveDaysZero(s, label string) (int, error) {
@@ -309,4 +314,21 @@ func parseLeaveDaysZero(s, label string) (int, error) {
 		return 0, fmt.Errorf("0.5일 단위로 입력하세요")
 	}
 	return int(math.Round(m)), nil
+}
+
+// leaveErrKorean 화면에 내보내는 오류는 항상 한글이다. 내부 영문 오류는 일반 문구로 바꾼다.
+func leaveErrKorean(err error) string {
+	if err == nil {
+		return ""
+	}
+	if errors.Is(err, leavecalc.ErrInsufficientBalance) {
+		return "연차 잔여가 부족해 반영하지 못했습니다. 사용 일수를 다시 확인하세요."
+	}
+	msg := err.Error()
+	for _, r := range msg {
+		if r >= 0xAC00 && r <= 0xD7A3 {
+			return msg // 한글 문구는 그대로
+		}
+	}
+	return "처리하지 못했습니다. 입력값을 확인한 뒤 다시 시도하세요."
 }

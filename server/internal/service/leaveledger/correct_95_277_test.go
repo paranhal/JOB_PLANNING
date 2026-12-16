@@ -84,7 +84,6 @@ func Test95_277_CorrectRejections(t *testing.T) {
 		{"사유 없음", "  ", 20 * 480, 4 * 480, "사유"},
 		{"승인 휴가보다 작게", "x", 15 * 480, 0, "최소"},
 		{"0.5일 단위 아님", "x", 15*480 + 100, 4 * 480, "0.5일"},
-		{"사용이 부여보다 큼", "x", 3 * 480, 5 * 480, "부여 일수보다"},
 	}
 	for _, c := range cases {
 		_, err := s.CorrectYear(uid, "O01", "admin", c.reason, c.g, c.u)

@@ -55,7 +55,7 @@
     <h3 class="text-ui font-bold text-ink p-3">부여·사용 일수 수정 이력</h3>
     <table class="w-full text-ui min-w-[24rem]">
       <thead class="text-ink-muted text-left"><tr><th class="p-3">일시</th><th class="p-3">부여</th><th class="p-3">사용</th><th class="p-3">사유</th></tr></thead>
-      <tbody>{{range .Corrs}}<tr class="border-t border-line"><td class="p-3">{{.At}}</td><td class="p-3">{{.GrantBefore}} → {{.GrantAfter}}</td><td class="p-3">{{.UsedBefore}} → {{.UsedAfter}}</td><td class="p-3">{{.Reason}}</td></tr>{{end}}</tbody>
+      <tbody>{{range .Corrs}}<tr class="border-t border-line"><td class="p-3">{{.At}}</td><td class="p-3">{{.GrantBefore}} → {{.GrantAfter}}</td><td class="p-3">{{.UsedBefore}} → {{.UsedAfter}}{{if .AdvanceLabel}} <span class="text-danger text-ui-sm">({{.AdvanceLabel}})</span>{{end}}</td><td class="p-3">{{.Reason}}</td></tr>{{end}}</tbody>
     </table>
   </div>
   {{end}}
