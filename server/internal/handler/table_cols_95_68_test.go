@@ -81,8 +81,8 @@ var tableColsSkipFiles = []string{
 
 func Test95_68_Survey94Templates(t *testing.T) {
 	got := tableColsTemplateFiles(t)
-	if len(got) != 107 { // 101 + 95-202 as/unlinked_fragment.html + 95-233 leave/opening.html + 95-235 문서함·백필 + 95-236 sales/show.html
-		t.Fatalf("표/grid 템플릿 %d개 want 107: %v", len(got), got)
+	if len(got) != 108 { // 95-282 as/closed_unassigned.html + 101 + 95-202 as/unlinked_fragment.html + 95-233 leave/opening.html + 95-235 문서함·백필 + 95-236 sales/show.html
+		t.Fatalf("표/grid 템플릿 %d개 want 108: %v", len(got), got)
 	}
 	set := map[string]bool{}
 	for _, f := range got {

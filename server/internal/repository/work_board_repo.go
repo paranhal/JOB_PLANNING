@@ -851,7 +851,7 @@ func (r *WorkBoardRepo) CollectUnassigned(orgID string) ([]model.WorkListItem, e
 	orgID = orgIDOrAll(orgID)
 	var out []model.WorkListItem
 	asWhere, asArgs := applyOrgWhere(
-		`ar.status IN ('received','assigned','in_progress','transfer')
+		`ar.status IN (`+model.ASUnassignedStatusSQL()+`)
 		 AND COALESCE(ar.assigned_to,'') = '' AND COALESCE(ar.assigned_user_id,'') = ''`,
 		"ar", orgID, nil)
 	asItems, err := r.queryAS(asWhere, "", nil, asArgs)

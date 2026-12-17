@@ -417,3 +417,29 @@ func NewTransferFollowupReceipt(src *ASReceipt, extra string, now time.Time) *AS
 func DefaultTransferFollowupDate(now time.Time) string {
 	return now.AddDate(0, 0, 7).Format("2006-01-02")
 }
+
+// ASUnassignedStatuses 95-282: 담당자가 비어 있을 때 「미배정」으로 보는 접수 상태.
+// 일일 업무 등록 팔레트·미계획 업무함·대시보드 건수가 모두 이 한 기준을 쓴다(완료·종료·취소는 미배정이 아니다).
+var ASUnassignedStatuses = []string{"received", "assigned", "in_progress", "transfer"}
+
+// IsASUnassignedStatus 미배정 판정에 들어가는 접수 상태인가.
+func IsASUnassignedStatus(status string) bool {
+	for _, s := range ASUnassignedStatuses {
+		if s == status {
+			return true
+		}
+	}
+	return false
+}
+
+// ASUnassignedStatusSQL SQL IN (...) 안에 넣을 상태 목록(상수만 쓰므로 인젝션 위험 없음).
+func ASUnassignedStatusSQL() string {
+	q := make([]string, len(ASUnassignedStatuses))
+	for i, s := range ASUnassignedStatuses {
+		q[i] = "'" + s + "'"
+	}
+	return strings.Join(q, ",")
+}
+
+// IsASDoneStatus 접수가 끝난(완료·종료) 상태인가. 취소는 포함하지 않는다.
+func IsASDoneStatus(status string) bool { return status == "completed" || status == "closed" }

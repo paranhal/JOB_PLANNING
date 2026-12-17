@@ -1132,8 +1132,9 @@ func (h *WorkboardHandler) registerPalette(orgID string, showAll bool) (as, mnt,
 				Dimmed:       closed,
 				Status:       it.Status,
 			}
+			// 95-282: AS 미배정 카드는 CollectUnassigned 한 곳에서만 만든다(이 경로는 담당자 있는 카드만).
+			// palette=all 이어도 완료·종료·취소 건이 담당자 없이 미배정 카드로 남지 않는다.
 			if card.Unassigned {
-				unassigned = append(unassigned, card)
 				continue
 			}
 			as = append(as, card)
@@ -1195,9 +1196,20 @@ func (h *WorkboardHandler) registerPalette(orgID string, showAll bool) (as, mnt,
 		if e != nil {
 			return nil, nil, nil, nil, nil, e
 		}
+		seen := map[string]bool{}
 		for _, it := range items {
+			kind := paletteKindFromPrefix(it.Prefix, it.Href)
+			// 95-282: (kind, ref_id) 중복 제거 + 이미 일정에 올린 원본(usedSource)은 제외 — AS·정기점검·작업 모두 같은 규칙.
+			dupKey := kind + ":" + it.RefID
+			if seen[dupKey] {
+				continue
+			}
+			seen[dupKey] = true
+			if !showAll && usedSource[paletteSourceKey(kind)+":"+it.RefID] {
+				continue
+			}
 			unassigned = append(unassigned, model.WBCard{
-				Kind:         paletteKindFromPrefix(it.Prefix, it.Href),
+				Kind:         kind,
 				RefID:        it.RefID,
 				Category:     model.WBCategory(it.Prefix),
 				Title:        it.Title,
@@ -1212,6 +1224,18 @@ func (h *WorkboardHandler) registerPalette(orgID string, showAll bool) (as, mnt,
 		}
 	}
 	return as, mnt, admin, sales, unassigned, nil
+}
+
+// paletteSourceKey 팔레트 카드 종류 → work_tasks.source_type(이미 일정에 올렸는지 usedSource 와 맞출 때).
+func paletteSourceKey(kind string) string {
+	switch kind {
+	case "wi":
+		return model.WBSourceASWork
+	case "task":
+		return "task"
+	default:
+		return kind
+	}
 }
 
 func paletteTaskCard(t model.WorkTask, dimmed bool) model.WBCard {

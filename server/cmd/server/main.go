@@ -410,6 +410,7 @@ func main() {
 	as := g.Group("/as")
 	as.GET("", h.AS.List)
 	as.GET("/kanban", h.AS.Kanban)
+	as.GET("/closed-unassigned", h.AS.ClosedUnassigned)
 	as.GET("/unlinked/counts", h.AS.UnlinkedCounts)
 	as.GET("/unlinked/as", h.AS.UnlinkedAS)
 	as.GET("/unlinked/mnt", h.AS.UnlinkedMnt)

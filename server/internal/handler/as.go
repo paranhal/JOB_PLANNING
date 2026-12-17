@@ -959,6 +959,11 @@ func (h *ASHandler) Create(c echo.Context) error {
 				return h.renderNewValidation(c, base, rows, errAssigneeRequired, i)
 			}
 		}
+	} else {
+		// 95-282: 기술 역할이 담당자를 비운 채 저장하면 본인을 기본 담당자로 둔다(조직관리자·지원은 위에서 선택 필수).
+		for _, as := range rows {
+			h.defaultAssigneeToSelf(c, as, currentOrg(c))
+		}
 	}
 	submitTok := strings.TrimSpace(c.FormValue("submit_token"))
 	if ids, ok := lookupASSubmitToken(submitTok); ok {
@@ -991,6 +996,7 @@ func (h *ASHandler) Create(c echo.Context) error {
 			log.Printf("AS 접수 등록 실패: %v", err)
 			return c.Redirect(http.StatusSeeOther, "/as/new?err="+receiptCreateErrQuery(err))
 		}
+		logUnassignedCreated(c, unassignedPathReceipt, as) // 95-282
 		if strings.TrimSpace(c.FormValue("assignee_multi")) == "1" {
 			if sel, err := ParseSelection(c, h.pickerDeps(), PickerSpec{AllowGroups: true, AllowExternal: true}); err == nil && !sel.Empty() {
 				_ = repository.SaveAssignees(h.db, repository.AssigneeTargetASReceipt, as.ASID, sel.People, sel.GroupID())
@@ -1919,9 +1925,11 @@ func (h *ASHandler) Update(c echo.Context) error {
 			if formResult == model.ResultTransfer && transferDetail == model.TransferDetailFollowup {
 				child := model.NewTransferFollowupReceipt(as, followupNote, time.Now())
 				child.ReceivedBy = ctxString(c, "user_name")
+				h.defaultAssigneeToSelf(c, child, as.OrgID) // 95-282: 원본이 미배정이면 저장 사용자
 				if err := h.repo.Create(child); err != nil {
 					return err
 				}
+				logUnassignedCreated(c, unassignedPathFollowup, child)
 				followupChild = child
 				if h.notices != nil {
 					h.notices.Record(c, model.AssignNoticeSourceAS, child.ASID, child.AssignedTo, child.AssignedUserID, "", "")
@@ -1939,6 +1947,9 @@ func (h *ASHandler) Update(c echo.Context) error {
 	} else if model.IsASWorkflowStatus(as.Status) {
 		as.Status = model.DeriveASWorkflowStatus(as.AssignedTo, as.AssignedUserID, as.ScheduleConfirmed)
 	}
+
+	// 95-282: 접수가 완료·종료가 되는 저장인데 담당자가 비어 있으면 조치 작업자(없으면 저장 사용자)로 채운다.
+	h.fillAssigneeOnClose(c, as, c.FormValue("worker"))
 
 	timeSpent := 0
 	if canProcessAS(c) {
@@ -2719,10 +2730,12 @@ func (h *ASHandler) Reopen(c echo.Context) error {
 	}
 	as.VisitScheduledDate = normalizeVisitDate(c.FormValue("visit_scheduled_date"))
 	as.ScheduleConfirmed = model.SyncScheduleConfirmed(as.VisitScheduledDate)
+	h.defaultAssigneeToSelf(c, as, src.OrgID) // 95-282: 원본이 미배정이면 저장 사용자
 
 	if err := h.repo.Create(as); err != nil {
 		return err
 	}
+	logUnassignedCreated(c, unassignedPathReopen, as)
 	h.rebuildDictKeywordLinks(as.ASID)
 	// 원 접수에도 재접수 사실을 이력으로 남긴다.
 	h.appendReopenProcess(src, as, reason, c)

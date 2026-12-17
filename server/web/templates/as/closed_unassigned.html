@@ -1,0 +1,37 @@
+{{define "title"}}담당자 빈 완료 AS · {{appName}}{{end}}
+
+{{define "content"}}
+<div class="space-y-4 min-w-0 overflow-x-hidden">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-ui-xl font-extrabold text-ink">담당자 빈 완료 AS</h2>
+      <p class="text-ui-sm text-ink-muted mt-1">완료·종료·취소인데 담당자가 비어 있는 접수입니다. 이 화면은 읽기 전용이며 데이터를 고치지 않습니다. 제안 담당자는 마지막 조치 작업자, 없으면 접수자입니다.</p>
+    </div>
+    <a href="/as/closed-unassigned?format=xlsx" class="btn btn-secondary shrink-0" data-closed-xlsx>엑셀 내려받기</a>
+  </div>
+  <div class="card min-w-0 overflow-x-auto">
+    <table class="th-keep w-full text-ui min-w-[44rem]" data-closed-unassigned>
+      <thead class="text-ink-muted">
+        <tr>
+          <th class="p-3 text-left font-semibold">접수번호</th><th class="p-3 text-left font-semibold">고객/기관</th><th class="p-3 text-left font-semibold">상태</th>
+          <th class="p-3 text-left font-semibold">완료일시</th><th class="p-3 text-left font-semibold">접수자</th><th class="p-3 text-left font-semibold">제안 담당자</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Rows}}
+        <tr class="border-t border-line" data-as="{{.ASID}}">
+          <td class="p-3 text-left"><a class="text-primary underline" data-link="text" href="/as/{{.ASID}}">{{.ASNumber}}</a></td>
+          <td class="p-3 text-left">{{.OrgName}}</td>
+          <td class="p-3 text-left">{{.Status}}</td>
+          <td class="p-3 text-left">{{if .CompletedAt}}{{.CompletedAt}}{{else}}—{{end}}</td>
+          <td class="p-3 text-left">{{if .ReceivedBy}}{{.ReceivedBy}}{{else}}—{{end}}</td>
+          <td class="p-3 text-left" data-suggested>{{if .Suggested}}{{.Suggested}}{{else}}—{{end}}</td>
+        </tr>
+        {{else}}
+        <tr><td class="p-3 text-left text-ink-muted" colspan="6">해당 건이 없습니다.</td></tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}
