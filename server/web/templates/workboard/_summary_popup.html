@@ -1,0 +1,53 @@
+{{define "summary_pop"}}
+{{/* 95-283: 요약 건수 목록 팝업(1단계). 구조·클래스는 stats/company_weekly.html KPI 팝업을 따른다. */}}
+<div class="hidden fixed inset-0 z-50 items-start justify-center p-4 overflow-y-auto bg-ink/50" data-summary-pop="{{.Key}}"
+     role="dialog" aria-modal="true" aria-labelledby="sp-title-{{.ID}}">
+  <div class="bg-surface rounded-card w-full max-w-3xl my-8 shadow-xl border border-line" data-summary-pop-body>
+    <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-line">
+      <h3 id="sp-title-{{.ID}}" class="text-lg font-bold text-ink">{{.Title}} <span class="text-ink-muted font-normal">{{len .Items}}건</span></h3>
+      <button type="button" class="btn btn-secondary btn-sm" data-summary-close>닫기</button>
+    </div>
+    <div class="p-5">
+      <p class="text-ui-xs text-ink-muted mb-3">업무를 누르면 상세가 팝업으로 열립니다. 읽기 전용입니다.</p>
+      <div class="overflow-x-auto" data-summary-scroll>
+        <table class="th-keep w-full text-ui min-w-[34rem]" data-summary-table data-table-cols-skip>
+          <thead class="text-ink-muted">
+            <tr>
+              <th class="px-3 py-2 text-left font-semibold">날짜</th><th class="px-3 py-2 text-left font-semibold">업무</th>
+              <th class="px-3 py-2 text-left font-semibold">담당</th><th class="px-3 py-2 text-left font-semibold">상태</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Items}}
+            <tr class="border-t border-line" data-summary-row data-summary-kind="{{.Kind}}">
+              <td class="px-3 py-2 text-left whitespace-nowrap">{{if .Date}}{{.Date}}{{else}}—{{end}}</td>
+              <td class="px-3 py-2 text-left">{{if .Href}}<a class="text-primary hover:text-primary-hover" href="{{.Href}}" data-link="text" data-summary-link{{if .EmbedHref}} data-embed="{{.EmbedHref}}"{{end}} data-title="{{.Title}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</td>
+              <td class="px-3 py-2 text-left{{if .Reassign}} text-warning{{end}}">{{if .Assignee}}{{.Assignee}}{{else}}—{{end}}</td>
+              <td class="px-3 py-2 text-left whitespace-nowrap">{{.Status}}{{if gt .DelayDays 0}} <span class="badge badge-danger">지연 {{.DelayDays}}일</span>{{end}}</td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{define "summary_detail"}}
+{{/* 2단계: 업무 상세 iframe 팝업. z-index 가 목록 팝업보다 한 단계 위다. */}}
+<div class="hidden fixed inset-0 z-[60] items-start justify-center p-4 overflow-y-auto bg-ink/60" data-summary-detail
+     role="dialog" aria-modal="true" aria-labelledby="sp-detail-title">
+  <div class="bg-surface rounded-card w-full max-w-5xl my-4 shadow-xl border border-line flex flex-col h-[calc(100vh-2rem)]">
+    <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-b border-line">
+      <h3 id="sp-detail-title" class="text-ui font-bold text-ink truncate min-w-0" data-summary-detail-title>업무 상세</h3>
+      <div class="flex items-center gap-2 shrink-0">
+        <a class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener" data-summary-fullopen>전체 화면으로 열기</a>
+        <button type="button" class="btn btn-secondary btn-sm" data-summary-detail-close>닫기</button>
+      </div>
+    </div>
+    <p class="px-5 py-2 text-ui-sm text-ink-muted" data-summary-loading>불러오는 중입니다…</p>
+    <iframe class="w-full flex-1 min-h-0 border-0 hidden" title="업무 상세" data-summary-frame></iframe>
+  </div>
+</div>
+{{end}}

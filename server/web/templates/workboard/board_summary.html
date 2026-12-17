@@ -6,17 +6,18 @@
     {{range .BoardSummary.Cards}}
     {{$card := .}}
     <section class="rounded-[12px] border border-line bg-surface p-4" data-summary-card="{{$card.Key}}">
-      <h2 class="text-ui font-extrabold text-ink">{{$card.Title}}</h2>
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-ui font-extrabold text-ink">{{$card.Title}}</h2>
+        {{with $card.AllItems}}<button type="button" class="text-ui-sm text-primary hover:text-primary-hover" data-summary-open="{{$card.Key}}" data-summary-all>전체 {{len .}}건</button>{{end}}
+      </div>
       <ul class="mt-3 space-y-2">
         {{range $card.Rows}}
         <li class="flex items-center justify-between gap-2 text-ui-sm">
           <span class="text-ink-muted">{{.Label}}</span>
-          {{if $.BoardSummary.Period}}
-          <span class="tabular-nums font-semibold text-ink">{{.N}}</span>
-          {{else if $card.IsToday}}
-          <span class="tabular-nums font-semibold text-ink">{{.Done}}/{{.Total}}</span>
+          {{if gt (len .Items) 0}}
+          <button type="button" class="tabular-nums font-semibold text-primary hover:text-primary-hover" data-summary-open="{{$card.Key}}-{{.Key}}" aria-haspopup="dialog">{{if and (not $.BoardSummary.Period) $card.IsToday}}{{.Done}}/{{.Total}}{{else}}{{.N}}{{end}}</button>
           {{else}}
-          <span class="tabular-nums font-semibold text-ink">{{.N}}</span>
+          <span class="tabular-nums font-semibold text-ink-muted">{{if and (not $.BoardSummary.Period) $card.IsToday}}{{.Done}}/{{.Total}}{{else}}{{.N}}{{end}}</span>
           {{end}}
         </li>
         {{end}}
@@ -25,5 +26,11 @@
     {{end}}
   </div>
 </div>
+{{range .BoardSummary.Cards}}{{$card := .}}
+{{with .AllItems}}{{template "summary_pop" (summaryPop (print $card.Key) (print $card.Title " 전체") .)}}{{end}}
+{{range .Rows}}{{if .Items}}{{template "summary_pop" (summaryPop (print $card.Key "-" .Key) (print $card.Title " · " .Label) .Items)}}{{end}}{{end}}
+{{end}}
+{{template "summary_detail"}}
+<script src="/static/js/summary_popup.js?v={{.AssetQuery}}"></script>
 {{template "board_shell_close" .}}
 {{end}}

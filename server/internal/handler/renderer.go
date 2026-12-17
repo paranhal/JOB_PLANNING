@@ -20,8 +20,8 @@ import (
 	"customer-support/internal/appclock"
 	"customer-support/internal/config"
 	"customer-support/internal/model"
-	"customer-support/internal/service/leavecalc"
 	"customer-support/internal/repository"
+	"customer-support/internal/service/leavecalc"
 )
 
 type TemplateRenderer struct {
@@ -435,7 +435,7 @@ func RenderPartial(c echo.Context, name string, data interface{}) error {
 func funcMap() template.FuncMap {
 	return template.FuncMap{
 		"searchHL": searchHighlight,
-		"add": func(a, b int) int { return a + b },
+		"add":      func(a, b int) int { return a + b },
 		"boardQ": func(base interface{}, key, val string) string {
 			s := ""
 			switch t := base.(type) {
@@ -654,6 +654,7 @@ func funcMap() template.FuncMap {
 		"coopStatusLabel": model.CoopStatusLabel,
 		"workAssignKey":   workAssignKey,
 		"workEmbedHref":   workEmbedHref,
+		"summaryPop":      summaryPop,
 		"noticeEmbed": func(n model.AssignNotice) string {
 			id := strings.TrimSpace(n.SourceID)
 			switch n.SourceType {
