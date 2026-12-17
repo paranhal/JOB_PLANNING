@@ -39,11 +39,7 @@ func orgListHomeID(c echo.Context) string {
 	if currentRole(c) != model.RoleOrgAdmin {
 		return ""
 	}
-	id := strings.TrimSpace(ctxString(c, "org_id"))
-	if id == "" {
-		return model.OrgIDLibrary
-	}
-	return id
+	return strings.TrimSpace(ctxString(c, "org_id")) // 95-284 §4.3: 빈 값을 도서관으로 바꾸지 않는다
 }
 
 func canSwitchOrg(c echo.Context) bool {
@@ -118,7 +114,7 @@ func currentOrg(c echo.Context) string {
 		if sim := strings.TrimSpace(ctxString(c, "sim_org_id")); sim != "" {
 			return sim
 		}
-		return model.OrgIDLibrary
+		return "" // 95-284 §4.3
 	}
 	if canSwitchOrg(c) {
 		if q := strings.TrimSpace(c.QueryParam("view_org_id")); q != "" {
@@ -135,11 +131,7 @@ func currentOrg(c echo.Context) string {
 	if loginRole(c) == model.RoleVisionAdmin || loginRole(c) == model.RoleCLevel {
 		return repository.OrgAll
 	}
-	org := strings.TrimSpace(ctxString(c, "org_id"))
-	if org == "" {
-		return model.OrgIDLibrary
-	}
-	return org
+	return strings.TrimSpace(ctxString(c, "org_id")) // 빈 값은 빈 값 그대로(조회는 거부, 저장은 오류)
 }
 
 func orgViewLabel(c echo.Context, orgs []model.Org) string {

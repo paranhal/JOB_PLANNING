@@ -47,7 +47,7 @@ func jwtCookieUserClaims(t *testing.T, u *model.User) *http.Cookie {
 		"username":    u.Username,
 		"role":        u.Role,
 		"name":        u.FullName,
-		"org_id":      strings.TrimSpace(u.OrgID),
+		"org_id":      fixtureOrg(strings.TrimSpace(u.OrgID)),
 		"is_readonly": u.IsReadOnly,
 		"is_test":     u.IsTest,
 		"exp":         time.Now().Add(time.Hour).Unix(),

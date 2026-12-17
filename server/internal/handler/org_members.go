@@ -46,7 +46,7 @@ func (h *AuthHandler) adminVisibleUser(c echo.Context, u *model.User) bool {
 	}
 	userOrg := strings.TrimSpace(u.OrgID)
 	if userOrg == "" {
-		return home == model.OrgIDLibrary
+		return false // 95-284 §4.3
 	}
 	return userOrg == home
 }

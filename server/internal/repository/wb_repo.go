@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
-	"os"
 	"strings"
 	"time"
 
@@ -1079,11 +1078,8 @@ func (r *WBRepo) prepareNewTask(t *model.WorkTask) error {
 	}
 	orgID, err := RequireInsertOrg(t.OrgID)
 	if err != nil {
-		if strings.TrimSpace(os.Getenv("APP_ENV")) == "production" {
-			log.Printf("CreateTask org_id 없음 title=%s source=%s/%s — 기본값 O01 금지", t.Title, t.SourceType, t.SourceID)
-			return fmt.Errorf("업무 조직이 없습니다")
-		}
-		t.OrgID = model.OrgIDLibrary
+		log.Printf("CreateTask org_id 없음 title=%s source=%s/%s — 기본값 O01 금지(95-284 §4.3)", t.Title, t.SourceType, t.SourceID)
+		return fmt.Errorf("업무 조직이 없습니다")
 	} else {
 		t.OrgID = orgID
 	}

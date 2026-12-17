@@ -363,6 +363,7 @@ func TestMnt95_45MigrationIdempotentAndOrg(t *testing.T) {
 	if len(tgs) == 0 || strings.TrimSpace(tgs[0].OrgID) == "" {
 		t.Fatalf("target org_id %+v", tgs)
 	}
+	withoutTestInsertOrg(t)
 	if _, err := repo.EnsureYearPlan("", 2026); err == nil {
 		t.Fatal("빈 org_id 계획 허용")
 	}

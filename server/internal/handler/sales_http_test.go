@@ -373,8 +373,8 @@ func httptestPostAs(t *testing.T, e *echo.Echo, path string, form url.Values, ro
 
 func TestSalesHTTP_ActivityAppearsOnRegisterAndEmptySalesColumn(t *testing.T) {
 	e, db := newSalesServerDB(t)
-	if _, err := db.Exec(`INSERT INTO users (user_id, username, password_hash, full_name, role, is_active)
-		VALUES ('u-sales1','hyeyoung','x','최혜영','sales',1), ('u-sales2','tae','x','태자운','sales',1)`); err != nil {
+	if _, err := db.Exec(`INSERT INTO users (user_id, username, password_hash, full_name, role, is_active, org_id)
+		VALUES ('u-sales1','hyeyoung','x','최혜영','sales',1,'O01'), ('u-sales2','tae','x','태자운','sales',1,'O01')`); err != nil {
 		t.Fatal(err)
 	}
 

@@ -37,7 +37,7 @@ func jwtCookieReadOnly(t *testing.T, role string) *http.Cookie {
 	secret := []byte("cs-system-jwt-secret-2026")
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"user_id": role + "-ro-id", "username": role + "-ro", "role": role,
-		"name": role, "is_readonly": true, "exp": time.Now().Add(time.Hour).Unix(),
+		"name": role, "org_id": "O01", "is_readonly": true, "exp": time.Now().Add(time.Hour).Unix(),
 	})
 	s, err := token.SignedString(secret)
 	if err != nil {

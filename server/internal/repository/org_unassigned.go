@@ -36,23 +36,8 @@ func ListEmptyOrgRows(db *sql.DB) ([]OrgEmptyCount, error) {
 	return out, nil
 }
 
-func AssignEmptyOrgToO01(db *sql.DB) error {
-	if db == nil {
-		return fmt.Errorf("db")
-	}
-	for _, t := range orgRootTables {
-		if !tableHasColumn(db, t, "org_id") {
-			continue
-		}
-		if _, err := db.Exec(`UPDATE ` + t + ` SET org_id='O01' WHERE org_id IS NULL OR TRIM(org_id)=''`); err != nil {
-			return err
-		}
-	}
-	if tableHasColumn(db, "users", "org_id") {
-		if _, err := db.Exec(`UPDATE users SET org_id='O01'
-			WHERE role <> 'vision_admin' AND (org_id IS NULL OR TRIM(org_id)='')`); err != nil {
-			return err
-		}
-	}
-	return nil
-}
+// ErrOrgDefaultRetired 95-284 §4.3: 빈 소속을 한꺼번에 O01 로 지정하던 기능은 폐지됐다.
+var ErrOrgDefaultRetired = fmt.Errorf("빈 소속을 도서관으로 일괄 지정하는 기능은 폐지됐습니다. 선택 대기 목록에서 건별로 정하세요")
+
+// AssignEmptyOrgToO01 폐지됨(95-284). 호출해도 아무것도 바꾸지 않고 오류만 돌려준다.
+func AssignEmptyOrgToO01(db *sql.DB) error { return ErrOrgDefaultRetired }

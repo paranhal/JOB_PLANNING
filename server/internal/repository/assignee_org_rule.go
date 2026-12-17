@@ -12,7 +12,7 @@ import (
 
 // assigneeLibraryEmptyOrgAllowed 95-189 의 도서관 「조직 빈 사용자 허용」 예외(ListAssignable 과 같은 규칙).
 // 데이터 정리(운영 SQL ⑤) 뒤 별도 지시서에서 false 로 바꾼다. 이번 지시서(95-215)에서는 건드리지 않는다.
-const assigneeLibraryEmptyOrgAllowed = true
+const assigneeLibraryEmptyOrgAllowed = false // 95-284 §4.3: 도서관 「조직 빈 사용자 허용」 예외를 해지했다
 
 // UserInOrg 「조직이 userOrg 인 직원이 orgID 조직 소속인가」의 유일한 규칙. 담당자 후보 목록(ListAssignable)·입력 검사
 // (checkAssigneeInOrg)·표시 판정·점검 상속이 모두 이 함수와 assigneeOrgCond 를 쓴다(95-215 후속: 규칙을 한 곳에 둔다).

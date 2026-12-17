@@ -155,14 +155,9 @@ func (r *QuoteRepo) Create(q *model.SalesQuote) error {
 	}
 	orgID, err := RequireInsertOrg(q.OrgID)
 	if err != nil {
-		if q.OrgID == "" {
-			q.OrgID = model.OrgIDLibrary
-		} else {
-			return err
-		}
-	} else {
-		q.OrgID = orgID
+		return err // 95-284 §4.3: 빈 소속에 도서관 기본값을 쓰지 않는다
 	}
+	q.OrgID = orgID
 	if err := r.prepareSave(q, true); err != nil {
 		return err
 	}

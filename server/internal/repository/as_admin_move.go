@@ -59,8 +59,11 @@ func (r *ASRepo) MoveToAdminWork(asID, reason string) (*model.WorkTask, error) {
 	if orgID == "" {
 		_ = r.db.QueryRow(`SELECT TRIM(COALESCE(org_id,'')) FROM as_receipts WHERE as_id=?`, as.ASID).Scan(&orgID)
 	}
+	if orgID == "" && testInsertOrg != "" {
+		orgID = testInsertOrg
+	}
 	if orgID == "" {
-		orgID = model.OrgIDLibrary
+		return nil, ErrEmptyOrgID // 95-284 §4.3: 소속 없는 접수는 도서관 기본값으로 옮기지 않는다
 	}
 	t := &model.WorkTask{
 		WorkType:       model.WBWorkAdmin,

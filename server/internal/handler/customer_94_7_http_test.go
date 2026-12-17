@@ -83,12 +83,13 @@ func TestCustomer947VisionAllOrgRequiresPick(t *testing.T) {
 	if miss.Code == http.StatusInternalServerError {
 		t.Fatal("미선택 500")
 	}
-	if miss.Code != http.StatusSeeOther {
-		t.Fatalf("95-2E 전체보기 미선택도 기본 조직으로 저장 status=%d", miss.Code)
+	// 95-284 §4.3: 전체 보기에서 조직을 고르지 않으면 도서관 기본값으로 저장하지 않는다(저장 거부).
+	if miss.Code == http.StatusSeeOther {
+		t.Fatalf("조직 미선택이 저장됨 status=%d", miss.Code)
 	}
-	var defOrg string
-	if err := db.QueryRow(`SELECT org_id FROM customers WHERE org_name='전체보기기본기관'`).Scan(&defOrg); err != nil || defOrg != model.OrgIDLibrary {
-		t.Fatalf("기본 org=%q err=%v", defOrg, err)
+	var cnt int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM customers WHERE org_name='전체보기기본기관'`).Scan(&cnt); err != nil || cnt != 0 {
+		t.Fatalf("조직 없이 고객이 저장됨 n=%d err=%v", cnt, err)
 	}
 	ok := postForm947(t, e, "/customers", url.Values{
 		"org_name": {"전체보기기관"}, "official_name": {"전체보기기관"}, "org_id": {"O02"},

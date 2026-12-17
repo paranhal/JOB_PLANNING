@@ -228,7 +228,7 @@ func (h *ASHandler) applyOpenAssign(org, kind, id, date, who string) error {
 	switch kind {
 	case "as":
 		uid := ""
-		if err := checkAssigneeInOrg(h.userRepo, org, who, "", ""); err != nil {
+		if err := checkAssigneeOrDecide(h.userRepo, repository.OrgDecisionAS, id, org, who, "", ""); err != nil {
 			return err
 		}
 		if h.userRepo != nil {

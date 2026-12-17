@@ -1695,7 +1695,7 @@ func (h *ASHandler) Update(c echo.Context) error {
 			return rejectAssigneeRequired(c, asOpenHrefQuery(id, "err=assignee_required"))
 		}
 	}
-	if err := checkAssigneeInOrg(h.userRepo, as.OrgID, as.AssignedTo, as.AssignedUserID, prevTo); err != nil {
+	if err := checkAssigneeOrDecide(h.userRepo, repository.OrgDecisionAS, id, as.OrgID, as.AssignedTo, as.AssignedUserID, prevTo); err != nil {
 		return err
 	}
 	var applyOut *model.ActionApplyResult

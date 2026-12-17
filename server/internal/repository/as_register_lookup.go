@@ -40,7 +40,7 @@ func (r *ASRepo) LookupForRegister(orgID, q string, limit int) ([]ASRegisterHit,
 		FROM as_receipts ar
 		JOIN customers c ON c.customer_id = ar.customer_id
 		WHERE 1=1`
-	orgFrag, orgArgs, err := AppendOrgSQL("ar", orgID)
+	orgFrag, orgArgs, err := AppendVisibleOrgSQL("ar", orgID)
 	if err != nil {
 		return nil, err
 	}

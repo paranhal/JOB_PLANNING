@@ -1016,6 +1016,8 @@ func main() {
 	g.POST("/admin/orgs", h.Org.Create, adminSec, h.Auth.RequireVisionOnly)
 	g.POST("/admin/orgs/update", h.Org.Update, adminSec, h.Auth.RequireVisionOnly)
 	g.POST("/admin/orgs/switch", h.Org.Switch)
+	g.GET("/org-decision", h.Auth.OrgDecisionForm)
+	g.POST("/org-decision", h.Auth.OrgDecisionApply)
 	g.POST("/admin/orgs/:id/manager", h.Org.AssignManager, adminSec, h.Auth.RequireVisionOnly)
 	g.POST("/admin/orgs/:id/manager/revoke", h.Org.RevokeManager, adminSec, h.Auth.RequireVisionOnly)
 	g.GET("/admin/orgs/restore", h.Org.RestoreForm, adminSec, h.Auth.RequireVisionOnly)

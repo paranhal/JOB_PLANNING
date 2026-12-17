@@ -325,14 +325,9 @@ func (r *CustomerRepo) AddressesByIDs(ids []string) (map[string]string, error) {
 func (r *CustomerRepo) Create(c *model.Customer) error {
 	orgID, err := RequireInsertOrg(c.OrgID)
 	if err != nil {
-		if c.OrgID == "" {
-			c.OrgID = model.OrgIDLibrary
-		} else {
-			return err
-		}
-	} else {
-		c.OrgID = orgID
+		return err // 95-284 §4.3: 빈 소속에 도서관 기본값을 쓰지 않는다
 	}
+	c.OrgID = orgID
 	id, err := NextCustomerID(r.db, c.MainPhone)
 	if err != nil {
 		return err

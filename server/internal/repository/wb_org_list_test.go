@@ -51,7 +51,8 @@ func TestListTasksBetweenForOrgIsolatesAndLegacyAssignee(t *testing.T) {
 	for _, x := range o03 {
 		got[x.Title] = true
 	}
-	if !got["SI일정O03"] || !got["레거시담당O03"] {
+	// 95-284 §4.1: 소속이 빈 건은 담당자 조직으로 추정하지 않는다(어느 조직에도 보이지 않고 선택 대기 대상).
+	if !got["SI일정O03"] || got["레거시담당O03"] {
 		t.Fatalf("O03 목록 %+v", titles(o03))
 	}
 	if got["도서관일정O01"] || got["소속불명"] {

@@ -77,7 +77,7 @@ func jwtCookieUser(t *testing.T, u *model.User) *http.Cookie {
 	secret := []byte("cs-system-jwt-secret-2026")
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"user_id": u.UserID, "username": u.Username, "role": u.Role,
-		"name": u.FullName, "org_id": u.OrgID, "is_readonly": u.IsReadOnly,
+		"name": u.FullName, "org_id": fixtureOrg(u.OrgID), "is_readonly": u.IsReadOnly,
 		"exp": time.Now().Add(time.Hour).Unix(),
 	})
 	s, err := token.SignedString(secret)

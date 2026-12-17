@@ -465,10 +465,7 @@ func (r *WorkGroupRepo) sameOrg(u *model.User, orgID string) bool {
 		return false
 	}
 	uo := strings.TrimSpace(u.OrgID)
-	if uo == "" {
-		uo = model.OrgIDLibrary
-	}
-	return uo == orgID
+	return uo != "" && uo == orgID // 95-284 §4.3: 빈 소속 사용자를 도서관으로 보지 않는다
 }
 
 func (r *WorkGroupRepo) RemoveMember(a model.WorkGroupActor, groupID, userID string) error {

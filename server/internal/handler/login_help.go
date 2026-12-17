@@ -115,9 +115,6 @@ func (h *AuthHandler) LoginHelp(c echo.Context) error {
 		SourceID:    row.RequestID,
 		OrgID:       orgID,
 	}
-	if task.OrgID == "" {
-		task.OrgID = model.OrgIDLibrary
-	}
 	if h.wbRepo != nil {
 		if orgAdmins := h.orgAdminNames(orgID); len(orgAdmins) > 0 {
 			task.Assignee = orgAdmins[0]

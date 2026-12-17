@@ -1,0 +1,32 @@
+{{define "title"}}소속·수행 조직 선택 · {{appName}}{{end}}
+{{define "content"}}
+<div class="max-w-xl space-y-4" data-org-decision>
+  <h2 class="text-xl font-bold text-gray-800">소속·수행 조직 선택</h2>
+  <p class="text-sm text-gray-600">건의 소속 조직과 담당자 조직이 다릅니다. 처리 방식을 고르기 전에는 아무것도 저장되지 않습니다.</p>
+  {{if .FlashErr}}<div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{.FlashErr}}</div>{{end}}
+  <div class="bg-white rounded-xl border p-4 text-sm space-y-1">
+    <p><span class="text-gray-500">대상</span> <strong>{{.T.Title}}</strong></p>
+    <p><span class="text-gray-500">소속 조직</span> {{.OrgName}}</p>
+    <p><span class="text-gray-500">현재 담당자</span> {{.T.AssigneeName}}</p>
+    {{if .ToUser}}<p><span class="text-gray-500">지정하려는 담당자</span> {{.ToUser.FullName}} ({{.ToOrgName}})</p>{{end}}
+  </div>
+  <form method="POST" action="/org-decision" class="bg-white rounded-xl border p-4 space-y-3">
+    <input type="hidden" name="kind" value="{{.T.Kind}}">
+    <input type="hidden" name="id" value="{{.T.ID}}">
+    {{if .ToUser}}<input type="hidden" name="to" value="{{.ToUser.UserID}}">{{end}}
+    {{if .CanTransfer}}<label class="flex gap-2 text-sm"><input type="radio" name="choice" value="transfer" required> <span><strong>소속 이전</strong> — 이 건을 {{.ToOrgName}} 소속으로 옮깁니다.</span></label>{{end}}
+    {{if .CanKeep}}<label class="flex gap-2 text-sm"><input type="radio" name="choice" value="keep" required> <span><strong>소속 유지 · 타조직 수행</strong> — 소속은 그대로 두고 {{.ToOrgName}}이 수행합니다.</span></label>{{end}}
+    <label class="flex gap-2 text-sm"><input type="radio" name="choice" value="change" required> <span><strong>담당자 변경</strong> — 소속 조직 사람으로 다시 정합니다.</span></label>
+    <select name="own_assignee" class="w-full border rounded-lg px-3 py-2 text-sm">
+      <option value="">— 담당자 선택 —</option>
+      {{range .OwnUsers}}<option value="{{.UserID}}">{{.FullName}}</option>{{end}}
+    </select>
+    <div>
+      <label class="block text-xs text-gray-600 mb-1">사유 (5자 이상)</label>
+      <textarea name="reason" required minlength="5" rows="2" class="w-full border rounded-lg px-3 py-2 text-sm"></textarea>
+    </div>
+    <button type="submit" class="px-4 py-2 bg-amber-700 text-white rounded-lg text-sm">선택 저장</button>
+    <a href="javascript:history.back()" class="ml-2 text-sm text-gray-500">취소</a>
+  </form>
+</div>
+{{end}}

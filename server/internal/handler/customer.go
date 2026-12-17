@@ -681,10 +681,6 @@ func bindCustomer(c echo.Context) (*model.Customer, error) {
 	cust := bindCustomerFields(c)
 	org, err := resolveInsertOrg(c)
 	if err != nil {
-		if err.Error() == errNeedInsertOrg {
-			cust.OrgID = model.OrgIDLibrary
-			return cust, nil
-		}
 		cust.OrgID = strings.TrimSpace(c.FormValue("org_id"))
 		return cust, err
 	}

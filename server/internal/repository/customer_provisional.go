@@ -106,8 +106,11 @@ func (r *CustomerRepo) ResolveProvisional(orgID, name, contact, phone, byUser st
 		return exist.CustomerID, !exist.IsProvisional, nil
 	}
 	insertOrg := strings.TrimSpace(orgID)
+	if insertOrg == "" && testInsertOrg != "" {
+		insertOrg = testInsertOrg
+	}
 	if insertOrg == "" || insertOrg == OrgAll {
-		insertOrg = model.OrgIDLibrary
+		return "", false, ErrEmptyOrgID // 95-284 §4.3: 도서관 기본값 금지
 	}
 	now := time.Now().Format("2006-01-02 15:04:05")
 	notes := "AS 접수 직접입력(미확정 기관)"

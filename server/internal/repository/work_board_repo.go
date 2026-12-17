@@ -9,6 +9,7 @@ import (
 
 	"customer-support/internal/appclock"
 	"customer-support/internal/model"
+	"customer-support/internal/orgrule"
 )
 
 // sqlWorkVisibleWithParent 확인·재방문은 원 접수가 열려 있을 때만, 지원은 완료된 AS에도 남긴다(D-37).
@@ -958,8 +959,15 @@ func filterItemsByAssigneeKeys(items []model.WorkListItem, keys []string) []mode
 }
 
 func applyOrgWhere(where, alias, orgID string, args []interface{}) (string, []interface{}) {
-	frag, extra := mustOrgSQL(alias, orgID)
-	if len(extra) == 0 {
+	// 95-284 §4.1: 소속 또는 확정된 수행 조직(orgrule). 점검(c)은 방문 mv.perform_org_id 로 본다.
+	var frag string
+	var extra []interface{}
+	if alias == "c" {
+		frag, extra = orgrule.VisibleViaSQL("c.org_id", "mv.perform_org_id", orgID)
+	} else {
+		frag, extra = orgrule.VisibleSQL(alias, orgID)
+	}
+	if frag == "" {
 		return where, args
 	}
 	out := append([]interface{}{}, args...)

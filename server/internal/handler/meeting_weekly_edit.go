@@ -7,6 +7,7 @@ import (
 	"github.com/labstack/echo/v4"
 
 	"customer-support/internal/model"
+	"customer-support/internal/repository"
 )
 
 func (h *MeetingHandler) markWeeklyCanEdit(c echo.Context, items []model.WorkListItem) {
@@ -120,7 +121,7 @@ func (h *MeetingHandler) WeeklyItemSave(c echo.Context) error {
 			as2.Symptom = memo
 		}
 		if name := strings.TrimSpace(c.FormValue("assignee")); name != "" {
-			if err := checkAssigneeInOrg(h.userRepo, as2.OrgID, name, "", as2.AssignedTo); err != nil {
+			if err := checkAssigneeOrDecide(h.userRepo, repository.OrgDecisionAS, as2.ASID, as2.OrgID, name, "", as2.AssignedTo); err != nil {
 				return err
 			}
 			as2.AssignedTo = name

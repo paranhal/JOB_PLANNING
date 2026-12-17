@@ -84,22 +84,7 @@ func applyOrgSplitV266(db *sql.DB) {
 		log.Printf("org_split seed: %v", err)
 		return
 	}
-	for _, t := range orgRootTables {
-		if !tableHasColumn(db, t, "org_id") {
-			log.Printf("org_split: %s.org_id 없음", t)
-			return
-		}
-		if _, err := db.Exec(`UPDATE ` + t + ` SET org_id='O01'
-			WHERE org_id IS NULL OR TRIM(org_id)=''`); err != nil {
-			log.Printf("org_split %s: %v", t, err)
-			return
-		}
-	}
-	if _, err := db.Exec(`UPDATE users SET org_id='O01'
-		WHERE role <> 'vision_admin' AND (org_id IS NULL OR TRIM(org_id)='')`); err != nil {
-		log.Printf("org_split users: %v", err)
-		return
-	}
+	// 95-284 §4.3: 빈 소속을 O01 로 채우던 보정을 없앴다. 빈 소속은 선택 대기 목록에서 건별로 정한다.
 	markMetaDone(db, orgSplitMetaKey)
 }
 

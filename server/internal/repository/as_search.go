@@ -164,7 +164,7 @@ func appendASSearchFilters(where string, args []interface{}, f model.ASSearchFil
 		where += ` AND` + similarHasWorkSQL()
 	}
 	if s := strings.TrimSpace(f.OrgID); s != "" {
-		where, args = appendOrg(where, args, "ar", s)
+		where, args = appendVisibleOrg(where, args, "ar", s)
 	}
 	return where, args
 }
@@ -485,7 +485,7 @@ func (r *ASRepo) similarFTS(f model.ASSimilarFilter, key, product string, limit 
 		args = append(args, x)
 	}
 	if s := strings.TrimSpace(f.OrgID); s != "" {
-		where, args = appendOrg(where, args, "ar", s)
+		where, args = appendVisibleOrg(where, args, "ar", s)
 	}
 	q := similarSelectSQL() + `
 		JOIN as_search ON as_search.as_id = ar.as_id` + where + similarOrderSQL(true) + ` LIMIT ?`
@@ -528,7 +528,7 @@ func (r *ASRepo) similarLike(f model.ASSimilarFilter, key, product string, limit
 		args = append(args, x)
 	}
 	if s := strings.TrimSpace(f.OrgID); s != "" {
-		where, args = appendOrg(where, args, "ar", s)
+		where, args = appendVisibleOrg(where, args, "ar", s)
 	}
 	q := similarSelectSQL() + where + similarOrderSQL(false) + ` LIMIT ?`
 	args = append(similarWeightArgs(f), args...)
@@ -632,7 +632,7 @@ func (r *ASRepo) SearchProductNamesInOrg(orgID string) ([]string, error) {
 		SELECT DISTINCT a.product_name FROM assets a
 		JOIN as_receipts ar ON ar.asset_id = a.asset_id
 		WHERE TRIM(COALESCE(a.product_name,'')) != ''`
-	q, args := appendOrg(q, nil, "ar", orgIDForFilter(orgID))
+	q, args := appendVisibleOrg(q, nil, "ar", orgIDForFilter(orgID))
 	q += ` ORDER BY a.product_name`
 	rows, err := r.db.Query(q, args...)
 	if err != nil {
@@ -664,7 +664,7 @@ func (r *ASRepo) KnowledgeCorpusInOrg(orgID string) (withAction, total, classifi
 		if extra != "" {
 			q += ` AND (` + extra + `)`
 		}
-		q, args := appendOrg(q, nil, "ar", orgID)
+		q, args := appendVisibleOrg(q, nil, "ar", orgID)
 		var n int
 		e := r.db.QueryRow(q, args...).Scan(&n)
 		return n, e
@@ -694,7 +694,7 @@ func (r *ASRepo) KnowledgeSitesInOrg(orgID string) ([]model.ASKnowledgeSite, err
 		  FROM as_receipts ar
 		  JOIN customers c ON c.customer_id = ar.customer_id
 		 WHERE TRIM(COALESCE(ar.customer_id,'')) != ''`
-	q, args := appendOrg(q, nil, "ar", orgIDForFilter(orgID))
+	q, args := appendVisibleOrg(q, nil, "ar", orgIDForFilter(orgID))
 	q += `
 		 GROUP BY ar.customer_id
 		 ORDER BY c.org_name`
@@ -730,7 +730,7 @@ func (r *ASRepo) KnowledgeSiteCasesInOrg(customerID string, limit int, orgID str
 	q := asSearchHitSQL + `
 		WHERE ar.customer_id = ?`
 	args := []any{customerID}
-	q, args = appendOrg(q, args, "ar", orgIDForFilter(orgID))
+	q, args = appendVisibleOrg(q, args, "ar", orgIDForFilter(orgID))
 	q += `
 		ORDER BY ar.receipt_datetime DESC
 		LIMIT ?`

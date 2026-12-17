@@ -397,7 +397,7 @@ func (h *AuthHandler) UserList(c echo.Context) error {
 					continue
 				}
 				uo := strings.TrimSpace(u.OrgID)
-				if uo == home || (uo == "" && home == model.OrgIDLibrary) {
+				if uo == home {
 					scoped = append(scoped, u)
 				}
 			}

@@ -566,7 +566,7 @@ func (r *ASKeywordRepo) FrequencyCandidatesForOrg(limit int, orgID string) ([]mo
 	}
 	orgID = orgIDForFilter(orgID)
 	rq := `SELECT COALESCE(symptom,''), COALESCE(action_taken,'') FROM as_receipts ar WHERE 1=1`
-	rq, rargs := appendOrg(rq, nil, "ar", orgID)
+	rq, rargs := appendVisibleOrg(rq, nil, "ar", orgID)
 	rows, err := r.db.Query(rq, rargs...)
 	if err != nil {
 		return nil, err
@@ -583,7 +583,7 @@ func (r *ASKeywordRepo) FrequencyCandidatesForOrg(limit int, orgID string) ([]mo
 	rows.Close()
 	pq := `SELECT COALESCE(p.work_content,''), COALESCE(p.notes,'') FROM as_processes p
 		JOIN as_receipts ar ON ar.as_id=p.as_id WHERE 1=1`
-	pq, pargs := appendOrg(pq, nil, "ar", orgID)
+	pq, pargs := appendVisibleOrg(pq, nil, "ar", orgID)
 	prows, err := r.db.Query(pq, pargs...)
 	if err != nil {
 		return nil, err
@@ -725,7 +725,7 @@ func (r *ASRepo) RebuildKeywordLinksInOrg(asIDs []string, orgID string) (int, er
 		), ''))
 		FROM as_receipts ar WHERE 1=1`
 	var args []any
-	q, args = appendOrg(q, args, "ar", orgIDForFilter(orgID))
+	q, args = appendVisibleOrg(q, args, "ar", orgIDForFilter(orgID))
 	if len(ids) > 0 {
 		ph := strings.Repeat("?,", len(ids))
 		q += ` AND ar.as_id IN (` + ph[:len(ph)-1] + `)`

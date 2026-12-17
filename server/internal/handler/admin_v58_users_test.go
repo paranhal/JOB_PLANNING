@@ -47,7 +47,7 @@ func jwtOrgCookie(t *testing.T, u *model.User) *http.Cookie {
 	t.Helper()
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"user_id": u.UserID, "username": u.Username, "role": u.Role,
-		"name": u.FullName, "org_id": u.OrgID, "exp": time.Now().Add(time.Hour).Unix(),
+		"name": u.FullName, "org_id": fixtureOrg(u.OrgID), "exp": time.Now().Add(time.Hour).Unix(),
 	})
 	s, err := token.SignedString([]byte("cs-system-jwt-secret-2026"))
 	if err != nil {

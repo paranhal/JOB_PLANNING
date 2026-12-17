@@ -9,6 +9,7 @@ import (
 )
 
 func TestProjectCreateRejectsEmptyOrg(t *testing.T) {
+	withoutTestInsertOrg(t)
 	db, err := InitDB(filepath.Join(t.TempDir(), "p87-empty.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -21,6 +22,7 @@ func TestProjectCreateRejectsEmptyOrg(t *testing.T) {
 }
 
 func TestSalesCreateRejectsEmptyOrg(t *testing.T) {
+	withoutTestInsertOrg(t)
 	db, err := InitDB(filepath.Join(t.TempDir(), "s87-empty.db"))
 	if err != nil {
 		t.Fatal(err)

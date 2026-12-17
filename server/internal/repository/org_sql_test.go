@@ -20,6 +20,7 @@ func TestAppendOrgSQL(t *testing.T) {
 	if !VisibleInOrg("O02", OrgAll) {
 		t.Fatal("OrgAll visibility")
 	}
+	withoutTestInsertOrg(t)
 	if _, err := RequireInsertOrg(""); err == nil {
 		t.Fatal("insert empty")
 	}

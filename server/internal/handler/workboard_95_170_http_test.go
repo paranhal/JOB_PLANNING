@@ -19,7 +19,7 @@ import (
 // 수정 전 월·주·일 일정표에는 카드가 없다.
 func Test95_170_RevisitConfirmedNotOnCalendar(t *testing.T) {
 	e, db, h, ck, _ := new78A(t)
-	e.GET("/workboard/register", h.Workboard.Register)
+	e.GET("/workboard/register", h.Workboard.Register, h.Auth.AuthMiddleware) // 95-284 §4.3: 인증 없이 부르면 조직이 비어 있다
 	if _, err := db.Exec(`INSERT INTO customers (customer_id, org_name, official_name, is_active, org_id)
 		VALUES ('c-kdi','KDI국제정책대학원','KDI국제정책대학원',1,'O01')`); err != nil {
 		t.Fatal(err)

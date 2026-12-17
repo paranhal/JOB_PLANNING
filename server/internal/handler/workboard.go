@@ -2067,7 +2067,7 @@ func (h *WorkboardHandler) CreateTask(c echo.Context) error {
 			if err := denyOtherOrgTask(c, existing); err != nil {
 				return err
 			}
-			if err := checkAssigneeInOrg(h.userRepo, taskOrgID(c, existing), owner, "", existing.Assignee); err != nil {
+			if err := checkAssigneeOrDecide(h.userRepo, repository.OrgDecisionTask, existing.TaskID, taskOrgID(c, existing), owner, "", existing.Assignee); err != nil {
 				return err
 			}
 			if err := h.rejectIfOverlap(c, workDate, start, end, existing.TaskID, occupancyNames(owner, supports)); err != nil {
@@ -2676,7 +2676,7 @@ func (h *WorkboardHandler) UpdateTask(c echo.Context) error {
 			return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 		}
 	}
-	if err := checkAssigneeInOrg(h.userRepo, org, t.Assignee, t.AssigneeUserID, existing.Assignee); err != nil {
+	if err := checkAssigneeOrDecide(h.userRepo, repository.OrgDecisionTask, id, org, t.Assignee, t.AssigneeUserID, existing.Assignee); err != nil {
 		return err
 	}
 	prevNames := []string{existing.Assignee}

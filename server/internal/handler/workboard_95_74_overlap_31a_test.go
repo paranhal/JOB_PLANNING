@@ -21,7 +21,7 @@ func jwtCookieVerified(t *testing.T, u *model.User) *http.Cookie {
 	t.Helper()
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"user_id": u.UserID, "username": u.Username, "role": u.Role,
-		"name": u.FullName, "org_id": u.OrgID, "is_readonly": u.IsReadOnly,
+		"name": u.FullName, "org_id": fixtureOrg(u.OrgID), "is_readonly": u.IsReadOnly,
 		"profile_ok": true, "verified_at": time.Now().Unix(),
 		"exp": time.Now().Add(time.Hour).Unix(),
 	})

@@ -188,11 +188,7 @@ func applyParsedToContact(ct *model.Contact, line model.ParsedContactLine) {
 func createCustomerTx(tx *sql.Tx, c *model.Customer) error {
 	orgID, err := RequireInsertOrg(c.OrgID)
 	if err != nil {
-		if c.OrgID == "" {
-			c.OrgID = model.OrgIDLibrary
-		} else {
-			return err
-		}
+		return err // 95-284 §4.3
 	} else {
 		c.OrgID = orgID
 	}
@@ -360,11 +356,7 @@ func (r *QuoteRepo) createInTx(tx *sql.Tx, q *model.SalesQuote) error {
 	}
 	orgID, err := RequireInsertOrg(q.OrgID)
 	if err != nil {
-		if q.OrgID == "" {
-			q.OrgID = model.OrgIDLibrary
-		} else {
-			return err
-		}
+		return err // 95-284 §4.3
 	} else {
 		q.OrgID = orgID
 	}

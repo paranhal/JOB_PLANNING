@@ -9,28 +9,28 @@ const (
 	WorkGroupLeader = "leader"
 	WorkGroupMember = "member"
 
-	WorkLogScopeGroup       = "group"
-	WorkLogScopeIndividual  = "individual"
-	WorkEffortSelf          = "self"
-	WorkEffortByLeader      = "by_leader"
+	WorkLogScopeGroup      = "group"
+	WorkLogScopeIndividual = "individual"
+	WorkEffortSelf         = "self"
+	WorkEffortByLeader     = "by_leader"
 )
 
 type WorkGroup struct {
-	GroupID   string
-	OrgID     string
-	Name      string
-	Purpose   string
-	ProjectID string
-	Status    string
-	StartDate string
-	EndDate   string
-	CreatedBy string
-	CreatedAt string
-	ClosedBy  string
-	ClosedAt  string
-	LeaderID  string
+	GroupID    string
+	OrgID      string
+	Name       string
+	Purpose    string
+	ProjectID  string
+	Status     string
+	StartDate  string
+	EndDate    string
+	CreatedBy  string
+	CreatedAt  string
+	ClosedBy   string
+	ClosedAt   string
+	LeaderID   string
 	LeaderName string
-	MemberN   int
+	MemberN    int
 }
 
 func (g WorkGroup) ExpiredOn(day string) bool {
@@ -120,10 +120,7 @@ func (a WorkGroupActor) MemberOf(groupID string) bool {
 
 func (a WorkGroupActor) HomeOrg() string {
 	id := strings.TrimSpace(a.OrgID)
-	if id == "" {
-		return OrgIDLibrary
-	}
-	return id
+	return id // 95-284 §4.3: 빈 값은 도서관이 아니다
 }
 
 func (a WorkGroupActor) CanWrite() bool {

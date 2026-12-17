@@ -116,10 +116,7 @@ type CoopActor struct {
 }
 
 func (a CoopActor) HomeOrg() string {
-	if strings.TrimSpace(a.OrgID) == "" {
-		return OrgIDLibrary
-	}
-	return strings.TrimSpace(a.OrgID)
+	return strings.TrimSpace(a.OrgID) // 95-284 §4.3
 }
 
 func (a CoopActor) CanWrite() bool {

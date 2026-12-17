@@ -46,6 +46,7 @@ func TestSalesVisibilityScopeRoles(t *testing.T) {
 	}
 
 	oa.Set("sim_role", model.RoleSales)
+	oa.Set("sim_org_id", "O01") // 95-284 §4.3: view-as 조직이 비면 도서관으로 보지 않는다
 	oa.Set("user_name", "영업하나")
 	v = SalesVisibilityScope(oa)
 	if !v.ShowOwnerFilter || v.OrgID == "" {

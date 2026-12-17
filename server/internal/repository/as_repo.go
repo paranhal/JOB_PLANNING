@@ -92,7 +92,7 @@ func (r *ASRepo) ListFiltered(orgID, status, search, mineUserID string, mineKeys
 		LEFT JOIN assets a ON a.asset_id = ar.asset_id
 		LEFT JOIN work_groups wg ON wg.group_id = ar.work_group_id
 		WHERE 1=1`
-	orgFrag, orgArgs, err := AppendOrgSQL("ar", orgID)
+	orgFrag, orgArgs, err := AppendVisibleOrgSQL("ar", orgID)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -494,7 +494,7 @@ func (r *ASRepo) GetByID(orgID, id string) (*model.ASReceipt, error) {
 		LEFT JOIN work_groups wg ON wg.group_id = ar.work_group_id
 		WHERE ar.as_id = ?`
 
-	orgFrag, orgArgs, err := AppendOrgSQL("ar", orgID)
+	orgFrag, orgArgs, err := AppendVisibleOrgSQL("ar", orgID)
 	if err != nil {
 		return nil, err
 	}
@@ -569,14 +569,9 @@ func (r *ASRepo) GetByID(orgID, id string) (*model.ASReceipt, error) {
 func (r *ASRepo) Create(as *model.ASReceipt) error {
 	orgID, err := RequireInsertOrg(as.OrgID)
 	if err != nil {
-		if as.OrgID == "" {
-			as.OrgID = model.OrgIDLibrary
-		} else {
-			return err
-		}
-	} else {
-		as.OrgID = orgID
+		return err // 95-284 §4.3: 빈 소속에 도서관 기본값을 쓰지 않는다
 	}
+	as.OrgID = orgID
 	if err := model.RequireAppDateYear(as.VisitScheduledDate); err != nil {
 		return err
 	}
@@ -1153,7 +1148,7 @@ func (r *ASRepo) ListOpenByCustomer(orgID, customerID string) ([]model.ASListIte
 	if customerID == "" {
 		return nil, nil
 	}
-	orgFrag, orgArgs, err := AppendOrgSQL("ar", orgID)
+	orgFrag, orgArgs, err := AppendVisibleOrgSQL("ar", orgID)
 	if err != nil {
 		return nil, err
 	}

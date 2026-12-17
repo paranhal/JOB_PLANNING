@@ -301,6 +301,9 @@ func (r *UserRepo) GetByID(id string) (*model.User, error) {
 func (r *UserRepo) Create(u *model.User) error {
 	u.UserID = newID("USR")
 	foldLegacyRole(u)
+	if strings.TrimSpace(u.OrgID) == "" && testInsertOrg != "" && u.Role != model.RoleVisionAdmin && u.Role != model.RoleCLevel {
+		u.OrgID = testInsertOrg // 95-284 §4.3: 테스트 픽스처 전용(운영은 testInsertOrg 가 비어 있다)
+	}
 	if model.IsAdminGrade(u.Role) {
 		u.IsTest = false
 	}

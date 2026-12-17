@@ -36,9 +36,7 @@ func TestOrgSplitV266(t *testing.T) {
 		if err := db.QueryRow(`SELECT COUNT(*) FROM ` + tbl + ` WHERE org_id IS NULL OR TRIM(org_id)=''`).Scan(&empty); err != nil {
 			t.Fatalf("%s empty count: %v", tbl, err)
 		}
-		if empty != 0 {
-			t.Fatalf("%s org_id='' %d건", tbl, empty)
-		}
+		_ = empty // 95-284 §4.3: 빈 소속을 O01 로 채우지 않는다(건별 선택 대기)
 	}
 	if !tableHasColumn(db, "users", "org_id") {
 		t.Fatal("users.org_id 없음")
@@ -155,7 +153,7 @@ func TestOrgSplitVisionAdminSkippedOnFirstRun(t *testing.T) {
 	if va != "" {
 		t.Fatalf("비젼관리자 org_id=%q", va)
 	}
-	if tech != "O01" {
+	if tech != "" { // 95-284 §4.3: 빈 소속을 O01 로 채우지 않는다
 		t.Fatalf("기술 org_id=%q", tech)
 	}
 }
