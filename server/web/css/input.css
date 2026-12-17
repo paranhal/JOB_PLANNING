@@ -482,6 +482,13 @@
 table thead th {
   text-align: center !important;
 }
+/* 95-281: 전역 머리글 가운데 정렬의 예외. 본문이 왼쪽/오른쪽 정렬인 표(휴가 화면)는 table.th-keep 에 th 정렬 클래스를 그대로 따른다. */
+table.th-keep thead th.text-left {
+  text-align: left !important;
+}
+table.th-keep thead th.text-right {
+  text-align: right !important;
+}
 table thead th > a {
   justify-content: center;
   width: 100%;

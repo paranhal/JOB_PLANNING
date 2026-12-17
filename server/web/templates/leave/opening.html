@@ -19,9 +19,9 @@
       <input class="input w-48 min-w-0" type="search" placeholder="이름·조직 검색" x-model="q" data-opening-search>
     </div>
     <div class="min-w-0 overflow-x-auto card">
-      <table class="w-full text-ui min-w-[40rem]" data-opening-table data-table-cols-skip>
+      <table class="th-keep w-full text-ui min-w-[40rem]" data-opening-table data-table-cols-skip>
         <thead class="text-ink-muted text-left">
-          <tr><th class="p-2">직원</th>{{if .ShowOrg}}<th class="p-2">조직</th>{{end}}<th class="p-2">입사일</th><th class="p-2">올해 부여(일)</th><th class="p-2">이미 사용(일)</th><th class="p-2">남은 연차</th></tr>
+          <tr><th class="text-left p-2">직원</th>{{if .ShowOrg}}<th class="text-left p-2">조직</th>{{end}}<th class="text-left p-2">입사일</th><th class="text-left p-2">올해 부여(일)</th><th class="text-left p-2">이미 사용(일)</th><th class="text-left p-2">남은 연차</th></tr>
         </thead>
         <tbody>
           {{range .Rows}}

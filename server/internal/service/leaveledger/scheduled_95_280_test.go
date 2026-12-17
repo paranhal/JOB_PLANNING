@@ -72,7 +72,7 @@ func Test95_280_FutureDaysAreScheduledNotUsed(t *testing.T) {
 		t.Fatalf("used=%d sched=%d remain=%d avail=%d", b.UsedMinutes, b.ScheduledMinutes, b.RemainMinutes, b.AvailableMinutes)
 	}
 	sn, _ := s.Snapshot(uid, "2026-06-01")
-	if sn.RemainLabel != "4일" || sn.ScheduledLabel != "2일" || sn.AvailableLabel != "2일" || sn.UsedLabel != "12일" || sn.RemainText != "4일 · 예정 2일" {
+	if sn.RemainLabel != "4일" || sn.ScheduledLabel != "2일" || sn.AvailableLabel != "2일" || sn.UsedLabel != "12일" || sn.RemainText != "4일" || sn.ReservedLabel != "2일" {
 		t.Fatalf("snapshot %+v", sn)
 	}
 	// 예정이 없으면 덧붙이지 않는다

@@ -17,7 +17,11 @@ type Snapshot struct {
 	ScheduledMin   int
 	ScheduledLabel string
 	AvailableLabel string
-	RemainText     string // 「4일 · 예정 2일」(예정이 있을 때만 덧붙인다)
+	RemainText     string // 화면 잔여(95-281부터 예정은 예약 칸으로 옮겨 잔여 칸에는 붙이지 않는다)
+	// 95-281: 예약 = 결재 중 + 승인 후 미도래. 잔여는 예약을 차감하지 않고, 사용 가능 = 잔여 − 예약.
+	ReservedMin    int
+	ReservedLabel  string
+	ReservedTitle  string // 툴팁 「결재 중 N일 · 승인 후 미도래 N일」
 	AdvanceLabel   string // 95-277 미정산 선사용
 	GrantedLabel   string
 	UsedLabel      string
@@ -57,6 +61,17 @@ func (s *Service) Snapshot(userID, asOf string) (Snapshot, error) {
 		if e != nil {
 			return out, e
 		}
+		if sp, e := s.ScheduledSplitOf(s.DB, userID, s.asOf(), ""); e == nil && sp.Direct > 0 {
+			if sp.Direct > used {
+				sp.Direct = used
+			}
+			used -= sp.Direct
+			out.ScheduledMin = sp.Direct
+			out.ScheduledLabel = leavecalc.FormatDays(sp.Direct)
+		}
+		out.ReservedMin = pending + out.ScheduledMin
+		out.ReservedLabel = leavecalc.FormatDays(out.ReservedMin)
+		out.ReservedTitle = reservedTitle(pending, out.ScheduledMin)
 		out.RemainLabel = UnregisteredRemain()
 		out.RemainText = out.RemainLabel
 		out.GrantedLabel = "—"
@@ -84,9 +99,9 @@ func (s *Service) Snapshot(userID, asOf string) (Snapshot, error) {
 	out.AvailableLabel = leavecalc.FormatDays(bal.AvailableMinutes)
 	out.ScheduledMin = bal.ScheduledMinutes
 	out.ScheduledLabel = leavecalc.FormatDays(bal.ScheduledMinutes)
-	if bal.ScheduledMinutes > 0 {
-		out.RemainText = out.RemainLabel + " · 예정 " + out.ScheduledLabel
-	}
+	out.ReservedMin = bal.ReservedMinutes
+	out.ReservedLabel = leavecalc.FormatDays(bal.ReservedMinutes)
+	out.ReservedTitle = reservedTitle(bal.PendingMinutes, bal.ScheduledMinutes)
 	out.AdvanceLabel = leavecalc.FormatDays(bal.AdvanceMinutes)
 	return out, nil
 }
@@ -122,6 +137,11 @@ func (s *Service) leaveMinutesThisYear(userID, asOf string) (used, pending int, 
 		}
 	}
 	return used, pending, rows.Err()
+}
+
+// reservedTitle 예약 칸 툴팁. 결재 중과 승인 후 미도래를 나눠 보인다.
+func reservedTitle(pending, scheduled int) string {
+	return "결재 중 " + leavecalc.FormatDays(pending) + " · 승인 후 미도래 " + leavecalc.FormatDays(scheduled)
 }
 
 func fiscalExpire(asOf string) string {

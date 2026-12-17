@@ -76,7 +76,7 @@ func (s *Service) AfterApproved(tx *sql.Tx, req approval.Request) error {
 	deductMin, advMin := leave.DeductMinutes, leave.AdvanceMinutes
 	if leave.ShortageMode == leavecalc.ShortageAdvance && (leave.DeductMinutes > 0 || leave.AdvanceMinutes > 0) {
 		need := leave.DeductMinutes + leave.AdvanceMinutes
-		bal, err := s.ledger().BalanceOn(tx, leave.UserID, asOf)
+		bal, err := s.ledger().BalanceOnExcept(tx, leave.UserID, asOf, leave.LeaveReqID)
 		if err != nil {
 			return err
 		}

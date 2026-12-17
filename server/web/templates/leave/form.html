@@ -1,6 +1,6 @@
 {{define "title"}}근태허가원 · {{appName}}{{end}}
 {{define "content"}}
-<div class="space-y-4 max-w-3xl min-w-0 overflow-x-hidden" x-data="leaveFormPreview()" x-init="bind()" data-init-remain="{{.Snap.RemainLabel}}">
+<div class="space-y-4 max-w-3xl min-w-0 overflow-x-hidden" x-data="leaveFormPreview()" x-init="bind()" data-init-remain="{{if .Snap.AvailableLabel}}{{.Snap.AvailableLabel}}{{else}}{{.Snap.RemainLabel}}{{end}}">
   <div>
     <h2 class="text-ui-xl font-extrabold text-ink">근태허가원</h2>
     <p class="text-ui text-ink-muted mt-1">구분에 맞는 기간만 입력합니다. 검토란은 쓰지 않습니다.</p>
@@ -12,10 +12,10 @@
   </div>
   <div class="card p-3 text-ui" data-leave-remain>
     <p>현재 잔여 <strong data-remain class="{{if .Snap.RemainNegative}}text-danger{{end}}">{{.Snap.RemainLabel}}</strong></p>
-    {{if and .Snap.AvailableLabel (or .Snap.ScheduledMin .Snap.Balance.PendingMinutes)}}
-    <p class="mt-1 text-ui-sm text-ink-muted" data-leave-available title="결재는 끝났지만 휴가 날짜가 아직 오지 않은 연차입니다. 날짜가 지나면 사용으로 바뀝니다. 사용 가능 = 잔여 − 예정 − 결재 중입니다.">{{if .Snap.ScheduledMin}}예정 {{.Snap.ScheduledLabel}} · {{end}}사용 가능 <strong data-available>{{.Snap.AvailableLabel}}</strong></p>
+    {{if .Snap.AvailableLabel}}
+    <p class="mt-1 text-ui-sm text-ink-muted" data-leave-available title="{{.Snap.ReservedTitle}}. 사용 가능 = 잔여 − 예약입니다.">{{if .Snap.ReservedMin}}예약 {{.Snap.ReservedLabel}} · {{end}}사용 가능 <strong data-available>{{.Snap.AvailableLabel}}</strong></p>
     {{end}}
-    <p class="mt-1">신청 후 예상 잔여 <strong data-after x-text="afterLabel" :class="afterLabel.startsWith('-') ? 'text-danger' : ''">{{.Snap.RemainLabel}}</strong></p>
+    <p class="mt-1">신청 후 사용 가능 <strong data-after x-text="afterLabel" :class="afterLabel.startsWith('-') ? 'text-danger' : ''">{{.Snap.AvailableLabel}}</strong></p>
   </div>
   <form method="post" action="/leaves" class="card p-4 space-y-4 text-ui" id="leave-form">
     <div>

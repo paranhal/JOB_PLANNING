@@ -304,7 +304,7 @@ func (h *LeaveHandler) Correct(c echo.Context) error {
 		msg += " (선사용 " + leavecalc.FormatDays(res.AdvanceAfter) + " 포함)"
 	}
 	if res.ScheduledAfter > 0 {
-		msg += " · 예정 " + leavecalc.FormatDays(res.ScheduledAfter)
+		msg += " · 예약 " + leavecalc.FormatDays(res.ScheduledAfter)
 	}
 	return back("ok", msg)
 }

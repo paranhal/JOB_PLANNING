@@ -22,8 +22,8 @@
       </form>
     </div>
     <div class="min-w-0 overflow-x-auto">
-      <table class="w-full text-ui min-w-[28rem]" data-absence>
-        <thead class="text-ink-muted text-left"><tr><th class="p-2">일시</th><th class="p-2">이름</th><th class="p-2">일수</th><th class="p-2">구분</th><th class="p-2">비고</th></tr></thead>
+      <table class="th-keep w-full text-ui min-w-[28rem]" data-absence>
+        <thead class="text-ink-muted text-left"><tr><th class="text-left p-2">일시</th><th class="text-left p-2">이름</th><th class="text-left p-2">일수</th><th class="text-left p-2">구분</th><th class="text-left p-2">비고</th></tr></thead>
         <tbody>
           {{range .Absence}}
           <tr class="border-t border-line"><td class="p-2">{{formatUTCDateTime .CreatedAt}}</td><td class="p-2">{{.Name}}</td><td class="p-2">{{.DaysLabel}}</td><td class="p-2">{{.Kind}}</td><td class="p-2">{{.Note}}</td></tr>
@@ -39,8 +39,8 @@
     <h3 class="text-ui font-bold text-ink mb-2">퇴사 정산표 (표시만)</h3>
     <p class="text-ui-sm text-ink-muted mb-2">회계연도 잔여와 입사일 기준 재계산을 나란히 봅니다. 저장하지 않습니다.</p>
     <div class="min-w-0 overflow-x-auto">
-      <table class="w-full text-ui min-w-[24rem]" data-settle>
-        <thead class="text-ink-muted text-left"><tr><th class="p-2">이름</th><th class="p-2">입사일</th><th class="p-2">회계연도 잔여</th><th class="p-2">입사일 기준</th></tr></thead>
+      <table class="th-keep w-full text-ui min-w-[24rem]" data-settle>
+        <thead class="text-ink-muted text-left"><tr><th class="text-left p-2">이름</th><th class="text-left p-2">입사일</th><th class="text-left p-2">회계연도 잔여</th><th class="text-left p-2">입사일 기준</th></tr></thead>
         <tbody>
           {{range .Settle}}
           <tr class="border-t border-line"><td class="p-2">{{.Name}}</td><td class="p-2">{{.HireDate}}</td><td class="p-2">{{.FiscalRemain}}</td><td class="p-2">{{.HireRemain}}</td></tr>
@@ -69,13 +69,14 @@
 
   <section class="card p-4 min-w-0 overflow-x-auto">
     <h3 class="text-ui font-bold text-ink mb-3">구성원 · 입사일 · 자동 계산</h3>
-    <table class="w-full text-ui min-w-[32rem]" data-members>
-      <thead class="text-ink-muted text-left"><tr><th class="p-2">이름</th><th class="p-2">잔여</th><th class="p-2">입사일</th><th class="p-2">자동</th>{{if .CanWrite}}<th class="p-2">수정</th>{{end}}</tr></thead>
+    <table class="th-keep w-full text-ui min-w-[32rem]" data-members>
+      <thead class="text-ink-muted text-left"><tr><th class="text-left p-2">이름</th><th class="text-left p-2">잔여</th><th class="text-left p-2">예약</th><th class="text-left p-2">입사일</th><th class="text-left p-2">자동</th>{{if .CanWrite}}<th class="text-left p-2">수정</th>{{end}}</tr></thead>
       <tbody>
         {{range .Members}}
         <tr class="border-t border-line" data-user="{{.UserID}}">
-          <td class="p-2">{{.Name}}</td>
-          <td class="p-2 {{if .Snapshot.RemainNegative}}text-danger font-semibold{{end}}" data-remain>{{.Snapshot.RemainLabel}}{{if .Snapshot.ScheduledMin}} <span class="text-ink-muted text-ui-sm font-normal" data-scheduled title="결재는 끝났지만 휴가 날짜가 아직 오지 않은 연차입니다. 날짜가 지나면 사용으로 바뀝니다.">· 예정 {{.Snapshot.ScheduledLabel}}</span>{{end}}</td>
+          <td class="p-2 text-left">{{.Name}}</td>
+          <td class="p-2 text-left {{if .Snapshot.RemainNegative}}text-danger font-semibold{{end}}" data-remain>{{.Snapshot.RemainLabel}}{{if .Snapshot.AvailableLabel}} <span class="block text-ui-sm font-normal text-ink-muted" data-available>사용 가능 {{.Snapshot.AvailableLabel}}</span>{{end}}</td>
+          <td class="p-2 text-left" data-reserved title="{{.Snapshot.ReservedTitle}}">{{.Snapshot.ReservedLabel}}</td>
           <td class="p-2 min-w-0">
             {{if $.CanWrite}}
             <form method="post" action="/admin/leaves/hire" class="flex flex-wrap gap-1 items-center min-w-0">
@@ -112,7 +113,7 @@
   {{if .CanWrite}}
   <section class="card p-4 min-w-0 hidden" data-correct-panel id="correct-panel" x-data="{ g: '', u: '', p: 0, lu: 0, sc: 0 }">
     <h3 class="text-ui font-bold text-ink mb-1">올해 부여·사용 일수 수정 — <span data-correct-name></span></h3>
-    <p class="text-ui-sm text-ink-muted mb-2">0.5일 단위. 사용 일수가 부여 일수보다 커도 됩니다 — 넘는 만큼은 마이너스(선사용)로 기록되어 잔여가 음수가 되고, 이후 부여가 생기면 자동 정산됩니다. 이미 지난 승인 휴가 등의 사용분(<span data-correct-leave-used></span>일)보다는 사용 일수를 작게 할 수 없습니다. 결재는 끝났지만 날짜가 아직 오지 않은 휴가는 「예정」이라 사용 일수에 넣지 않습니다. 사유는 필수이며 이력에 남습니다.</p>
+    <p class="text-ui-sm text-ink-muted mb-2">0.5일 단위. 사용 일수가 부여 일수보다 커도 됩니다 — 넘는 만큼은 마이너스(선사용)로 기록되어 잔여가 음수가 되고, 이후 부여가 생기면 자동 정산됩니다. 이미 지난 승인 휴가 등의 사용분(<span data-correct-leave-used></span>일)보다는 사용 일수를 작게 할 수 없습니다. 결재는 끝났지만 날짜가 아직 오지 않은 휴가는 「예약(승인 후 미도래)」이라 사용 일수에 넣지 않습니다. 사유는 필수이며 이력에 남습니다.</p>
     <form method="post" action="/admin/leaves/correct" class="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
       <input type="hidden" name="user_id" data-correct-user>
       <label class="text-ui-sm text-ink-muted">부여 일수
@@ -124,10 +125,10 @@
         사용 일수가 부여 일수보다 큽니다. 넘는 <strong x-text="(parseFloat(u||0)-parseFloat(g||0)) + '일'"></strong>은 마이너스(선사용)로 기록됩니다.
       </div>
       <p class="sm:col-span-2 text-ui">수정 후 잔여
-        <strong data-correct-remain :class="(parseFloat(g||0)-parseFloat(u||0)-p) < 0 ? 'text-danger' : ''"
-                x-text="((parseFloat(g||0)-parseFloat(u||0)-p) < 0 ? '-' : '') + Math.abs(parseFloat(g||0)-parseFloat(u||0)-p) + '일' + ((parseFloat(g||0)-parseFloat(u||0)-p) < 0 ? '(선사용)' : '')"></strong>
-        <span class="text-ink-muted text-ui-sm">(결재 중 예약 반영, 예정 미포함)</span></p>
-      <p class="sm:col-span-2 text-ui-sm text-ink-muted" data-correct-scheduled x-show="sc > 0" x-cloak>예정 <span x-text="sc + '일'"></span> → 사용 가능 <strong :class="(parseFloat(g||0)-parseFloat(u||0)-p-sc) < 0 ? 'text-danger' : ''" x-text="((parseFloat(g||0)-parseFloat(u||0)-p-sc) < 0 ? '-' : '') + Math.abs(parseFloat(g||0)-parseFloat(u||0)-p-sc) + '일'"></strong></p>
+        <strong data-correct-remain :class="(parseFloat(g||0)-parseFloat(u||0)) < 0 ? 'text-danger' : ''"
+                x-text="((parseFloat(g||0)-parseFloat(u||0)) < 0 ? '-' : '') + Math.abs(parseFloat(g||0)-parseFloat(u||0)) + '일' + ((parseFloat(g||0)-parseFloat(u||0)) < 0 ? '(선사용)' : '')"></strong>
+        <span class="text-ink-muted text-ui-sm">(부여 − 사용, 예약 미차감)</span></p>
+      <p class="sm:col-span-2 text-ui-sm text-ink-muted" data-correct-scheduled x-show="(p + sc) > 0" x-cloak>예약 <span x-text="(p + sc) + '일'"></span>(결재 중 <span x-text="p + '일'"></span> · 승인 후 미도래 <span x-text="sc + '일'"></span>) → 사용 가능 <strong :class="(parseFloat(g||0)-parseFloat(u||0)-p-sc) < 0 ? 'text-danger' : ''" x-text="((parseFloat(g||0)-parseFloat(u||0)-p-sc) < 0 ? '-' : '') + Math.abs(parseFloat(g||0)-parseFloat(u||0)-p-sc) + '일'"></strong></p>
       <div class="sm:col-span-2 flex gap-2">
         <button class="btn btn-primary" type="submit" data-correct-save>저장</button>
         <button class="btn btn-secondary" type="button" data-correct-close>닫기</button>
@@ -186,8 +187,8 @@
       <input type="hidden" name="month" value="{{.Month}}">
       <button class="btn btn-secondary" type="submit">보기</button>
     </form>
-    <table class="w-full text-ui min-w-[20rem]">
-      <thead class="text-ink-muted text-left"><tr><th class="p-2">구분</th><th class="p-2">일수</th><th class="p-2">일자</th><th class="p-2">비고</th></tr></thead>
+    <table class="th-keep w-full text-ui min-w-[20rem]">
+      <thead class="text-ink-muted text-left"><tr><th class="text-left p-2">구분</th><th class="text-left p-2">일수</th><th class="text-left p-2">일자</th><th class="text-left p-2">비고</th></tr></thead>
       <tbody>
         {{range .Hist}}
         <tr class="border-t border-line"><td class="p-2">{{.Kind}}</td><td class="p-2">{{.Days}}</td><td class="p-2">{{.On}}</td><td class="p-2">{{.Note}} {{.Source}}</td></tr>
@@ -200,8 +201,8 @@
 
   <section class="card p-4 min-w-0 overflow-x-auto" data-corrections>
     <h3 class="text-ui font-bold text-ink mb-2">부여·사용 수정 이력</h3>
-    <table class="w-full text-ui min-w-[28rem]">
-      <thead class="text-ink-muted text-left"><tr><th class="p-2">일시</th><th class="p-2">부여</th><th class="p-2">사용</th><th class="p-2">사유</th><th class="p-2">수정자</th></tr></thead>
+    <table class="th-keep w-full text-ui min-w-[28rem]">
+      <thead class="text-ink-muted text-left"><tr><th class="text-left p-2">일시</th><th class="text-left p-2">부여</th><th class="text-left p-2">사용</th><th class="text-left p-2">사유</th><th class="text-left p-2">수정자</th></tr></thead>
       <tbody>
         {{range .Corrs}}
         <tr class="border-t border-line"><td class="p-2">{{.At}}</td><td class="p-2">{{.GrantBefore}} → {{.GrantAfter}}</td><td class="p-2">{{.UsedBefore}} → {{.UsedAfter}}{{if .AdvanceLabel}} <span class="text-danger text-ui-sm" data-corr-advance>({{.AdvanceLabel}})</span>{{end}}</td><td class="p-2">{{.Reason}}</td><td class="p-2">{{.By}}</td></tr>

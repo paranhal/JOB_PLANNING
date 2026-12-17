@@ -364,6 +364,11 @@ func (s *Service) Balance(userID, asOf string) (leavecalc.Balance, error) {
 }
 
 func (s *Service) BalanceOn(q execer, userID, asOf string) (leavecalc.Balance, error) {
+	return s.BalanceOnExcept(q, userID, asOf, "")
+}
+
+// BalanceOnExcept exceptReq 문서는 예정 계산에서 뺀다(승인 직후·소비 전 사용 가능을 구할 때 그 문서가 자기 자신을 막지 않게).
+func (s *Service) BalanceOnExcept(q execer, userID, asOf, exceptReq string) (leavecalc.Balance, error) {
 	if asOf == "" {
 		asOf = s.asOf()
 	}
@@ -403,17 +408,21 @@ func (s *Service) BalanceOn(q execer, userID, asOf string) (leavecalc.Balance, e
 	}
 	bal.AdvanceMinutes = adv
 	bal.AvailableMinutes -= adv
-	// 95-280: 도래하지 않은 승인 휴가 분은 「예정」이다. 원장 소비 행은 그대로 두고 조회 때만 나눈다.
-	sch, err := s.ScheduledMinutes(q, userID, s.asOf())
+	// 95-281: 예약 = 결재 중 + 승인 후 미도래(문서의 휴가일 > 오늘). 승인 후 미도래는 소비 행이 아니라 문서에서 직접 센다.
+	// 화면 잔여 = 발생 − 사용(예약 미차감), 사용 가능 = 잔여 − 예약. 이미 원장 소비에 들어간 예정분은 사용에서 빼 잔여로 되돌린다.
+	sp, err := s.ScheduledSplitOf(q, userID, s.asOf(), exceptReq)
 	if err != nil {
 		return leavecalc.Balance{}, err
 	}
-	bal.ScheduledMinutes = sch
-	bal.UsedMinutes -= sch
+	bal.ScheduledMinutes = sp.Direct
+	bal.ScheduledInLedgerMin = sp.InLedger
+	bal.ReservedMinutes = bal.PendingMinutes + sp.Direct
+	bal.UsedMinutes -= sp.InLedger
 	if bal.UsedMinutes < 0 {
 		bal.UsedMinutes = 0
 	}
-	bal.RemainMinutes = bal.AvailableMinutes + sch
+	bal.RemainMinutes = bal.AvailableMinutes + bal.PendingMinutes + sp.InLedger
+	bal.AvailableMinutes = bal.RemainMinutes - bal.ReservedMinutes + sp.Advance // 선사용으로 이미 잔여에 반영된 예정분은 다시 빼지 않는다
 	return bal, nil
 }
 

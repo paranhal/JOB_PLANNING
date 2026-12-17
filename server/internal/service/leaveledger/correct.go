@@ -21,17 +21,18 @@ const halfDay = leavecalc.DefaultWorkMinutesPerDay / 2
 // CorrectionState 수정 화면용 현재 값.
 // 사용 일수 = 소비(use·restore·정산된 선사용) + 미정산 선사용. 선사용은 정산 전에는 소비가 아니고 정산되면 소비로 넘어가므로 두 번 세지 않는다.
 type CorrectionState struct {
-	Year            int
-	GrantMin        int // 올해 만료 부여 합
-	UsedMin         int // 사용 합(승인 휴가·선사용 포함)
-	LeaveUsedMin    int // 수정으로 줄일 수 없는 하한(승인 휴가 소비 + 휴가·조정에서 생긴 선사용)
-	AdvanceMin      int // 미정산 선사용 전체
-	ScheduledMin    int // 95-280: 결재는 끝났지만 일자가 아직 오지 않은 승인 휴가 분(사용 일수에 넣지 않는다)
-	PendingMin      int
-	TargetGrantKey  string
-	openUsedMin     int // OPEN-USED 소비
-	editAdvCons     int // 수정·초기 입력 선사용 중 정산되어 소비로 넘어간 분
-	editAdvUnsettle int // 수정·초기 입력 선사용 중 미정산 분
+	Year              int
+	GrantMin          int // 올해 만료 부여 합
+	UsedMin           int // 사용 합(승인 휴가·선사용 포함)
+	LeaveUsedMin      int // 수정으로 줄일 수 없는 하한(승인 휴가 소비 + 휴가·조정에서 생긴 선사용)
+	AdvanceMin        int // 미정산 선사용 전체
+	ScheduledMin      int // 95-280: 결재는 끝났지만 일자가 아직 오지 않은 승인 휴가 분(사용 일수에 넣지 않는다)
+	PendingMin        int
+	TargetGrantKey    string
+	scheduledInLedger int // 95-281: 예정 중 원장 소비에 들어 있는 몫
+	openUsedMin       int // OPEN-USED 소비
+	editAdvCons       int // 수정·초기 입력 선사용 중 정산되어 소비로 넘어간 분
+	editAdvUnsettle   int // 수정·초기 입력 선사용 중 미정산 분
 }
 
 // 수정으로 고칠 수 있는 선사용의 출처.
@@ -65,10 +66,12 @@ func (s *Service) correctionState(q execer, userID string, year int) (Correction
 	_ = q.QueryRow(`SELECT COALESCE(SUM(minutes-settled_minutes),0) FROM leave_advances WHERE user_id=? AND status='open' AND source IN `+editableAdvanceSources, userID).Scan(&st.editAdvUnsettle)
 	st.AdvanceMin, _ = s.AdvanceOutstanding(q, userID)
 	// 95-280: 도래하지 않은 승인 휴가(예정)는 사용 일수가 아니다. 소비 행은 그대로 두고 조회 때만 뺀다.
-	if sch, err := s.ScheduledMinutes(q, userID, s.asOf()); err == nil {
-		st.ScheduledMin = sch
+	// 95-281: 예정은 문서에서 직접 센 값(ScheduledMin = 예약 표시), 사용에서 빼는 것은 그중 이미 원장 소비에 들어간 몫(InLedger)이다.
+	if sp, err := s.ScheduledSplitOf(q, userID, s.asOf(), ""); err == nil {
+		st.ScheduledMin = sp.Direct
+		st.scheduledInLedger = sp.InLedger
 	}
-	st.UsedMin = consUsed + st.AdvanceMin - st.ScheduledMin
+	st.UsedMin = consUsed + st.AdvanceMin - st.scheduledInLedger
 	if st.UsedMin < 0 {
 		st.UsedMin = 0
 	}
@@ -223,7 +226,7 @@ func (s *Service) CorrectYear(userID, orgID, actorID, reason string, grantMin, u
 		return res, fmt.Errorf("수정 후 잔여를 계산하지 못했습니다")
 	}
 	res.RemainAfter = bal.RemainMinutes // 화면 잔여(예정 미차감)
-	res.ScheduledAfter = bal.ScheduledMinutes
+	res.ScheduledAfter = bal.ReservedMinutes // 95-281: 예약(결재 중 + 승인 후 미도래)
 	res.AdvanceAfter = after.AdvanceMin
 	if err := tx.Commit(); err != nil {
 		return res, err

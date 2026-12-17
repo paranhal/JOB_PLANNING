@@ -6,26 +6,30 @@
     {{if .CanAdmin}}<a href="/admin/leaves" class="btn btn-secondary shrink-0">휴가 관리</a>{{end}}
   </div>
   <div class="card min-w-0 overflow-x-auto">
-    <table class="w-full text-ui min-w-[34rem]" data-team-leave>
-      <thead class="text-ink-muted text-left">
+    <table class="th-keep w-full text-ui min-w-[40rem]" data-team-leave data-table-cols-skip>
+      <colgroup>
+        {{if .ShowOrg}}<col class="w-[14%]">{{end}}
+        <col class="w-[14%]"><col class="w-[9%]"><col class="w-[9%]"><col class="w-[11%]"><col class="w-[19%]"><col>
+      </colgroup>
+      <thead class="text-ink-muted">
         <tr>
-          {{if .ShowOrg}}<th class="p-3">조직</th>{{end}}
-          <th class="p-3">이름</th><th class="p-3">발생</th><th class="p-3">사용</th><th class="p-3">예약</th><th class="p-3">잔여</th><th class="p-3">휴가 일정</th>
+          {{if .ShowOrg}}<th class="p-3 text-left font-semibold">조직</th>{{end}}
+          <th class="p-3 text-left font-semibold">이름</th><th class="p-3 text-left font-semibold">발생</th><th class="p-3 text-left font-semibold">사용</th><th class="p-3 text-left font-semibold">예약</th><th class="p-3 text-left font-semibold">잔여</th><th class="p-3 text-left font-semibold">휴가 일정</th>
         </tr>
       </thead>
       <tbody>
         {{range .Rows}}
         <tr class="border-t border-line" data-user="{{.UserID}}">
-          {{if $.ShowOrg}}<td class="p-3">{{.OrgName}}</td>{{end}}
-          <td class="p-3">{{.Name}}</td>
-          <td class="p-3">{{.Snapshot.GrantedLabel}}</td>
-          <td class="p-3">{{.Snapshot.UsedLabel}}</td>
-          <td class="p-3">{{.Snapshot.PendingLabel}}</td>
-          <td class="p-3 {{if .Snapshot.RemainNegative}}text-danger font-semibold{{end}}" data-remain>{{.Snapshot.RemainLabel}}{{if .Snapshot.ScheduledMin}} <span class="text-ink-muted text-ui-sm font-normal" data-scheduled title="결재는 끝났지만 휴가 날짜가 아직 오지 않은 연차입니다. 날짜가 지나면 사용으로 바뀝니다.">· 예정 {{.Snapshot.ScheduledLabel}}</span>{{end}}</td>
-          <td class="p-3" data-schedule>{{if .Schedule}}{{.Schedule}}{{else}}—{{end}}</td>
+          {{if $.ShowOrg}}<td class="p-3 text-left">{{.OrgName}}</td>{{end}}
+          <td class="p-3 text-left">{{.Name}}</td>
+          <td class="p-3 text-left">{{.Snapshot.GrantedLabel}}</td>
+          <td class="p-3 text-left">{{.Snapshot.UsedLabel}}</td>
+          <td class="p-3 text-left" data-reserved title="{{.Snapshot.ReservedTitle}}">{{.Snapshot.ReservedLabel}}</td>
+          <td class="p-3 text-left {{if .Snapshot.RemainNegative}}text-danger font-semibold{{end}}" data-remain>{{.Snapshot.RemainLabel}}{{if .Snapshot.AvailableLabel}} <span class="block text-ui-sm font-normal text-ink-muted" data-available>사용 가능 {{.Snapshot.AvailableLabel}}</span>{{end}}</td>
+          <td class="p-3 text-left" data-schedule>{{if .Schedule}}{{.Schedule}}{{else}}—{{end}}</td>
         </tr>
         {{else}}
-        <tr><td class="p-3 text-ink-muted" colspan="7">구성원이 없습니다.</td></tr>
+        <tr><td class="p-3 text-left text-ink-muted" colspan="{{if .ShowOrg}}7{{else}}6{{end}}">구성원이 없습니다.</td></tr>
         {{end}}
       </tbody>
     </table>

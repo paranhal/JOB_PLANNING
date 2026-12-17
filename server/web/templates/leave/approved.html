@@ -23,9 +23,9 @@
     <button class="btn btn-primary" type="submit">조회</button>
   </form>
   <div class="card min-w-0 overflow-x-auto">
-    <table class="w-full text-ui min-w-[40rem]" data-doc-box data-table-cols-skip>
+    <table class="th-keep w-full text-ui min-w-[40rem]" data-doc-box data-table-cols-skip>
       <thead class="text-ink-muted text-left">
-        <tr><th class="p-3">문서</th>{{if .ShowOrg}}<th class="p-3">조직</th>{{end}}<th class="p-3">신청자</th><th class="p-3">구분</th><th class="p-3">기간</th><th class="p-3">종류</th><th class="p-3">보관일시</th><th class="p-3">상태</th><th class="p-3">받기</th></tr>
+        <tr><th class="text-left p-3">문서</th>{{if .ShowOrg}}<th class="text-left p-3">조직</th>{{end}}<th class="text-left p-3">신청자</th><th class="text-left p-3">구분</th><th class="text-left p-3">기간</th><th class="text-left p-3">종류</th><th class="text-left p-3">보관일시</th><th class="text-left p-3">상태</th><th class="text-left p-3">받기</th></tr>
       </thead>
       <tbody>
         {{range .Rows}}

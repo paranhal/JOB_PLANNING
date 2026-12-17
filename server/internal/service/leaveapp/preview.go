@@ -35,7 +35,7 @@ func (s *Service) Preview(userID string, in Input) (Preview, error) {
 		Registered:     sn.Registered,
 		Measurable:     sn.Measurable,
 		RemainLabel:    sn.RemainLabel,
-		AfterLabel:     sn.RemainLabel,
+		AfterLabel:     afterDefault(sn),
 		Deducts:        leavecalc.DeductsBalance(in.TypeKey),
 		AvailableLabel: sn.AvailableLabel,
 		ScheduledLabel: sn.ScheduledLabel,
@@ -59,7 +59,7 @@ func (s *Service) Preview(userID string, in Input) (Preview, error) {
 	}
 	out.NeedLabel = leavecalc.FormatDays(minutes)
 	if !out.Deducts || !sn.Measurable {
-		out.AfterLabel = sn.RemainLabel
+		out.AfterLabel = afterDefault(sn)
 		return out, nil
 	}
 	avail := sn.Balance.AvailableMinutes
@@ -71,22 +71,30 @@ func (s *Service) Preview(userID string, in Input) (Preview, error) {
 	out.Shortage = abs > 0
 	switch in.ShortageMode {
 	case leavecalc.ShortageAdvance: // 95-277: 부족분만큼 잔여가 음수가 된다
-		out.AfterLabel = leavecalc.FormatDays(sn.Balance.AvailableMinutes - minutes + sn.Balance.ScheduledMinutes)
+		out.AfterLabel = leavecalc.FormatDays(sn.Balance.AvailableMinutes - minutes)
 		if out.Shortage {
 			out.Message = fmt.Sprintf("부족한 %s은 마이너스(선사용)로 기록되며, 다음 연차가 부여되면 자동 정산됩니다", leavecalc.FormatDays(abs))
 		}
 	case "":
-		out.AfterLabel = leavecalc.FormatDays(sn.Balance.AvailableMinutes - deduct + sn.Balance.ScheduledMinutes)
+		out.AfterLabel = leavecalc.FormatDays(sn.Balance.AvailableMinutes - deduct)
 		if out.Shortage {
 			out.Message = fmt.Sprintf("부족한 %s을 마이너스(선사용) 또는 결근 처리 중 어떻게 할지 선택하세요", leavecalc.FormatDays(abs))
 		}
 	default:
-		out.AfterLabel = leavecalc.FormatDays(sn.Balance.AvailableMinutes - deduct + sn.Balance.ScheduledMinutes)
+		out.AfterLabel = leavecalc.FormatDays(sn.Balance.AvailableMinutes - deduct)
 		if out.Shortage {
 			out.Message = fmt.Sprintf("부족한 %s은 결근 처리되어 급여에서 일당이 차감됩니다", leavecalc.FormatDays(abs))
 		}
 	}
 	return out, nil
+}
+
+// afterDefault 신청 전 「신청 후 사용 가능」 기본값(측정 가능하면 사용 가능, 아니면 잔여 문구).
+func afterDefault(sn leaveledger.Snapshot) string {
+	if sn.Measurable && sn.AvailableLabel != "" {
+		return sn.AvailableLabel
+	}
+	return sn.RemainLabel
 }
 
 func (s *Service) MySnapshot(userID, asOf string) (leaveledger.Snapshot, error) {

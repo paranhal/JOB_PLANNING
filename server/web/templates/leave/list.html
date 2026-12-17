@@ -24,15 +24,15 @@
   <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" data-leave-snap>
     <div class="card p-3 min-w-0"><p class="text-ui-xs text-ink-muted">발생</p><p class="text-ui-lg font-bold text-ink truncate" data-granted>{{.Snap.GrantedLabel}}</p></div>
     <div class="card p-3 min-w-0"><p class="text-ui-xs text-ink-muted">사용</p><p class="text-ui-lg font-bold text-ink truncate" data-used>{{.Snap.UsedLabel}}</p></div>
-    <div class="card p-3 min-w-0"><p class="text-ui-xs text-ink-muted">결재 중 예약</p><p class="text-ui-lg font-bold text-ink truncate" data-pending>{{.Snap.PendingLabel}}</p></div>
-    <div class="card p-3 min-w-0"><p class="text-ui-xs text-ink-muted">잔여</p><p class="text-ui-lg font-bold truncate {{if .Snap.RemainNegative}}text-danger{{else}}text-ink{{end}}" data-remain>{{.Snap.RemainLabel}}</p>{{if .Snap.ScheduledMin}}<p class="text-ui-xs text-ink-muted" data-scheduled title="결재는 끝났지만 휴가 날짜가 아직 오지 않은 연차입니다. 날짜가 지나면 사용으로 바뀝니다.">예정 {{.Snap.ScheduledLabel}} · 사용 가능 {{.Snap.AvailableLabel}}</p>{{end}}</div>
+    <div class="card p-3 min-w-0"><p class="text-ui-xs text-ink-muted">예약</p><p class="text-ui-lg font-bold text-ink truncate" data-reserved data-pending title="{{.Snap.ReservedTitle}}">{{.Snap.ReservedLabel}}</p><p class="text-ui-xs text-ink-muted">{{.Snap.ReservedTitle}}</p></div>
+    <div class="card p-3 min-w-0"><p class="text-ui-xs text-ink-muted">잔여</p><p class="text-ui-lg font-bold truncate {{if .Snap.RemainNegative}}text-danger{{else}}text-ink{{end}}" data-remain>{{.Snap.RemainLabel}}</p>{{if .Snap.AvailableLabel}}<p class="text-ui-xs text-ink-muted" data-available>사용 가능 {{.Snap.AvailableLabel}}</p>{{end}}</div>
   </div>
   <p class="text-ui-sm text-ink-muted">만료 예정 {{.Snap.ExpireOn}} (회계연도 12/31, 이월 없음)</p>
   <div class="card min-w-0 overflow-x-auto">
     <h3 class="text-ui font-bold text-ink p-3">올해 사용 내역</h3>
-    <table class="w-full text-ui min-w-[28rem]">
+    <table class="th-keep w-full text-ui min-w-[28rem]">
       <thead class="text-ink-muted text-left">
-        <tr><th class="p-3">문서</th><th class="p-3">구분</th><th class="p-3">기간</th><th class="p-3">차감</th><th class="p-3">결근</th><th class="p-3">상태</th></tr>
+        <tr><th class="text-left p-3">문서</th><th class="text-left p-3">구분</th><th class="text-left p-3">기간</th><th class="text-left p-3">차감</th><th class="text-left p-3">결근</th><th class="text-left p-3">상태</th></tr>
       </thead>
       <tbody>
         {{range .Used}}
@@ -53,16 +53,16 @@
   {{if .Corrs}}
   <div class="card min-w-0 overflow-x-auto" data-my-corrections>
     <h3 class="text-ui font-bold text-ink p-3">부여·사용 일수 수정 이력</h3>
-    <table class="w-full text-ui min-w-[24rem]">
-      <thead class="text-ink-muted text-left"><tr><th class="p-3">일시</th><th class="p-3">부여</th><th class="p-3">사용</th><th class="p-3">사유</th></tr></thead>
+    <table class="th-keep w-full text-ui min-w-[24rem]">
+      <thead class="text-ink-muted text-left"><tr><th class="text-left p-3">일시</th><th class="text-left p-3">부여</th><th class="text-left p-3">사용</th><th class="text-left p-3">사유</th></tr></thead>
       <tbody>{{range .Corrs}}<tr class="border-t border-line"><td class="p-3">{{.At}}</td><td class="p-3">{{.GrantBefore}} → {{.GrantAfter}}</td><td class="p-3">{{.UsedBefore}} → {{.UsedAfter}}{{if .AdvanceLabel}} <span class="text-danger text-ui-sm">({{.AdvanceLabel}})</span>{{end}}</td><td class="p-3">{{.Reason}}</td></tr>{{end}}</tbody>
     </table>
   </div>
   {{end}}
   <div class="card min-w-0 overflow-x-auto" data-military>
     <h3 class="text-ui font-bold text-ink p-3">예비군(공가)</h3>
-    <table class="w-full text-ui min-w-[20rem]">
-      <thead class="text-ink-muted text-left"><tr><th class="p-3">문서</th><th class="p-3">기간</th><th class="p-3">상태</th></tr></thead>
+    <table class="th-keep w-full text-ui min-w-[20rem]">
+      <thead class="text-ink-muted text-left"><tr><th class="text-left p-3">문서</th><th class="text-left p-3">기간</th><th class="text-left p-3">상태</th></tr></thead>
       <tbody>
         {{range .Military}}
         <tr class="border-t border-line">
@@ -77,9 +77,9 @@
     </table>
   </div>
   <div class="card min-w-0 overflow-x-auto">
-    <table class="w-full text-ui min-w-[24rem]">
+    <table class="th-keep w-full text-ui min-w-[24rem]">
       <thead class="text-ink-muted text-left">
-        <tr><th class="p-3">문서번호</th><th class="p-3">구분</th><th class="p-3">기간</th><th class="p-3">상태</th></tr>
+        <tr><th class="text-left p-3">문서번호</th><th class="text-left p-3">구분</th><th class="text-left p-3">기간</th><th class="text-left p-3">상태</th></tr>
       </thead>
       <tbody>
         {{range .Items}}

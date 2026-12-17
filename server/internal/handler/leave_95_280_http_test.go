@@ -67,39 +67,6 @@ func setup280(t *testing.T) (*envT, *model.User, *model.User, *leaveledger.Servi
 	return &envT{e, h}, head, staff, led
 }
 
-func Test95_280_ScreensShowScheduled(t *testing.T) {
-	x, head, staff, _ := setup280(t)
-	// 구성원 표
-	body := get277(t, x.e, head, "/admin/leaves")
-	if !strings.Contains(body, "data-scheduled") || !strings.Contains(body, "· 예정 2일") || !strings.Contains(body, ">4일") {
-		t.Fatalf("구성원 표 문구 없음")
-	}
-	if !strings.Contains(body, "날짜가 아직 오지 않은") {
-		t.Fatal("툴팁 설명 없음")
-	}
-	// 팀 휴가
-	if b := get277(t, x.e, head, "/leaves/team"); !strings.Contains(b, "· 예정 2일") {
-		t.Fatal("팀 휴가 예정 표시 없음")
-	}
-	// 내 연차
-	b := get277(t, x.e, staff, "/leaves")
-	if !strings.Contains(b, "예정 2일 · 사용 가능 2일") || !strings.Contains(b, "12일") {
-		t.Fatalf("내 연차 예정/사용 가능 문구 없음")
-	}
-	// 신청 폼: 사용 가능은 예정 제외
-	b = get277(t, x.e, staff, "/leaves/new")
-	if !strings.Contains(b, "data-leave-available") || !strings.Contains(b, "사용 가능 <strong data-available>2일</strong>") || !strings.Contains(b, "예정 2일") {
-		t.Fatalf("신청 폼 사용 가능 표시 없음")
-	}
-	// 수정 패널 문구 + 예정 데이터
-	body = get277(t, x.e, head, "/admin/leaves?user_id="+staff.UserID)
-	for _, w := range []string{`data-scheduled="2"`, "예정」이라 사용 일수에 넣지 않습니다", "이미 지난 승인 휴가", "data-correct-scheduled", "사용 가능"} {
-		if !strings.Contains(body, w) {
-			t.Fatalf("수정 패널 누락 %q", w)
-		}
-	}
-}
-
 func Test95_280_ApplyPreviewUsesAvailable(t *testing.T) {
 	x, _, staff, _ := setup280(t)
 	rec := httptest.NewRecorder()
@@ -132,7 +99,7 @@ func Test95_280_CorrectScenario(t *testing.T) {
 	// 부여 17 / 사용 12 → 잔여 5, 예정 2 표기
 	r = post277(t, x.e, head, "/admin/leaves/correct", correctForm(staff.UserID, "17", "12", "부여 정정"))
 	l := loc277(r)
-	if strings.Contains(l, "err=") || !strings.Contains(l, "잔여 5일") || !strings.Contains(l, "예정 2일") {
+	if strings.Contains(l, "err=") || !strings.Contains(l, "잔여 5일") || !strings.Contains(l, "예약 2일") {
 		t.Fatalf("수정 결과: %s", l)
 	}
 	var fut int
