@@ -482,6 +482,10 @@
 table thead th {
   text-align: center !important;
 }
+/* 95-286: 제목행이 가운데 맞춤이므로 내용 칸도 기본은 가운데. text-left/text-right 를 직접 붙인 칸은 클래스가 우선한다. */
+table tbody td {
+  text-align: center;
+}
 /* 95-281: 전역 머리글 가운데 정렬의 예외. 본문이 왼쪽/오른쪽 정렬인 표(휴가 화면)는 table.th-keep 에 th 정렬 클래스를 그대로 따른다. */
 table.th-keep thead th.text-left {
   text-align: left !important;
