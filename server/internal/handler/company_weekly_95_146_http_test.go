@@ -91,8 +91,9 @@ func Test95_146_T1T3T5_WeeklyStatBoxesHTML(t *testing.T) {
 	if !strings.Contains(body, `data-weekly-stat-box="mnt"`) || !strings.Contains(body, `aria-expanded="false"`) {
 		t.Fatal("T3 초기 접힘")
 	}
-	if !strings.Contains(body, `x-data="{ open: '' }"`) {
-		t.Fatal("T3 카드당 패널 하나")
+	// 95-288: 건이 있는 항목의 상세는 기본으로 펼쳐 두고(open 배열), 항목마다 따로 접고 편다.
+	if !strings.Contains(body, `x-data="{ open: ['mnt',`) || !strings.Contains(body, `open.includes('mnt')`) {
+		t.Fatal("T3 건 있는 항목 기본 펼침·항목별 토글")
 	}
 	if strings.Contains(body, `name="stat_`) {
 		t.Fatal("T5 폼 필드")

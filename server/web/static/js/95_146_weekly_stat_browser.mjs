@@ -40,11 +40,9 @@ const wrap = page.locator('[data-weekly-stats]').first();
 if (!(await wrap.count())) fail('통계 박스 없음', await page.content().then((s) => s.slice(0, 400)));
 const mnt = wrap.locator('[data-weekly-stat-box="mnt"]');
 const asBox = wrap.locator('[data-weekly-stat-box="as"]');
-if ((await mnt.getAttribute('aria-expanded')) !== 'false') fail('초기 접힘 아님');
-await mnt.click();
-await page.waitForTimeout(200);
-if ((await mnt.getAttribute('aria-expanded')) !== 'true') fail('펼침 aria-expanded');
+// 95-288: 건이 있는 항목은 기본 펼침. 접어 둔 뒤 다시 눌러 펼침을 확인한다.
 const panel = wrap.locator('[data-weekly-stat-panel="mnt"]');
+if ((await mnt.getAttribute('aria-expanded')) !== 'true') fail('건 있는 항목 기본 펼침 아님');
 if (!(await panel.isVisible())) fail('패널 안 보임');
 fs.mkdirSync(shotDir, { recursive: true });
 await page.screenshot({ path: path.join(shotDir, '95-146-t6-390-panel.png'), fullPage: true });
@@ -54,10 +52,11 @@ const focused = await page.evaluate(() => document.activeElement && document.act
 if (!focused || !focused.includes('-mnt')) fail('접기 후 박스 포커스', focused);
 if ((await mnt.getAttribute('aria-expanded')) !== 'false') fail('접기 후 닫힘');
 await page.screenshot({ path: path.join(shotDir, '95-146-t6-390-focus.png'), fullPage: true });
+const asBefore = await asBox.getAttribute('aria-expanded');
 await asBox.click();
 await page.waitForTimeout(200);
-if ((await asBox.getAttribute('aria-expanded')) !== 'true') fail('다른 박스 펼침');
-if ((await mnt.getAttribute('aria-expanded')) !== 'false') fail('한 번에 하나');
+if ((await asBox.getAttribute('aria-expanded')) === asBefore) fail('다른 박스 토글');
+if ((await mnt.getAttribute('aria-expanded')) !== 'false') fail('항목별로 따로 토글');
 await mnt.focus();
 await page.keyboard.press('Enter');
 await page.waitForTimeout(200);

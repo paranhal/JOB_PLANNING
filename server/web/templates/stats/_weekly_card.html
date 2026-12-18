@@ -24,13 +24,13 @@
   {{end}}
   {{if .StatBoxes}}
   {{$card := .}}
-  <div class="weekly-stat-wrap" data-weekly-stats="1" x-data="{ open: '' }">
+  <div class="weekly-stat-wrap" data-weekly-stats="1" x-data="{ open: [{{range .StatBoxes}}{{if .Items}}'{{.Key}}',{{end}}{{end}}] }"{{/* 95-288: 상세는 건이 있는 항목을 기본으로 펼쳐 둔다. 건수 칸을 누르면 그 항목만 접고 펼친다. */}}>
     <div class="weekly-stat-grid">
       {{range .StatBoxes}}
       <button type="button" class="weekly-stat-box" id="wsb-{{$card.RowKey}}-{{.Key}}"
               data-weekly-stat-box="{{.Key}}" aria-controls="wsp-{{$card.RowKey}}-{{.Key}}" aria-expanded="false"
-              :aria-expanded="open==='{{.Key}}'"
-              @click="open = (open==='{{.Key}}' ? '' : '{{.Key}}')">
+              :aria-expanded="open.includes('{{.Key}}')"
+              @click="open = open.includes('{{.Key}}') ? open.filter(k => k !== '{{.Key}}') : [...open, '{{.Key}}']">
         <small class="block text-ui-xs text-ink-muted">{{.Label}}</small>
         <b class="block text-ink">완료 {{.Done}}건 / 총 {{.Total}}건</b>
         <span class="text-ui-xs text-ink-muted">진행률 {{.Rate}}</span>
@@ -39,12 +39,12 @@
     </div>
     {{range .StatBoxes}}
     <div class="weekly-stat-panel" id="wsp-{{$card.RowKey}}-{{.Key}}" role="region"
-         data-weekly-stat-panel="{{.Key}}" hidden x-cloak
-         x-show="open==='{{.Key}}'" :hidden="open!=='{{.Key}}'">
+         data-weekly-stat-panel="{{.Key}}" {{if not .Items}}hidden {{end}}x-cloak
+         x-show="open.includes('{{.Key}}')" :hidden="!open.includes('{{.Key}}')">
       <div class="mb-2 flex items-center justify-between gap-2">
         <b class="text-ui text-ink">{{.Label}} 상세</b>
         <button type="button" class="btn-secondary btn-sm" data-weekly-stat-collapse="{{.Key}}"
-                @click="open=''; $nextTick(() => { const el=document.getElementById('wsb-{{$card.RowKey}}-{{.Key}}'); if(!el) return; el.focus(); el.scrollIntoView({block:'nearest'}); })">접기</button>
+                @click="open = open.filter(k => k !== '{{.Key}}'); $nextTick(() => { const el=document.getElementById('wsb-{{$card.RowKey}}-{{.Key}}'); if(!el) return; el.focus(); el.scrollIntoView({block:'nearest'}); })">접기</button>
       </div>
       {{if .Items}}
       <ul class="weekly-stat-list">
