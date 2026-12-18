@@ -19,7 +19,7 @@ var orgStaticPats = map[string]*regexp.Regexp{
 }
 
 // orgStaticExempt 규칙을 정의하는 파일 자체. org_decision_95_284.go 는 소속·수행 조직을 쓰는 유일한 결정 함수(§4.2)다.
-var orgStaticExempt = map[string]bool{"repository/org_sql.go": true, "repository/org_decision_95_284.go": true}
+var orgStaticExempt = map[string]bool{"repository/org_sql.go": true, "repository/org_decision_95_284.go": true, "repository/org_resolve_95_284.go": true}
 
 var orgStaticBaseline = map[string]map[string]int{
 	"cmp": map[string]int{

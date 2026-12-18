@@ -147,7 +147,7 @@ func (r *WBRepo) syncASDailyTaskMain(as *model.ASReceipt, copyAsset bool) error 
 			existing.Progress = 100
 		}
 	}
-	if wantOrg != "" {
+	if r.syncMayWriteOrg(existing.TaskID, "as_sync", existing.OrgID, wantOrg) && wantOrg != "" {
 		existing.OrgID = wantOrg
 	}
 	if gid := strings.TrimSpace(as.WorkGroupID); gid != "" || strings.TrimSpace(existing.WorkGroupID) == "" {

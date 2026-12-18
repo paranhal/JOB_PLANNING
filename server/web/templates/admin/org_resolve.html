@@ -1,0 +1,31 @@
+{{define "title"}}소속 선택 대기 · {{appName}}{{end}}
+{{define "content"}}
+<div class="max-w-4xl space-y-4" data-org-resolve>
+  <h2 class="text-xl font-bold text-gray-800">소속 선택 대기</h2>
+  <p class="text-sm text-gray-600">동기화가 원본과 소속이 다른 건을 발견해도 기존 건을 바꾸지 않고 여기에 기록합니다. 이전 또는 유지를 사유와 함께 정해 주세요.</p>
+  {{if .FlashOK}}<div class="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{{.FlashOK}}</div>{{end}}
+  {{if .FlashErr}}<div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{.FlashErr}}</div>{{end}}
+  <form method="POST" action="/admin/org-resolve" class="bg-white rounded-xl border p-4 space-y-3">
+    <table class="w-full text-sm">
+      <thead><tr class="text-left text-gray-500"><th></th><th>업무</th><th>현재 소속</th><th>원본 소속</th><th>출처</th><th>기록일</th></tr></thead>
+      <tbody>
+      {{range .Rows}}
+      <tr class="border-t">
+        <td><input type="checkbox" name="id" value="{{.ID}}"></td>
+        <td><a class="text-blue-700" href="/workboard/tasks/{{.EntityID}}">{{if .Title}}{{.Title}}{{else}}{{.EntityID}}{{end}}</a></td>
+        <td>{{index $.Names .CurrentOrg}}</td><td>{{index $.Names .WantedOrg}}</td><td>{{.Source}}</td><td>{{.CreatedAt}}</td>
+      </tr>
+      {{else}}<tr><td colspan="6" class="py-6 text-center text-gray-500">대기 중인 건이 없습니다.</td></tr>{{end}}
+      </tbody>
+    </table>
+    <div>
+      <label class="block text-xs text-gray-600 mb-1">사유 (5자 이상)</label>
+      <input type="text" name="reason" minlength="5" class="w-full border rounded-lg px-3 py-2 text-sm">
+    </div>
+    <div class="flex gap-2">
+      <button type="submit" name="action" value="accepted" class="px-4 py-2 bg-amber-700 text-white rounded-lg text-sm">선택 건을 원본 소속으로 이전</button>
+      <button type="submit" name="action" value="dismissed" class="px-4 py-2 bg-gray-600 text-white rounded-lg text-sm">선택 건은 현재 소속 유지</button>
+    </div>
+  </form>
+</div>
+{{end}}

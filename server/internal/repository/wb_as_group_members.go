@@ -119,7 +119,9 @@ func (r *WBRepo) syncASGroupMemberTasks(as *model.ASReceipt) error {
 		existing.StartTime = main.StartTime
 		existing.EndTime = main.EndTime
 		existing.DurationMin = main.DurationMin
-		existing.OrgID = main.OrgID
+		if r.syncMayWriteOrg(existing.TaskID, "as_group_member", existing.OrgID, main.OrgID) {
+			existing.OrgID = main.OrgID
+		}
 		existing.WorkGroupID = gid
 		if model.CanReopenAS(as.Status) {
 			existing.Status = model.WBTaskComplete

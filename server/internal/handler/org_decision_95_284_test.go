@@ -48,6 +48,8 @@ func newOrgDecisionServer(t *testing.T) (*echo.Echo, *repository.UserRepo, *repo
 	g.Use(h.Auth.RequireActiveRole)
 	g.GET("/org-decision", h.Auth.OrgDecisionForm)
 	g.POST("/org-decision", h.Auth.OrgDecisionApply)
+	g.GET("/admin/org-resolve", h.Auth.OrgResolveList)
+	g.POST("/admin/org-resolve", h.Auth.OrgResolveApply)
 	state := func(q string) string {
 		var s string
 		_ = db.QueryRow(q).Scan(&s)
@@ -141,5 +143,28 @@ func TestCheckAssigneeOrDecideTable(t *testing.T) {
 		if has := strings.Contains(he.Message.(string), "/org-decision?"); has != tc.wantURL {
 			t.Errorf("%s: 안내 주소 포함=%v", tc.name, has)
 		}
+	}
+}
+
+// 선택 대기 목록: 비젼관리자·조직관리자만, 읽기·일반 직원은 404. 조직관리자는 자기 조직 건만 처리한다.
+func TestOrgResolveListPermissions(t *testing.T) {
+	e, users, _, _ := newOrgDecisionServer(t)
+	for _, tc := range []struct {
+		user string
+		want int
+	}{{"vs1", 200}, {"oa01", 200}, {"oa02", 200}, {"libA", 404}, {"medB", 404}} {
+		rec := doGetWith(t, e, "/admin/org-resolve", jwtCookieUser(t, mustUserByName(t, users, tc.user)))
+		if rec.Code != tc.want {
+			t.Errorf("%s: %d want %d", tc.user, rec.Code, tc.want)
+		}
+	}
+	f := url.Values{"id": {"1"}, "action": {"dismissed"}, "reason": {"짧"}}
+	req := httptest.NewRequest(http.MethodPost, "/admin/org-resolve", strings.NewReader(f.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(jwtCookieUser(t, mustUserByName(t, users, "libA")))
+	rec := httptest.NewRecorder()
+	e.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("일반 직원 POST %d", rec.Code)
 	}
 }

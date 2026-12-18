@@ -94,6 +94,10 @@ func TestCorrectWorkTaskOrgFromSourceIdempotent(t *testing.T) {
 	if _, err := db.Exec(`UPDATE work_tasks SET org_id=? WHERE task_id=?`, model.OrgIDLibrary, tk.TaskID); err != nil {
 		t.Fatal(err)
 	}
+	// 95-284 §4.4: 기본은 잠금이라 덮어쓰지 않는다. 이 테스트는 잠금을 푼 예전 동작의 멱등성을 본다(잠금 동작은 org_sync_lock_95_284_test.go).
+	if _, err := db.Exec(`INSERT INTO app_settings(setting_key,setting_value,updated_at) VALUES(?,?,'')`, SettingOrgSyncLock, "0"); err != nil {
+		t.Fatal(err)
+	}
 	n, byOrg, err := CorrectWorkTaskOrgFromSource(db)
 	if err != nil || n != 1 || byOrg["O03"] != 1 {
 		t.Fatalf("1차 n=%d by=%v err=%v", n, byOrg, err)

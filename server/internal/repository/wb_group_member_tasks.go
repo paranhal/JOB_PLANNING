@@ -69,7 +69,9 @@ func (r *WBRepo) SyncGroupMemberTasks(main *model.WorkTask) error {
 		existing.StartTime = main.StartTime
 		existing.EndTime = main.EndTime
 		existing.DurationMin = main.DurationMin
-		existing.OrgID = main.OrgID
+		if r.syncMayWriteOrg(existing.TaskID, "group_member", existing.OrgID, main.OrgID) {
+			existing.OrgID = main.OrgID
+		}
 		existing.WorkGroupID = gid
 		if asMemberTaskSame(&before, existing) {
 			continue
