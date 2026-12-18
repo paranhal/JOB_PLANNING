@@ -168,3 +168,34 @@ func TestOrgResolveListPermissions(t *testing.T) {
 		t.Errorf("일반 직원 POST %d", rec.Code)
 	}
 }
+
+// 칸반 이동과 프로젝트 업무 조치의 담당자 검사도 타 조직 직원이면 선택 화면 안내(409)로 막는다.
+func TestKanbanAndProjectWorkAssigneeDecision(t *testing.T) {
+	_, users, _, _ := newOrgDecisionServer(t)
+	ops := handlerKanbanOps{h: &WorkboardHandler{userRepo: users}}
+	for _, tc := range []struct {
+		key  string
+		want int
+		url  bool
+	}{
+		{"as:A1", http.StatusConflict, true},
+		{"task:T1", http.StatusConflict, true},
+		{"mnt:V1", http.StatusBadRequest, false},
+	} {
+		err := ops.CheckAssignee(tc.key, model.OrgIDLibrary, "미디어담당B", "")
+		he, ok := err.(*echo.HTTPError)
+		if !ok || he.Code != tc.want || strings.Contains(he.Message.(string), "/org-decision?") != tc.url {
+			t.Errorf("%s: %v", tc.key, err)
+		}
+	}
+	if err := ops.CheckAssignee("as:A1", model.OrgIDLibrary, "도서관담당A", ""); err != nil {
+		t.Errorf("같은 조직: %v", err)
+	}
+	// 프로젝트 업무 조치: 409 는 그대로, 그 밖의 담당자 오류는 화면 오류 코드(assignee)
+	if err := pwAssigneeErr(errAssigneeOtherOrgDecision("task", "T1", "u")); err == nil || err.(*echo.HTTPError).Code != http.StatusConflict {
+		t.Errorf("409 보존: %v", err)
+	}
+	if e, ok := pwAssigneeErr(echo.NewHTTPError(http.StatusBadRequest, "x")).(*pwActionErr); !ok || e.code != "assignee" {
+		t.Errorf("assignee 코드: %v", e)
+	}
+}

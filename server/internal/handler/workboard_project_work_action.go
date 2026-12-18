@@ -1067,8 +1067,8 @@ func (h *WorkboardHandler) resolveProjectWorkAssignee(c echo.Context, t *model.W
 	if code != "" {
 		for _, u := range listAssignableForPicker(h.userRepo, c) {
 			if u.UserID == code {
-				if err := checkAssigneeInOrg(h.userRepo, t.OrgID, u.FullName, u.UserID, t.Assignee); err != nil {
-					return "", "", &pwActionErr{"assignee"}
+				if err := checkAssigneeOrDecide(h.userRepo, repository.OrgDecisionTask, t.TaskID, t.OrgID, u.FullName, u.UserID, t.Assignee); err != nil {
+					return "", "", pwAssigneeErr(err)
 				}
 				return u.FullName, u.UserID, nil
 			}
@@ -1082,10 +1082,18 @@ func (h *WorkboardHandler) resolveProjectWorkAssignee(c echo.Context, t *model.W
 		return "", "", &pwActionErr{"assignee"}
 	}
 	uid := strings.TrimSpace(c.FormValue("assignee_user_id"))
-	if err := checkAssigneeInOrg(h.userRepo, t.OrgID, assignee, uid, t.Assignee); err != nil {
-		return "", "", &pwActionErr{"assignee"}
+	if err := checkAssigneeOrDecide(h.userRepo, repository.OrgDecisionTask, t.TaskID, t.OrgID, assignee, uid, t.Assignee); err != nil {
+		return "", "", pwAssigneeErr(err)
 	}
 	return assignee, uid, nil
+}
+
+// pwAssigneeErr 95-284: 선택 화면 안내(409)는 그대로 돌려주고, 그 밖의 담당자 오류는 기존 화면 오류 코드로 바꾼다.
+func pwAssigneeErr(err error) error {
+	if he, ok := err.(*echo.HTTPError); ok && he.Code == http.StatusConflict {
+		return err
+	}
+	return &pwActionErr{"assignee"}
 }
 
 func (h *WorkboardHandler) canMutateProjectWorkAction(c echo.Context, t *model.WorkTask) error {

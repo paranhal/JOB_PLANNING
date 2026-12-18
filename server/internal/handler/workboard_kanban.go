@@ -376,8 +376,17 @@ func (o handlerKanbanOps) CurrentAssignee(key string) string {
 	return o.h.kanbanCurrentAssignee(key)
 }
 
-func (o handlerKanbanOps) CheckAssignee(org, assignee, current string) error {
-	return checkAssigneeInOrg(o.h.userRepo, org, assignee, "", current)
+// 95-284: 담당자가 다른 조직 사람이면 400 대신 소속·수행 조직 선택 화면 안내(409)로 막는다(저장하지 않는다).
+func (o handlerKanbanOps) CheckAssignee(key, org, assignee, current string) error {
+	kind, id := splitKanbanKey(key)
+	dk := ""
+	switch kind {
+	case "as":
+		dk = repository.OrgDecisionAS
+	case "task":
+		dk = repository.OrgDecisionTask
+	}
+	return checkAssigneeOrDecide(o.h.userRepo, dk, id, org, assignee, "", current)
 }
 
 func (o handlerKanbanOps) AssignDate(org, key, date, assignee string, start bool) error {

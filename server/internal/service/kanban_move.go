@@ -36,7 +36,7 @@ func errKanban(code string) error {
 // KanbanOps 구 칸반·신 칸반이 공유하는 실제 저장 동작.
 type KanbanOps interface {
 	CurrentAssignee(key string) string
-	CheckAssignee(org, assignee, current string) error
+	CheckAssignee(key, org, assignee, current string) error
 	AssignDate(org, key, date, assignee string, start bool) error
 	SetProgress(key string, start bool) error
 	Complete(key, date, note string) error
@@ -82,7 +82,7 @@ func ApplyKanbanMove(ops KanbanOps, in KanbanMove) error {
 		}
 	}
 	if strings.TrimSpace(assignee) != "" {
-		if err := ops.CheckAssignee(in.Org, assignee, cur); err != nil {
+		if err := ops.CheckAssignee(key, in.Org, assignee, cur); err != nil {
 			return err
 		}
 	}
