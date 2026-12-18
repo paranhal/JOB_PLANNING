@@ -185,7 +185,7 @@ func (h *WorkHandler) ListAll(c echo.Context) error {
 		skipRange = true
 	}
 
-	raw, err := h.repo.ListUnified("", nil, true, from, to)
+	raw, err := h.repo.ListUnifiedForOrg("", nil, true, from, to, currentOrg(c))
 	if err != nil {
 		return err
 	}

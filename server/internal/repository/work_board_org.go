@@ -15,6 +15,16 @@ func (r *WorkBoardRepo) ListBucketOnForOrg(bucket, date, mineUserID string, mine
 	return r.filterWorkListForOrg(items, orgID)
 }
 
+// ListUnifiedForOrg 95-284 §4.5: 전체 업무 목록을 보는 조직 기준으로 거른다(소속=보는 조직 또는 수행 조직=보는 조직).
+// orgID 가 비었거나 OrgAll(비젼관리자·전사 보기)이면 전부 돌려준다.
+func (r *WorkBoardRepo) ListUnifiedForOrg(mineUserID string, mineKeys []string, includeAllSales bool, from, to, orgID string) ([]model.WorkListItem, error) {
+	items, err := r.ListUnified(mineUserID, mineKeys, includeAllSales, from, to)
+	if err != nil {
+		return nil, err
+	}
+	return r.filterWorkListForOrg(items, orgID)
+}
+
 func (r *WorkBoardRepo) filterWorkListForOrg(items []model.WorkListItem, orgID string) ([]model.WorkListItem, error) {
 	out, err := r.keepItemsInOrg(items, orgID)
 	if err != nil {
