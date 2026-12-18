@@ -1462,6 +1462,7 @@ func (h *ASHandler) Action(c echo.Context) error {
 		"GroupMembers":         h.groupMembersForAS(c, as),
 		"Contacts":             contacts,
 		"DailyTask":            dailyTask,
+		"PlanPeriod":           asPlanPeriodView(as, dailyTask, now.Format("2006-01-02")),
 		"CanPlanEdit":          dailyTask != nil && canPlanEditTask(c, dailyTask),
 		"PlanEditHref":         planEditHrefFromTask(dailyTask),
 		"IsClosed":             closed,
@@ -1800,6 +1801,11 @@ func (h *ASHandler) Update(c echo.Context) error {
 		if raw := strings.TrimSpace(c.FormValue("visit_scheduled_date")); raw != "" && nextVisit == "" {
 			return c.Redirect(http.StatusSeeOther, asOpenHrefQuery(id, "err=date_year"))
 		}
+		// 95-288: 업무 기간(하루/여러 날). plan_present=1 일 때만 다룬다.
+		_, _, planErr := parseASPlanPeriod(c)
+		if planErr != "" {
+			return c.Redirect(http.StatusSeeOther, asOpenHrefQuery(id, "err="+planErr))
+		}
 		if raw := strings.TrimSpace(c.FormValue("complete_datetime")); raw != "" && as.CompleteDatetime == nil {
 			return c.Redirect(http.StatusSeeOther, asOpenHrefQuery(id, "err=date_year"))
 		}
@@ -1975,9 +1981,12 @@ func (h *ASHandler) Update(c echo.Context) error {
 			h.workRepo.LogOpenSupportCompleteAllow(as.ASID, as.ASNumber, n)
 		}
 	}
+	planStart, planEnd, _ := parseASPlanPeriod(c)
+	h.applyASPlanPeriod(as, planStart, planEnd)
 	h.syncASPlannedDailyTask(as.ASID)
 	if h.wbRepo != nil {
 		if daily, _ := h.wbRepo.GetTaskBySource(model.WBSourceAS, as.ASID); daily != nil {
+			h.alignASDailyStart(daily, planStart)
 			if err := savePostedActionSegments(c, h.wbRepo, daily); err != nil {
 				if errors.Is(err, errSegShift) {
 					return c.Redirect(http.StatusSeeOther, asOpenHrefQuery(id, "err=seg_shift"))
@@ -2276,6 +2285,12 @@ func actionErrMessage(code string) string {
 		return "근무구분에 맞는 처리유형을 선택하세요."
 	case "visit_date", "work_date_required":
 		return "작업일을 입력하세요."
+	case "plan_date_order":
+		return "업무 종료일이 시작일보다 앞입니다."
+	case "plan_end_required":
+		return "여러 날 업무는 종료일을 입력하세요."
+	case "plan_date_year":
+		return "업무 시작일·종료일의 연도를 확인하세요."
 	case "result_not_allowed":
 		return "완료 · 추가 조치 필요 · 이관만 선택할 수 있습니다."
 	case "work_time_pair":

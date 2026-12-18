@@ -90,7 +90,7 @@ func (r *WBRepo) syncASDailyTaskMain(as *model.ASReceipt, copyAsset bool) error 
 			WorkType:       model.WBWorkAS,
 			Title:          title,
 			Description:    as.Symptom,
-			DueDate:        visit,
+			DueDate:        planDue(visit, r.ASPlanEnd(as.ASID)),
 			WorkDate:       visit,
 			DurationMin:    30,
 			Status:         model.WBTaskWaiting,
@@ -128,7 +128,7 @@ func (r *WBRepo) syncASDailyTaskMain(as *model.ASReceipt, copyAsset bool) error 
 	if strings.TrimSpace(existing.CustomerID) == "" {
 		existing.CustomerID = as.CustomerID
 	}
-	existing.DueDate = visit
+	existing.DueDate = planDue(visit, r.ASPlanEnd(as.ASID))
 	nSeg, _ := r.CountStoredPlanSegments(existing.TaskID)
 	if nSeg == 0 && strings.TrimSpace(existing.StartTime) == "" {
 		existing.WorkDate = visit

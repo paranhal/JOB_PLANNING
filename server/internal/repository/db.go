@@ -1402,6 +1402,7 @@ INSERT OR IGNORE INTO codes (code_id, code_group, code_value, code_name, sort_or
 	applyLeaveCorrectionAdvanceV135(db)
 	applyOrgPerformV136(db)
 	applyOrgResolvePendingV137(db)
+	applyASPlanPeriodV138(db)
 	applySalesProjectSitesV131(db)
 	applySalesActivitySiteIndexV132(db)
 	applySalesStructureV133(db)

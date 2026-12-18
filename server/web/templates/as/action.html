@@ -333,6 +333,26 @@
         <input type="hidden" name="cause_detail" id="as-cause-detail" value="{{.AS.CauseDetail}}">
 
         <script type="application/json" id="as-cause-categories-json">{{.CauseCategoriesJSON}}</script>
+        {{with .PlanPeriod}}
+        <div class="rounded-xl border border-slate-200 p-3 space-y-2 min-w-0" data-as-plan-period
+             x-data="{ pm: '{{if .Multi}}multi{{else}}day{{end}}', ps: '{{.Start}}', pe: '{{.End}}' }">
+          <input type="hidden" name="plan_present" value="1">
+          <input type="hidden" name="plan_mode" :value="pm">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <p class="text-sm font-semibold text-slate-800">업무 기간</p>
+            <label class="inline-flex items-center gap-1"><input type="radio" value="day" x-model="pm" data-plan-radio="day"> 하루</label>
+            <label class="inline-flex items-center gap-1"><input type="radio" value="multi" x-model="pm" data-plan-radio="multi"> 여러 날 <span class="text-ui-xs text-ink-muted">(종료일 입력)</span></label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+            <label class="flex flex-col gap-1 text-xs text-slate-500 min-w-0">업무 시작일
+              <input type="date" name="plan_start" x-model="ps" class="w-full min-w-0 border border-slate-300 rounded-lg px-3 py-2 text-sm" data-plan-start>
+            </label>
+            <label class="flex flex-col gap-1 text-xs text-slate-500 min-w-0" x-show="pm === 'multi'" x-cloak>업무 종료일
+              <input type="date" name="plan_end" x-model="pe" :min="ps" :required="pm === 'multi'" :disabled="pm !== 'multi'" class="w-full min-w-0 border border-slate-300 rounded-lg px-3 py-2 text-sm" data-plan-end>
+            </label>
+          </div>
+        </div>
+        {{end}}
         <div id="as-action-sets" class="space-y-3">
           {{range .ActionSets}}
           {{template "as_action_set" dict "Set" . "Root" $}}
