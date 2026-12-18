@@ -16,27 +16,27 @@
     <table class="w-full text-ui">
       <thead class="text-ink-muted text-left">
         <tr>
-          <th class="p-3">이름</th>
-          {{if .ShowOrg}}<th class="p-3">조직</th>{{end}}
-          <th class="p-3">그룹장</th>
-          <th class="p-3">구성원</th>
-          <th class="p-3">기간</th>
-          <th class="p-3">사업</th>
-          <th class="p-3">상태</th>
+          <th class="p-3 text-center">이름</th>
+          {{if .ShowOrg}}<th class="p-3 text-center">조직</th>{{end}}
+          <th class="p-3 text-center">그룹장</th>
+          <th class="p-3 text-center">구성원</th>
+          <th class="p-3 text-center">기간</th>
+          <th class="p-3 text-center">사업</th>
+          <th class="p-3 text-center">상태</th>
         </tr>
       </thead>
       <tbody>
         {{range .Items}}
         <tr class="border-t border-line">
-          <td class="p-3">
+          <td class="p-3 text-center">
             <button type="button" class="text-primary" data-work-group-edit data-href="/work-groups/{{.GroupID}}" data-return-focus>{{.Name}}</button>
           </td>
-          {{if $.ShowOrg}}<td class="p-3">{{.OrgID}}</td>{{end}}
-          <td class="p-3">{{if .LeaderName}}{{.LeaderName}}{{else}}—{{end}}</td>
-          <td class="p-3">{{.MemberN}}</td>
-          <td class="p-3">{{if .StartDate}}{{.StartDate}}{{else}}—{{end}}{{if .EndDate}} ~ {{.EndDate}}{{end}}</td>
-          <td class="p-3">{{if .ProjectID}}{{.ProjectID}}{{else}}—{{end}}</td>
-          <td class="p-3"><span class="badge badge-neutral">{{if eq .Status "closed"}}종료{{else}}진행{{end}}</span></td>
+          {{if $.ShowOrg}}<td class="p-3 text-center">{{.OrgID}}</td>{{end}}
+          <td class="p-3 text-center">{{if .LeaderName}}{{.LeaderName}}{{else}}—{{end}}</td>
+          <td class="p-3 text-center">{{.MemberN}}</td>
+          <td class="p-3 text-center">{{if .StartDate}}{{.StartDate}}{{else}}—{{end}}{{if .EndDate}} ~ {{.EndDate}}{{end}}</td>
+          <td class="p-3 text-center">{{if .ProjectID}}{{.ProjectID}}{{else}}—{{end}}</td>
+          <td class="p-3 text-center"><span class="badge badge-neutral">{{if eq .Status "closed"}}종료{{else}}진행{{end}}</span></td>
         </tr>
         {{else}}
         <tr><td class="p-3 text-ink-muted" colspan="7">그룹이 없습니다.</td></tr>
