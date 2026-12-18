@@ -81,9 +81,12 @@ func boardURL(view, date string, keep url.Values) string {
 	return u
 }
 
+// asSplitRoleSuffix 같은 원본(AS·그룹 업무)에서 갈라진 업무를 서로 다른 카드로 센다.
+// asset: = 자산별 분리 업무, member: = 업무 그룹 구성원별 업무(95-262 #3·AS 그룹).
+// member: 를 빼면 그룹 구성원의 카드가 대표자 카드와 같은 키가 되어 일정표에서 한 사람만 보인다(95-291).
 func asSplitRoleSuffix(role string) string {
 	role = strings.TrimSpace(role)
-	if strings.HasPrefix(role, "asset:") {
+	if strings.HasPrefix(role, "asset:") || strings.HasPrefix(role, "member:") {
 		return "|" + role
 	}
 	return ""
