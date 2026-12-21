@@ -1111,7 +1111,9 @@ func attachBoardDropdowns(c echo.Context, data map[string]interface{}, view stri
 	})
 	with, _ := data["ViewGroupWith"].(bool)
 	toggle, _ := data["ViewGroupToggle"].(bool)
-	data["ShowGroupDropdown"] = toggle && userHasWorkGroup(c)
+	// 95-292: 그룹의 구성원이 아닌 조직관리자·비젼관리자도 조직에 그룹이 있으면 「그룹 포함/개인만」을 본다.
+	groups, _ := data["WorkGroups"].([]model.WorkGroup)
+	data["ShowGroupDropdown"] = toggle && (userHasWorkGroup(c) || (canActForOthers(c) && len(groups) > 0))
 	data["GroupDrop"] = uiDropData("group", "그룹", []uiDropItem{
 		{Value: viewGroupWith, Label: "그룹 포함", Hint: "내가 속한 그룹 업무를 함께", Href: "?scope=with", Selected: with},
 		{Value: viewGroupMine, Label: "개인만", Hint: "그룹 업무를 빼고 개인 업무만", Href: "?scope=personal", Selected: !with},

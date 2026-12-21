@@ -130,7 +130,8 @@ func applyViewGroupToTasks(c echo.Context, all, filtered []model.WorkTask, scope
 		if seen[t.TaskID] {
 			continue
 		}
-		if strings.TrimSpace(t.WorkGroupID) != "" && memberOfGroup(c, t.WorkGroupID) {
+		// 95-292: 조직관리자·비젼관리자는 구성원이 아니어도 조직의 그룹 업무를 「그룹 포함」으로 함께 본다.
+		if strings.TrimSpace(t.WorkGroupID) != "" && (memberOfGroup(c, t.WorkGroupID) || canActForOthers(c)) {
 			out = append(out, t)
 			seen[t.TaskID] = true
 		}
