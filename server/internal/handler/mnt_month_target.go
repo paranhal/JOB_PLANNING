@@ -259,7 +259,11 @@ func (h *WorkboardHandler) QuickRegisterMaintenance(c echo.Context) error {
 	if req.Month < 1 || req.Month > 12 {
 		req.Month = int(time.Now().Month())
 	}
-	plan, err := h.mntRepo.EnsureYearPlan(planOrg, year)
+	if y := repository.VisitDateYear(req.VisitDate); y != 0 && y != year { // 95-285: 방문일 연도의 계획·월
+		year = y
+		req.Month, _ = strconv.Atoi(req.VisitDate[5:7])
+	}
+	plan, err := ensureMntPlan(h.mntRepo, planOrg, req.VisitDate)
 	if err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
 	}

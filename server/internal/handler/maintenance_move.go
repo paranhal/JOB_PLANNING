@@ -3,7 +3,6 @@ package handler
 import (
 	"errors"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -26,6 +25,15 @@ func (h *MaintenanceHandler) moveVisitDate(c echo.Context, v *model.MaintenanceV
 	}
 	if date == "" {
 		return errors.New("날짜 형식이 아닙니다")
+	}
+	// 95-285: 날짜가 바뀌면 그 날짜 연도의 계획으로 연결한다.
+	if cur, err := h.repo.GetVisit(v.VisitID); err == nil && cur != nil {
+		v.PlanID = cur.PlanID
+		if cur.VisitDate != date {
+			if v.PlanID, err = h.repo.PlanIDForVisitDate(cur.PlanID, date); err != nil {
+				return err
+			}
+		}
 	}
 	v.VisitDate = date
 	if err := h.repo.UpdateVisit(*v); err != nil {
@@ -142,13 +150,6 @@ func (h *MaintenanceHandler) visitMoveWarnings(v model.MaintenanceVisit, date st
 			}
 		}
 	}
-	if h != nil && h.repo != nil && v.PlanID != "" {
-		if plan, err := h.repo.GetPlan(v.PlanID); err == nil && plan != nil && plan.PlanYear > 0 {
-			if y, err := strconv.Atoi(date[:4]); err == nil && y != plan.PlanYear {
-				add("계획 연도 밖입니다")
-			}
-		}
-	}
 	return out
 }
 
@@ -188,10 +189,20 @@ func (h *MaintenanceHandler) MoveVisit(c echo.Context) error {
 		})
 	}
 	if existing.Completed {
-		return jsonMoveErr(c, http.StatusConflict, "visit_completed", "완료된 방문은 옮길 수 없습니다")
+		return jsonMoveErr(c, http.StatusConflict, "visit_completed", repository.ErrCompletedYearMove.Error())
 	}
 	if h.visitHasOpenLive(existing.VisitID) {
 		return jsonMoveErr(c, http.StatusConflict, "visit_in_progress", "작업 중인 방문은 옮길 수 없습니다")
+	}
+	target, err := h.planForVisitDate(c, existing.PlanID, date) // 95-285
+	if err != nil {
+		var missing repository.PlanMissingError
+		if errors.As(err, &missing) {
+			return c.JSON(http.StatusConflict, map[string]any{
+				"error": err.Error(), "code": "plan_missing", "year": missing.Year, "can_create": isAdminRole(c),
+			})
+		}
+		return jsonMoveErr(c, http.StatusBadRequest, "update", err.Error())
 	}
 	v := *existing
 	if err := h.moveVisitDate(c, &v, date); err != nil {
@@ -206,10 +217,13 @@ func (h *MaintenanceHandler) MoveVisit(c echo.Context) error {
 		got = &v
 	}
 	return c.JSON(http.StatusOK, map[string]any{
-		"ok":       true,
-		"visit_id": got.VisitID,
-		"date":     got.VisitDate,
-		"from":     from,
-		"warnings": h.visitMoveWarnings(*got, got.VisitDate),
+		"ok":           true,
+		"visit_id":     got.VisitID,
+		"date":         got.VisitDate,
+		"from":         from,
+		"warnings":     h.visitMoveWarnings(*got, got.VisitDate),
+		"plan_id":      target,
+		"year":         repository.VisitDateYear(got.VisitDate),
+		"plan_changed": target != existing.PlanID,
 	})
 }

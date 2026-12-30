@@ -299,6 +299,8 @@
     .mnt-cal-main { min-width: 560px; }
   }
   .mnt-cal-chip-locked { @apply cursor-not-allowed; }
+  /* 95-285: 인접 연도 계획의 방문(읽기 전용) */
+  .mnt-cal-chip-other { @apply flex max-w-full items-center gap-1 rounded border border-dashed border-line-strong px-1 py-0.5 text-[10px] leading-tight text-ink-muted hover:underline; }
   /* 95-278: 「연차 보기」 해제 시 연차 블록만 숨긴다(Alpine x-show 는 안쪽 div 에만 있어 충돌하지 않는다). */
   #mnt_calendar.mnt-hide-leaves [data-mnt-leaves] { display: none; }
   .mnt-cal-cell [draggable="true"] { @apply cursor-grab; }

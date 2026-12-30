@@ -365,7 +365,7 @@ func (h *WorkboardHandler) ensureMntVisitForCustomer(c echo.Context, customerID,
 	if org == "" {
 		org = currentOrg(c)
 	}
-	plan, err := h.mntRepo.EnsureYearPlan(org, time.Now().Year())
+	plan, err := ensureMntPlan(h.mntRepo, org, workDate) // 95-285
 	if err != nil {
 		return "", err
 	}

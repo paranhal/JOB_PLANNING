@@ -59,6 +59,33 @@
   </div>
   {{end}}
 
+  {{if .YearMismatch}}
+  <section id="mnt-year-mismatch" class="rounded-xl border border-line bg-warning-soft px-4 py-3 space-y-2">
+    <h3 class="font-semibold text-ink">연도 불일치 방문 {{len .YearMismatch}}건</h3>
+    <p class="text-xs text-ink-muted">방문 날짜의 연도와 담긴 계획의 연도가 다릅니다. 고른 건만 날짜 연도 계획으로 옮깁니다. 날짜는 바뀌지 않습니다. 완료한 방문은 옮기지 않습니다.</p>
+    <form method="POST" action="/maintenance/{{.Plan.PlanID}}/year-mismatch/move" class="space-y-2">
+      <table class="w-full text-sm">
+        <thead><tr><th>선택</th><th>방문일</th><th>고객</th><th>담당</th><th>현재 계획</th><th>상태</th>{{if .CanEdit}}<th>이동</th>{{end}}</tr></thead>
+        <tbody>
+          {{range .YearMismatch}}
+          <tr>
+            <td>{{if and $.CanEdit .HasTargetPlan (not .Completed)}}<input type="checkbox" name="visit_id" value="{{.VisitID}}" aria-label="선택">{{end}}</td>
+            <td>{{.VisitDate}}</td>
+            <td><a class="text-primary hover:underline" data-link="text" href="/maintenance/visits/{{.VisitID}}">{{.OrgName}}</a></td>
+            <td>{{.Assignee}}</td>
+            <td>{{.PlanYear}}년</td>
+            <td>{{if .Completed}}완료{{else if not .HasTargetPlan}}{{.DateYear}}년 계획 없음 · <a class="underline" data-link="text" href="/maintenance/new?year={{.DateYear}}">만들기</a>{{else}}이동 가능{{end}}</td>
+            {{if $.CanEdit}}<td>{{if and .HasTargetPlan (not .Completed)}}<button type="submit" name="visit_id" value="{{.VisitID}}" class="btn-secondary btn-sm"
+              onclick="this.form.querySelectorAll('input[name=visit_id]').forEach(function(x){x.checked=false})">{{.DateYear}}년으로</button>{{end}}</td>{{end}}
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+      {{if .CanEdit}}<button type="submit" class="btn-primary btn-sm">선택한 건 옮기기</button>{{end}}
+    </form>
+  </section>
+  {{end}}
+
   <div class="flex flex-wrap items-center gap-1.5 text-xs text-gray-600" id="mnt-flow">
     <span class="text-gray-500">정기점검 화면 흐름</span>
     <span class="inline-flex items-center gap-1 rounded-full border border-gray-200 bg-white px-2 py-0.5"><span class="font-bold text-sky-800">①</span> 월 점검 대상 등록</span>

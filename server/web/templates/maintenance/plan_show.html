@@ -543,6 +543,9 @@ window.mntAssigneeMulti = function (cfg) {
   {{template "mnt_period_blocks" .}}
   {{template "mnt_unassigned_block" .}}
 
+  <div id="mnt-plan-years" hidden data-plan-year="{{.Plan.PlanYear}}" data-years="{{range $i, $y := .PlanYears}}{{if $i}},{{end}}{{$y}}{{end}}" data-can-create="{{if and .IsAdmin .CanEdit}}1{{end}}"></div>
+  <script src="/static/js/mnt_plan_year.js?v={{.AssetQuery}}"></script>
+
   <!-- 방문 추가 -->
   <div x-show="addOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
        @click.self="addOpen = false">
@@ -551,12 +554,13 @@ window.mntAssigneeMulti = function (cfg) {
         <h3 class="font-semibold text-gray-800">방문 추가</h3>
         <button type="button" @click="addOpen = false" class="text-gray-400 hover:text-gray-600">&times;</button>
       </div>
-      <form method="POST" action="/maintenance/{{.Plan.PlanID}}/visits" class="space-y-3 text-sm"
+      <form method="POST" action="/maintenance/{{.Plan.PlanID}}/visits" class="space-y-3 text-sm" data-mnt-visit-form
             {{if .AssigneeRequired}}data-require-assignee="1"{{end}}>
         <div>
           <label class="block text-gray-600 mb-1">날짜</label>
           <input type="date" name="visit_date" required class="w-full border border-gray-300 rounded-lg px-3 py-2"
                  :value="selectedDay">
+          <p data-mnt-year-note hidden class="text-xs text-warning mt-1"></p>
         </div>
         <div>
           <label class="block text-gray-600 mb-1">고객</label>
@@ -629,7 +633,7 @@ window.mntAssigneeMulti = function (cfg) {
         <h3 class="font-semibold text-gray-800">방문 일정 수정</h3>
         <button type="button" @click="editOpen = false" class="text-gray-400 hover:text-gray-600">&times;</button>
       </div>
-      <form method="POST" :action="'/maintenance/visits/' + edit.id + '/update'"
+      <form data-mnt-visit-form method="POST" :action="'/maintenance/visits/' + edit.id + '/update'"
             class="js-keep-modal space-y-3 text-sm" data-mnt-edit="1" x-ref="editVisitForm"
             @submit="submitEdit($event)">
         <p class="flash-warning rounded-card px-3 py-2 text-ui-sm" data-form-error
@@ -645,6 +649,7 @@ window.mntAssigneeMulti = function (cfg) {
           <label class="block text-gray-600 mb-1">날짜</label>
           <input type="date" name="visit_date" x-model="edit.date" :value="edit.date"
                  class="w-full border border-gray-300 rounded-lg px-3 py-2">
+          <p data-mnt-year-note hidden class="text-xs text-warning mt-1"></p>
         </div>
         <div>
           <label class="block text-gray-600 mb-1">고객</label>
@@ -1011,11 +1016,7 @@ window.mntAssigneeMulti = function (cfg) {
   <div id="mnt-cal-main" class="card mnt-cal-main">
     <div class="card-header flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2">
-        {{if gt $month 1}}
-        <a href="/maintenance/{{$pid}}?view=calendar&month={{subtract $month 1}}{{$sq}}{{$aq}}{{$sh}}" class="btn-ghost btn-sm" aria-label="이전 달">‹</a>
-        {{else}}
-        <span class="btn-ghost btn-sm text-ink-subtle">‹</span>
-        {{end}}
+        {{template "mnt_nav" dict "Nav" .PrevNav "Mark" "‹" "Label" "이전 달"}}
         <h3 class="font-semibold text-ink whitespace-nowrap">{{.Plan.PlanYear}}년</h3>
         <label class="sr-only" for="mnt-month-select">월 선택</label>
         <select id="mnt-month-select" class="select text-ui py-1"
@@ -1024,12 +1025,8 @@ window.mntAssigneeMulti = function (cfg) {
           <option value="{{$m}}" {{if eq $month $m}}selected{{end}}>{{$m}}월</option>
           {{end}}
         </select>
-        {{if lt $month 12}}
-        <a href="/maintenance/{{$pid}}?view=calendar&month={{add $month 1}}{{$sq}}{{$aq}}{{$sh}}" class="btn-ghost btn-sm" aria-label="다음 달">›</a>
-        {{else}}
-        <span class="btn-ghost btn-sm text-ink-subtle">›</span>
-        {{end}}
-        <a href="{{.TodayHref}}" class="btn-secondary btn-sm">오늘</a>
+        {{template "mnt_nav" dict "Nav" .NextNav "Mark" "›" "Label" "다음 달"}}
+        <a href="{{.TodayHref}}" class="btn-secondary btn-sm whitespace-nowrap">오늘</a>
       </div>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-ui-xs text-ink-muted" data-mnt-legend>
         <label class="inline-flex items-center gap-1 cursor-pointer select-none" for="mnt-leave-toggle" data-mnt-leave-label>
@@ -1053,12 +1050,15 @@ window.mntAssigneeMulti = function (cfg) {
           <div class="mnt-cal-cell min-h-[104px] p-1.5 align-top {{if .OtherMonth}}mnt-cal-other{{end}} {{if .Today}}mnt-cal-today{{end}} {{if .Selected}}mnt-cal-selected{{end}}"
                title="{{.DateTitle}}"
                {{if .Date}}data-date="{{.Date}}"{{end}}
-               {{if and .Date (not .OtherMonth)}}@click="selectDay('{{.Date}}')"{{end}}>
+               {{if and .Date (not .OtherMonth)}}@click="selectDay('{{.Date}}')"{{end}}
+               {{if .OtherHref}}data-other-href="{{.OtherHref}}" @click="location.href=$el.dataset.otherHref"{{end}}>
             {{if .Date}}
             <div class="flex items-center justify-between mb-1">
               {{if and .OtherMonth (not .OtherYear)}}
               <a href="/maintenance/{{$pid}}?view=calendar&month={{.Month}}&day={{.Date}}{{$sq}}{{$aq}}{{$sh}}"
                  class="text-xs font-semibold {{.DayClass}}" style="{{.DayStyle}}">{{.Day}}</a>
+              {{else if .OtherHref}}
+              <a href="{{.OtherHref}}" class="text-xs font-semibold {{.DayClass}}">{{.Day}}</a>
               {{else if .Today}}
               <span class="mnt-cal-num-today">{{.Day}}</span>
               {{else}}
@@ -1097,6 +1097,9 @@ window.mntAssigneeMulti = function (cfg) {
                 <span class="mnt-cal-dot-{{.State}}"></span>
                 <span class="truncate">{{.Label}}</span>
               </button>
+              {{end}}
+              {{range .OtherChips}}
+              <a class="mnt-cal-chip-other" href="{{.Href}}" title="{{.Title}}" @click.stop><span class="truncate">{{.Label}}</span></a>
               {{end}}
               {{if gt .More 0}}
               <button type="button" class="block w-full text-left text-[10px] text-ink-muted hover:underline"
@@ -1414,4 +1417,11 @@ window.mntAssigneeMulti = function (cfg) {
   });
 })();
 </script>
+{{end}}
+
+{{define "mnt_nav"}}
+{{if not .Nav}}<span class="btn-ghost btn-sm text-ink-subtle">{{.Mark}}</span>
+{{else if .Nav.Create}}<a href="{{.Nav.Href}}" class="btn-ghost btn-sm whitespace-nowrap" aria-label="{{.Nav.Year}}년 계획 만들기" title="{{.Nav.Year}}년 계획이 없습니다">{{.Mark}} {{.Nav.Year}}년 계획 만들기</a>
+{{else if .Nav.Blocked}}<span class="btn-ghost btn-sm text-ink-subtle" title="{{.Nav.Year}}년 계획이 없습니다">{{.Mark}}</span>
+{{else}}<a href="{{.Nav.Href}}" class="btn-ghost btn-sm" aria-label="{{.Label}}">{{.Mark}}</a>{{end}}
 {{end}}

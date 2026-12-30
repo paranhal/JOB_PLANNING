@@ -652,7 +652,9 @@ func (h *WorkboardHandler) kanbanReopen(key, to, date, assignee string) error {
 		if h.mntRepo != nil {
 			_ = h.mntRepo.SetVisitCompleted(id, false, "")
 			if date != "" {
-				_ = h.mntRepo.SetVisitDate(id, date)
+				if err := h.mntRepo.SetVisitDate(id, date); err != nil { // 95-285
+					return err
+				}
 			}
 		}
 		if t, _ := h.repo.GetTaskBySource(model.WBSourceMaintenance, id); t != nil {

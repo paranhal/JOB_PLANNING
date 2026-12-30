@@ -160,13 +160,13 @@ func TestResolveProjectIDSejongTwoLevel(t *testing.T) {
 	}
 
 	if err := NewMaintenanceRepo(db).InsertVisitFull(model.MaintenanceVisit{
-		PlanID: plan.PlanID, VisitDate: "2026-08-12", CustomerID: "C_SITE", ProductType: "세종KLAS",
+		PlanID: plan.PlanID, VisitDate: "2031-08-12", CustomerID: "C_SITE", ProductType: "세종KLAS",
 	}); err != nil {
 		t.Fatal(err)
 	}
 	var stored string
 	_ = db.QueryRow(`SELECT COALESCE(project_id,'') FROM maintenance_visits
-		WHERE customer_id='C_SITE' AND visit_date='2026-08-12'`).Scan(&stored)
+		WHERE customer_id='C_SITE' AND visit_date='2031-08-12'`).Scan(&stored)
 	if stored != "WPSEED02" {
 		t.Fatalf("생성 시점에 저장되어야 함: %q", stored)
 	}

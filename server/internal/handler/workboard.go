@@ -1460,6 +1460,9 @@ func (h *WorkboardHandler) Schedule(c echo.Context) error {
 				return err
 			}
 		}
+		if err := h.guardMntVisitYear("task", refID, date); err != nil {
+			return err
+		}
 		if err := placeTaskMovingSegments(c, h.repo, refID, date, start, end); err != nil {
 			if errors.Is(err, errSegDate) {
 				return c.Redirect(http.StatusSeeOther, redirectBack(c, "err=seg_date"))
@@ -1473,6 +1476,9 @@ func (h *WorkboardHandler) Schedule(c echo.Context) error {
 		}
 		openedTaskID = refID
 	case model.WBSourceAS, model.WBSourceMaintenance:
+		if err := h.guardMntVisitYear(kind, refID, date); err != nil {
+			return err
+		}
 		existing, err := h.repo.GetTaskBySource(kind, refID)
 		if err != nil {
 			return err
@@ -2047,6 +2053,9 @@ func (h *WorkboardHandler) CreateTask(c echo.Context) error {
 			}
 			sourceID = resolved
 			batchIDs[0] = resolved
+		}
+		if err := h.guardMntVisitYear(kind, sourceID, workDate); err != nil { // 95-285
+			return err
 		}
 		if existing, _ := h.repo.GetTaskBySource(kind, sourceID); existing != nil {
 			owner := strings.TrimSpace(sel.PrimaryName)
@@ -2743,6 +2752,11 @@ func (h *WorkboardHandler) UpdateTask(c echo.Context) error {
 		}
 		if cur, _ := h.repo.GetTask(existing.TaskID); cur != nil {
 			t.DueDate = cur.DueDate // 「전체 완료」로 줄어든 종료일을 저장값에 반영
+		}
+	}
+	if existing.SourceType == model.WBSourceMaintenance && t.WorkDate != existing.WorkDate { // 95-285
+		if err := h.guardMntVisitYear(model.WBSourceMaintenance, existing.SourceID, t.WorkDate); err != nil {
+			return err
 		}
 	}
 	if err := h.repo.UpdateTask(t); err != nil {

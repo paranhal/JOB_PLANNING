@@ -165,8 +165,21 @@
     }, 8000);
   }
 
-  function postMove(visitId, toDate, fromDateNow, isUndo) {
-    var body = "date=" + encodeURIComponent(toDate);
+  // 95-285: 화면의 계획 연도와 다른 연도 칸인가
+  function crossesPlanYear(to) {
+    var el = document.getElementById("mnt-plan-years");
+    var year = el ? el.getAttribute("data-plan-year") : "";
+    return !!year && String(to || "").slice(0, 4) !== year;
+  }
+
+  function hasPlanFor(to) {
+    var el = document.getElementById("mnt-plan-years");
+    var years = String((el && el.getAttribute("data-years")) || "").split(",");
+    return years.indexOf(String(to || "").slice(0, 4)) >= 0;
+  }
+
+  function postMove(visitId, toDate, fromDateNow, isUndo, createPlan) {
+    var body = "date=" + encodeURIComponent(toDate) + (createPlan ? "&create_plan=1" : "");
     return fetch("/maintenance/visits/" + encodeURIComponent(visitId) + "/move", {
       method: "POST",
       headers: csrfHeaders(),
@@ -180,6 +193,11 @@
       });
     }).then(function (r) {
       if (!r.ok) {
+        var j = r.json || {};
+        if (j.code === "plan_missing" && j.can_create && !createPlan &&
+            root.confirm(j.year + "년 계획이 없습니다. " + j.year + "년 계획을 만들고 옮길까요?")) {
+          return postMove(visitId, toDate, fromDateNow, isUndo, true);
+        }
         var chip = document.querySelector('#mnt-cal-grid [data-visit-id="' + visitId + '"]');
         var src = cellOfDate(fromDateNow);
         if (chip && src) revertChip(chip, src);
@@ -188,6 +206,13 @@
         return r;
       }
       clearErr();
+      if (r.json && r.json.plan_changed) {
+        // 옮겨 간 방문은 다른 계획 소속이라 다시 읽어 읽기 전용 칩으로 보인다.
+        var u = new URL(root.location.href);
+        u.searchParams.set("ok", r.json.year + "년 계획으로 옮겼습니다");
+        root.location.assign(u.toString());
+        return r;
+      }
       var chip = document.querySelector('#mnt-cal-grid [data-visit-id="' + visitId + '"]');
       if (chip) chip.setAttribute("data-date", toDate);
       if (!isUndo) {
@@ -260,6 +285,10 @@
     if (!chip || !cell) return Promise.resolve({ ok: false });
     if (chip.getAttribute("data-locked") === "1" || chip.getAttribute("draggable") !== "true") {
       return Promise.resolve({ skipped: true, locked: true });
+    }
+    // 계획이 없는 해는 서버 응답 뒤에 생성 확인 한 번만 묻는다.
+    if (crossesPlanYear(to) && hasPlanFor(to) && !root.confirm(to.slice(0, 4) + "년 계획으로 옮깁니다. 계속할까요?")) {
+      return Promise.resolve({ skipped: true });
     }
     applyOptimistic(chip, cell);
     moveAlpineCard(visitId, from, to);

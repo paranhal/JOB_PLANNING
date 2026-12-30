@@ -59,6 +59,8 @@ type MntCalDay struct {
 	Visits      []model.MaintenanceVisit
 	Chips       []MntCalChip
 	More        int
+	OtherChips  []MntOtherChip // 95-285 인접 연도 계획 방문(읽기 전용)
+	OtherHref   string         // 95-285 그 연도 계획의 이 날짜
 }
 
 // MntVisitBoard 칸반 열 묶음

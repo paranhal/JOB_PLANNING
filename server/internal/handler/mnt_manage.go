@@ -106,10 +106,15 @@ func (h *MaintenanceHandler) ManagePlan(c echo.Context) error {
 		}
 	}
 
+	mismatch, err := h.repo.ListYearMismatchVisits(plan.OrgID) // 95-285
+	if err != nil {
+		return err
+	}
 	prof.mark("prepare")
 	return c.Render(http.StatusOK, "maintenance/plan_manage.html", attachViewGroup(c, map[string]interface{}{
 		"Title": fmt.Sprintf("정기점검 관리 %d년", plan.PlanYear), "Active": NavMaintenance,
 		"Plan": plan, "Plans": plans, "IsAdmin": isAdminRole(c),
+		"YearMismatch": mismatch,
 		"Regions": regions, "Assignees": assignees,
 		"Unassigned": unassigned, "UnassignedGroups": unassignedGroups, "UnassignedMonth": um,
 		"DupCount": dupCount,

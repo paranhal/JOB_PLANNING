@@ -114,10 +114,26 @@ func (h *MaintenanceHandler) ListPlans(c echo.Context) error {
 }
 
 func (h *MaintenanceHandler) NewPlanPage(c echo.Context) error {
+	year := time.Now().Year()
+	if q, err := strconv.Atoi(c.QueryParam("year")); err == nil && planYearOutOfRange(q) == "" { // 95-285
+		year = q
+	}
+	holidayCount, siteCount := 0, 0
+	if h.holidayRepo != nil {
+		if set, err := h.holidayRepo.DatesSet(year); err == nil {
+			holidayCount = len(set)
+		}
+	}
+	if h.repo != nil {
+		cfgs, _ := h.repo.ListSiteConfigs()
+		siteCount = len(repository.FilterSiteConfigsByOrg(cfgs, currentOrg(c)))
+	}
 	return c.Render(200, "maintenance/plan_new.html", map[string]interface{}{
-		"Title":  "연도 계획 등록",
-		"Active": NavMaintenance,
-		"Year":   time.Now().Year(),
+		"Title":        "연도 계획 등록",
+		"Active":       NavMaintenance,
+		"Year":         year,
+		"HolidayCount": holidayCount,
+		"SiteCount":    siteCount,
 	})
 }
 
@@ -293,6 +309,19 @@ func (h *MaintenanceHandler) ShowPlan(c echo.Context) error {
 	if !dayInWeeks(weeks, selDay) {
 		selDay = defaultSelectedDay(plan.PlanYear, month, today, shown)
 	}
+	// 95-285: 다른 연도 칸에는 그 연도 계획의 방문을 읽기 전용으로 보인다.
+	adjExtra := ""
+	if scopeAll && showScopeToggle {
+		adjExtra = "&all=1"
+	}
+	h.attachAdjacentYearChips(weeks, plan, adjExtra, func(list []model.MaintenanceVisit) []model.MaintenanceVisit {
+		if showScopeToggle && !scopeAll {
+			list = filterVisitsByAssignee(list, assigneeKeys(c))
+		}
+		h.hydrateVisitPeople(list)
+		list = filterVisitsByAssigneeKey(list, assigneeKey, groupMembers, userName)
+		return h.maskForeignVisitAssignees(c, filterVisitsByScheduleShow(list, showPlan, showAct))
+	})
 	openLive := h.openLiveVisitIDs(shown)
 	prof.mark("open_live")
 	attachCalendarChips(weeks, today, selDay, openLive)
@@ -331,6 +360,12 @@ func (h *MaintenanceHandler) ShowPlan(c echo.Context) error {
 			break
 		}
 	}
+	var planYears []int // 95-285: 이미 읽은 목록에서 같은 조직 연도만 (쿼리 추가 없음)
+	for _, p := range plans {
+		if p.OrgID == plan.OrgID {
+			planYears = append(planYears, p.PlanYear)
+		}
+	}
 	mntData := map[string]interface{}{
 		"Title":               fmt.Sprintf("정기점검 %d년", plan.PlanYear),
 		"Active":              NavMaintenance,
@@ -354,6 +389,9 @@ func (h *MaintenanceHandler) ShowPlan(c echo.Context) error {
 		"Month":               month,
 		"MonthVisits":         shown,
 		"Weeks":               weeks,
+		"PrevNav":             h.mntNavLink(c, plan, month, -1, qScope+qAssignee+qShow),
+		"NextNav":             h.mntNavLink(c, plan, month, 1, qScope+qAssignee+qShow),
+		"PlanYears":           planYears,
 		"Board":               board,
 		"AssigneeKey":         assigneeKey,
 		"AssigneeLabel":       calAssigneeLabel(assigneeKey, calGroups, calPeople),
@@ -585,6 +623,12 @@ func (h *MaintenanceHandler) AddVisit(c echo.Context) error {
 	if requiresAssigneeChoice(c) && !assigneeFilled(v.Assignee, "", v.WorkGroupID) && len(v.People) == 0 {
 		return rejectAssigneeRequired(c, planURLFrom(c, planID, ""))
 	}
+	target, err := h.planForVisitDate(c, planID, v.VisitDate) // 95-285
+	if err != nil {
+		setFlashErrCookie(c, err.Error())
+		return c.Redirect(http.StatusSeeOther, planURLFrom(c, planID, ""))
+	}
+	v.PlanID = target
 	visitID, err := h.repo.InsertVisitFullID(v)
 	if err != nil {
 		setFlashErrCookie(c, err.Error())
@@ -596,8 +640,11 @@ func (h *MaintenanceHandler) AddVisit(c echo.Context) error {
 	if h.wbRepo != nil {
 		_, _ = h.wbRepo.EnsureMaintenanceTasks()
 	}
-	h.recordVisitAssign(c, v.VisitID, v.Assignee, planID, v.CustomerID, v.ProductType, v.VisitDate)
-	h.repo.TouchPlanUpdated(planID)
+	h.recordVisitAssign(c, v.VisitID, v.Assignee, target, v.CustomerID, v.ProductType, v.VisitDate)
+	h.repo.TouchPlanUpdated(target)
+	if target != planID {
+		return c.Redirect(http.StatusSeeOther, planDayURL(target, v.VisitDate, fmt.Sprintf("%d년 계획에 등록했습니다", repository.VisitDateYear(v.VisitDate))))
+	}
 	return c.Redirect(http.StatusSeeOther, planURLFrom(c, planID, ""))
 }
 
@@ -642,6 +689,10 @@ func (h *MaintenanceHandler) AssignUnassignedSlot(c echo.Context) error {
 	v.VisitID = visitID
 	if h.wbRepo != nil {
 		_, _ = h.wbRepo.EnsureMaintenanceTasks()
+	}
+	if got, e := h.repo.GetVisit(visitID); e == nil && got != nil && got.PlanID != planID {
+		h.recordVisitAssign(c, v.VisitID, v.Assignee, got.PlanID, cust, product, date)
+		return c.Redirect(http.StatusSeeOther, planDayURL(got.PlanID, date, fmt.Sprintf("%d년 계획에 등록했습니다", repository.VisitDateYear(date))))
 	}
 	h.recordVisitAssign(c, v.VisitID, v.Assignee, planID, cust, product, date)
 	h.repo.TouchPlanUpdated(planID)
@@ -690,8 +741,20 @@ func (h *MaintenanceHandler) UpdateVisit(c echo.Context) error {
 		v.Completed = existing.Completed
 		v.CompletedDate = existing.CompletedDate
 	}
+	target := existing.PlanID
+	if v.VisitDate != existing.VisitDate { // 95-285
+		if existing.Completed && repository.VisitDateYear(v.VisitDate) != repository.VisitDateYear(existing.VisitDate) {
+			return echo.NewHTTPError(http.StatusBadRequest, repository.ErrCompletedYearMove.Error())
+		}
+		if target, err = h.planForVisitDate(c, existing.PlanID, v.VisitDate); err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+		}
+	}
 	if err := h.moveVisitDate(c, &v, v.VisitDate); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+	}
+	if target != existing.PlanID {
+		return c.Redirect(http.StatusSeeOther, planDayURL(target, v.VisitDate, fmt.Sprintf("%d년 계획으로 옮겼습니다", repository.VisitDateYear(v.VisitDate))))
 	}
 	back := planURLFrom(c, planID, "")
 	sep := "?"

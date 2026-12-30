@@ -223,6 +223,15 @@ func (r *MaintenanceRepo) AssignSlotID(v model.MaintenanceVisit) (string, error)
 	if v.EntryCategory == "" {
 		v.EntryCategory = "normal"
 	}
+	requested := v.PlanID
+	target, err := r.PlanIDForVisitDate(v.PlanID, v.VisitDate) // 95-285
+	if err != nil {
+		return "", err
+	}
+	v.PlanID = target
+	if target != requested {
+		r.TouchPlanUpdated(target)
+	}
 	if v.People == nil && strings.TrimSpace(v.Assignee) == "" {
 		v.Assignee = r.AssigneeForVisit(v.PlanID, v.CustomerID, v.ProductType, v.VisitDate)
 	}

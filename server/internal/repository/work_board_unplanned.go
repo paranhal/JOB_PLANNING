@@ -763,7 +763,11 @@ func (r *WorkBoardRepo) AssignUnplannedDate(key, date, assignee, assigneeUID str
 			PlanID: planID, VisitDate: date, CustomerID: cust,
 			ProductType: product, Assignee: strings.TrimSpace(assignee), EntryCategory: "normal",
 		}
-		return NewMaintenanceRepo(r.db).InsertVisitFull(v)
+		mnt := NewMaintenanceRepo(r.db)
+		if v.PlanID, err = mnt.PlanIDForVisitDate(v.PlanID, v.VisitDate); err != nil { // 95-285
+			return err
+		}
+		return mnt.InsertVisitFull(v)
 	case "task":
 		wb := NewWBRepo(r.db)
 		oldName, oldUID := readAssigneePair(r.db, "work_tasks", "task_id", id, "assignee", "assignee_user_id")
@@ -858,7 +862,12 @@ func (r *WorkBoardRepo) HoldUnplanned(key, reason, date string) error {
 			PlanID: planID, VisitDate: date, CustomerID: cust,
 			ProductType: product, Notes: note, EntryCategory: "normal",
 		}
-		return NewMaintenanceRepo(r.db).InsertVisitFull(v)
+		mnt := NewMaintenanceRepo(r.db)
+		var err error
+		if v.PlanID, err = mnt.PlanIDForVisitDate(v.PlanID, v.VisitDate); err != nil { // 95-285
+			return err
+		}
+		return mnt.InsertVisitFull(v)
 	case "task":
 		wb := NewWBRepo(r.db)
 		t, err := wb.GetTask(id)

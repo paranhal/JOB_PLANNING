@@ -202,12 +202,19 @@ func (h *MaintenanceHandler) parseBulkAssign(c echo.Context, plan *model.Mainten
 		skipWE := c.FormValue("skip_weekend") != "0"
 		holidays := map[string]bool{}
 		if h.holidayRepo != nil && skipWE {
-			if set, e := h.holidayRepo.DatesSet(plan.PlanYear); e == nil {
-				holidays = set
+			for _, y := range []int{plan.PlanYear, repository.VisitDateYear(from), repository.VisitDateYear(to)} { // 95-285
+				if set, e := h.holidayRepo.DatesSet(y); e == nil {
+					for d := range set {
+						holidays[d] = true
+					}
+				}
 			}
 		}
 		days := workdaysInclusive(from, to, skipWE, holidays)
 		dates, err = spreadSlotDates(selected, days, perDay)
+		if err == nil {
+			err = h.checkPlanYears(plan, dates)
+		}
 		return dates, selected, skipped, err
 	}
 	same := strings.TrimSpace(firstNonEmpty(c.FormValue("visit_date"), c.FormValue("date")))
@@ -217,7 +224,7 @@ func (h *MaintenanceHandler) parseBulkAssign(c echo.Context, plan *model.Mainten
 	for _, s := range selected {
 		dates[slotKeyOf(s)] = same
 	}
-	return dates, selected, skipped, nil
+	return dates, selected, skipped, h.checkPlanYears(plan, dates)
 }
 
 func (h *MaintenanceHandler) PreviewAssignUnassignedSlotsBulk(c echo.Context) error {
@@ -253,7 +260,8 @@ func (h *MaintenanceHandler) PreviewAssignUnassignedSlotsBulk(c echo.Context) er
 		sites := byDay[d]
 		out.Days = append(out.Days, bulkAssignDay{Date: d, N: len(sites), Sites: sites})
 		if assignee != "" && h.repo != nil {
-			n, _ := h.repo.CountVisitsByAssigneeOn(plan.PlanID, assignee, d)
+			planID, _ := h.repo.PlanIDForVisitDate(plan.PlanID, d) // 95-285
+			n, _ := h.repo.CountVisitsByAssigneeOn(planID, assignee, d)
 			if n > 0 {
 				out.Warnings = append(out.Warnings, fmt.Sprintf("%s %s 기존 방문 %d건", d, assignee, n))
 			}
@@ -336,4 +344,14 @@ func (h *MaintenanceHandler) AssignUnassignedSlotsBulk(c echo.Context) error {
 		})
 	}
 	return h.manageOKRedirect(c, plan.PlanID, msg)
+}
+
+// checkPlanYears 95-285: 날짜 연도의 계획이 하나라도 없으면 아무것도 저장하지 않는다.
+func (h *MaintenanceHandler) checkPlanYears(plan *model.MaintenancePlan, dates map[string]string) error {
+	for _, d := range dates {
+		if _, err := h.repo.PlanIDForVisitDate(plan.PlanID, d); err != nil {
+			return err
+		}
+	}
+	return nil
 }

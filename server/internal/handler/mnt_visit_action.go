@@ -303,6 +303,13 @@ func (h *MaintenanceHandler) UpdateVisitAction(c echo.Context) error {
 			return h.renderVisitAction(c, &v, "방문일을 확인해 주세요.")
 		}
 		if parsed != "" {
+			if parsed != existing.VisitDate { // 95-285: 날짜 연도의 계획으로 연결
+				target, perr := h.planForVisitDate(c, existing.PlanID, parsed)
+				if perr != nil {
+					return h.renderVisitAction(c, &v, perr.Error())
+				}
+				v.PlanID = target
+			}
 			v.VisitDate = parsed
 		}
 	}

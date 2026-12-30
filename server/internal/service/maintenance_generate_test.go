@@ -814,3 +814,31 @@ func TestAutoGenerateNewModeOrgProducts(t *testing.T) {
 	}
 }
 
+// 95-285: 다음 해 계획은 12월에도 1월부터 자동 배정된다.
+func TestAutoGenerate95_285NextYearJanuary(t *testing.T) {
+	db, err := repository.InitDB(filepath.Join(t.TempDir(), "gen285.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(`INSERT INTO customers (customer_id, org_name, official_name, is_active, org_id)
+		VALUES ('c285','학교','학교',1,?)`, model.OrgIDLibrary); err != nil {
+		t.Fatal(err)
+	}
+	repo := repository.NewMaintenanceRepo(db)
+	repo.Now = func() time.Time { return time.Date(2026, 12, 30, 9, 0, 0, 0, time.Local) }
+	if err := repo.UpsertSiteConfig(&model.MaintenanceSiteConfig{CustomerID: "c285", ShortName: "학교", Region: "서울", InspectionCycle: "monthly"}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := repo.CreatePlanForOrg(model.OrgIDLibrary, 2027, "2027")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := AutoGenerateMaintenanceWithOrder(repo, p.PlanID, GenerateOrderNear, 2027, 1); err != nil {
+		t.Fatal(err)
+	}
+	visits, err := repo.ListVisitsByMonth(p.PlanID, 2027, 1)
+	if err != nil || len(visits) != 1 {
+		t.Fatalf("visits=%d err=%v", len(visits), err)
+	}
+}

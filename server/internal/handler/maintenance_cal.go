@@ -346,7 +346,7 @@ func buildDayChips(visits []model.MaintenanceVisit, today string, limit int, ope
 		}
 		if v.Completed {
 			ch.Locked = true
-			ch.LockHint = "완료된 방문은 옮길 수 없습니다"
+			ch.LockHint = repository.ErrCompletedYearMove.Error()
 		} else if openLive[v.VisitID] {
 			ch.Locked = true
 			ch.LockHint = "작업 중인 방문은 옮길 수 없습니다"

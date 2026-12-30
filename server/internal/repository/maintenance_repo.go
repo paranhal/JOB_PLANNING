@@ -451,6 +451,9 @@ func (r *MaintenanceRepo) InsertVisitFullID(v model.MaintenanceVisit) (string, e
 	if v.EntryCategory == "" {
 		v.EntryCategory = "normal"
 	}
+	if err := r.checkPlanYear(v.PlanID, v.VisitDate); err != nil { // 95-285
+		return "", err
+	}
 	if strings.TrimSpace(v.ProjectID) == "" {
 		v.ProjectID = resolveStoredProjectID(r.db, v.CustomerID, v.ProductType, model.ScopeWorkMaintenance)
 	}
@@ -492,6 +495,29 @@ func (r *MaintenanceRepo) UpdateVisit(v model.MaintenanceVisit) error {
 	if v.VisitDate == "" || v.CustomerID == "" {
 		return fmt.Errorf("날짜와 고객을 선택하세요")
 	}
+	// 95-285: 날짜가 바뀌면 v.PlanID(호출자가 해석한 계획)의 연도가 맞아야 한다. 날짜를 그대로 두는 저장은 기존 계획을 지킨다.
+	var oldPlan, oldDate string
+	var wasDone int
+	if err := r.db.QueryRow(`SELECT plan_id, visit_date, COALESCE(completed,0) FROM maintenance_visits WHERE visit_id=?`, v.VisitID).Scan(&oldPlan, &oldDate, &wasDone); err != nil {
+		return fmt.Errorf("방문을 찾을 수 없습니다")
+	}
+	if strings.TrimSpace(v.VisitDate) == strings.TrimSpace(oldDate) || strings.TrimSpace(v.PlanID) == "" {
+		v.PlanID = oldPlan
+	}
+	if strings.TrimSpace(v.VisitDate) != strings.TrimSpace(oldDate) {
+		if err := r.checkPlanYear(v.PlanID, v.VisitDate); err != nil {
+			return err
+		}
+		if v.PlanID != oldPlan {
+			if wasDone != 0 {
+				return ErrCompletedYearMove
+			}
+			var same int
+			if err := r.db.QueryRow(`SELECT COUNT(*) FROM maintenance_plans a JOIN maintenance_plans b ON COALESCE(a.org_id,'')=COALESCE(b.org_id,'') WHERE a.plan_id=? AND b.plan_id=?`, oldPlan, v.PlanID).Scan(&same); err != nil || same == 0 {
+				return fmt.Errorf("다른 조직의 계획으로는 옮길 수 없습니다")
+			}
+		}
+	}
 	autoRound := v.RoundNo <= 0
 	if autoRound {
 		v.RoundNo = r.nextRoundNo(v.PlanID, v.CustomerID, v.ProductType, v.VisitDate, v.VisitID)
@@ -521,12 +547,12 @@ func (r *MaintenanceRepo) UpdateVisit(v model.MaintenanceVisit) error {
 	oldName, oldUID := readAssigneePair(r.db, "maintenance_visits", "visit_id", v.VisitID, "assignee", "assignee_user_id")
 	res, err := r.db.Exec(`
 		UPDATE maintenance_visits SET
-			visit_date=?, customer_id=?, entry_category=?, notes=?,
+			plan_id=?, visit_date=?, customer_id=?, entry_category=?, notes=?,
 			assignee=?, assignee_user_id=?, product_type=?, completed=?, completed_date=?, project_id=?, dup_reason=?,
 			round_no=?, work_group_id=?,
 			start_time=?, end_time=?, travel_min=?, duration_min=?
 		WHERE visit_id=?`,
-		v.VisitDate, v.CustomerID, v.EntryCategory, nullIfEmpty(v.Notes),
+		v.PlanID, v.VisitDate, v.CustomerID, v.EntryCategory, nullIfEmpty(v.Notes),
 		nullIfEmpty(v.Assignee), nullIfEmpty(uid), nullIfEmpty(v.ProductType),
 		completed, nullIfEmpty(completedDate), nullIfEmpty(v.ProjectID), v.DupReason,
 		v.VisitRound(), nullIfEmpty(v.WorkGroupID),
@@ -542,6 +568,10 @@ func (r *MaintenanceRepo) UpdateVisit(v model.MaintenanceVisit) error {
 	logUpdate(r.db, "maintenance_visits", "visit_id", v.VisitID, v.VisitDate, before)
 	stampAssignedIfChanged(r.db, "maintenance_visits", "visit_id", v.VisitID, oldName, oldUID, v.Assignee, uid)
 	_ = r.syncVisitAssigneeRows(v)
+	if v.PlanID != oldPlan {
+		r.TouchPlanUpdated(oldPlan)
+		r.TouchPlanUpdated(v.PlanID)
+	}
 	r.invalidateOpenUnassignedSlotsCache()
 	return nil
 }
@@ -842,10 +872,19 @@ func (r *MaintenanceRepo) SetVisitDate(visitID, visitDate string) error {
 	if visitID == "" || visitDate == "" {
 		return nil
 	}
+	var oldPlan, oldDate string
+	var done int
+	if e := r.db.QueryRow(`SELECT plan_id, visit_date, COALESCE(completed,0) FROM maintenance_visits WHERE visit_id=?`, visitID).Scan(&oldPlan, &oldDate, &done); e != nil || done != 0 || oldDate == visitDate {
+		return nil
+	}
+	target, err := r.PlanIDForVisitDate(oldPlan, visitDate) // 95-285
+	if err != nil {
+		return err
+	}
 	_, err = r.db.Exec(`
-		UPDATE maintenance_visits SET visit_date=?
+		UPDATE maintenance_visits SET visit_date=?, plan_id=?
 		WHERE visit_id=? AND visit_date!=? AND COALESCE(completed,0)=0`,
-		visitDate, visitID, visitDate)
+		visitDate, target, visitID, visitDate)
 	if err != nil && strings.Contains(strings.ToUpper(err.Error()), "UNIQUE") {
 		return nil
 	}

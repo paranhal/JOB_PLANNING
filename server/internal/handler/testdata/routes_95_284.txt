@@ -293,6 +293,7 @@ POST /maintenance/:id/duplicates org
 GET /maintenance/:id/manage org
 GET /maintenance/:id/month-targets org
 POST /maintenance/:id/month-targets org
+POST /maintenance/:id/year-mismatch/move org
 POST /maintenance/:id/month-targets/bulk org
 POST /maintenance/:id/month-targets/:tid/cancel org
 POST /maintenance/:id/month-targets/:tid/move org

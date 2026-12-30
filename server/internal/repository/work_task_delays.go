@@ -271,7 +271,13 @@ func (r *WBRepo) CarryTask(old *model.WorkTask, newWork, newDue, reason, byID, b
 			if completed != 0 {
 				return fmt.Errorf("완료된 정기점검 방문은 이월할 수 없습니다")
 			}
-			if _, err := tx.Exec(`UPDATE maintenance_visits SET visit_date=? WHERE visit_id=? AND COALESCE(completed,0)=0`, srcDate, old.SourceID); err != nil {
+			var planID string
+			_ = tx.QueryRow(`SELECT plan_id FROM maintenance_visits WHERE visit_id=?`, old.SourceID).Scan(&planID)
+			target, err := planIDForVisitDate(tx, planID, srcDate) // 95-285
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`UPDATE maintenance_visits SET visit_date=?, plan_id=? WHERE visit_id=? AND COALESCE(completed,0)=0`, srcDate, target, old.SourceID); err != nil {
 				return err
 			}
 		}

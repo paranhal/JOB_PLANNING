@@ -175,6 +175,9 @@ func (h *WorkboardHandler) batchOneSource(c echo.Context, kind, sourceID string,
 	if sourceID == "" {
 		return nil, &WorkBatchItem{Reason: "대상 없음"}, nil
 	}
+	if err := h.guardMntVisitYear(kind, sourceID, workDate); err != nil { // 95-285
+		return nil, nil, err
+	}
 	if existing, _ := h.repo.GetTaskBySource(kind, sourceID); existing != nil {
 		label := existing.Title
 		return nil, &WorkBatchItem{ID: sourceID, Label: label, Reason: "이미 등록됨", TaskID: existing.TaskID}, nil

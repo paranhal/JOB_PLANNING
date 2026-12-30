@@ -531,6 +531,7 @@ func main() {
 	maint.GET("/:id/duplicates", h.Maintenance.DuplicatesPreview, adminOnly)
 	maint.POST("/:id/duplicates", h.Maintenance.CollapseDuplicates, adminOnly)
 	maint.GET("/:id/manage", h.Maintenance.ManagePlan)
+	maint.POST("/:id/year-mismatch/move", h.Maintenance.MoveYearMismatch, mntEdit)
 	maint.GET("/:id/month-targets", h.Maintenance.MonthTargetPanelJSON)
 	maint.POST("/:id/month-targets", h.Maintenance.RegisterMonthTargets, mntEdit)
 	maint.POST("/:id/month-targets/bulk", h.Maintenance.BulkMonthTargets, mntEdit)
