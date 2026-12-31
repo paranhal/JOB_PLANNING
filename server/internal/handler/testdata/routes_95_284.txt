@@ -297,7 +297,6 @@ POST /maintenance/:id/year-mismatch/move org
 POST /maintenance/:id/month-targets/bulk org
 POST /maintenance/:id/month-targets/:tid/cancel org
 POST /maintenance/:id/month-targets/:tid/move org
-POST /maintenance/:id/copy org
 POST /maintenance/:id/status org
 POST /maintenance/:id/bulk-assignee org
 POST /maintenance/:id/bulk-delete org
@@ -815,3 +814,13 @@ POST /admin/data/product-categories/:id/deactivate admin
 POST /admin/data/product-categories/:id/delete admin
 GET /admin/backup admin
 POST /admin/backup admin
+GET /maintenance/import org
+POST /maintenance/import org
+GET /maintenance/import/xlsx org
+GET /maintenance/import/template.xlsx org
+POST /maintenance/import/xlsx org
+POST /maintenance/import/xlsx/apply org
+POST /maintenance/import/xlsx/errors org
+GET /maintenance/contracts/:site_id org
+POST /maintenance/contracts/:site_id org
+GET /maintenance/contracts org

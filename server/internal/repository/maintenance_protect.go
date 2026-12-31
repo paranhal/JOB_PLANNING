@@ -195,14 +195,14 @@ func (r *MaintenanceRepo) duplicateDropsFromVisitsRange(visits []model.Maintenan
 
 func (r *MaintenanceRepo) collectDuplicateDrops(visits []model.MaintenanceVisit) []DuplicateDrop {
 	type key struct {
-		cust  string
+		cust  string // 95-294: 고객+사업
 		slot  string
 		round int
 	}
 	best := map[key]model.MaintenanceVisit{}
 	var drops []DuplicateDrop
 	for _, v := range visits {
-		k := key{v.CustomerID, model.VisitProductSlotKey(v.ProductType), v.VisitRound()}
+		k := key{model.UnitKey(v.CustomerID, v.ProjectID), model.VisitProductSlotKey(v.ProductType), v.VisitRound()}
 		cur, ok := best[k]
 		if !ok {
 			best[k] = v
@@ -218,7 +218,7 @@ func (r *MaintenanceRepo) collectDuplicateDrops(visits []model.MaintenanceVisit)
 		}
 		var prod model.MaintenanceVisit
 		for _, slot := range []string{"klas", "rfid"} {
-			if p, ok := best[key{v.CustomerID, slot, v.VisitRound()}]; ok {
+			if p, ok := best[key{model.UnitKey(v.CustomerID, v.ProjectID), slot, v.VisitRound()}]; ok {
 				prod = p
 				break
 			}
@@ -229,10 +229,10 @@ func (r *MaintenanceRepo) collectDuplicateDrops(visits []model.MaintenanceVisit)
 		keep, lose := pickBetterMonthVisit(v, prod)
 		drops = append(drops, DuplicateDrop{Drop: lose, Keep: keep})
 		if keep.VisitID == v.VisitID {
-			delete(best, key{prod.CustomerID, model.VisitProductSlotKey(prod.ProductType), prod.VisitRound()})
-			best[key{v.CustomerID, "generic", v.VisitRound()}] = v
+			delete(best, key{model.UnitKey(prod.CustomerID, prod.ProjectID), model.VisitProductSlotKey(prod.ProductType), prod.VisitRound()})
+			best[key{model.UnitKey(v.CustomerID, v.ProjectID), "generic", v.VisitRound()}] = v
 		} else {
-			delete(best, key{v.CustomerID, "generic", v.VisitRound()})
+			delete(best, key{model.UnitKey(v.CustomerID, v.ProjectID), "generic", v.VisitRound()})
 		}
 	}
 	seen := map[string]struct{}{}

@@ -784,13 +784,13 @@ window.mntAssigneeMulti = function (cfg) {
           {{range $g.Slots}}
           <tr data-slot="1" data-name="{{if .ShortName}}{{.ShortName}}{{else}}{{.OrgName}}{{end}}" data-product="{{.ProductType}}" data-region="{{.Region}}"
               x-show="visible($el)">
-            <td class="py-1.5 pr-3 font-medium text-ink">{{if .ShortName}}{{.ShortName}}{{else}}{{.OrgName}}{{end}}</td>
+            <td class="py-1.5 pr-3 font-medium text-ink">{{if .ShortName}}{{.ShortName}}{{else}}{{.OrgName}}{{end}}{{if .ProjectName}}<span class="block text-ui-xs font-normal text-ink-muted">{{.ProjectName}}</span>{{end}}</td>
             <td class="py-1.5 pr-3">{{if .ProductType}}{{.ProductType}}{{else}}점검{{end}}</td>
             <td class="py-1.5 pr-3 text-ink-muted">{{if .Region}}{{.Region}}{{else}}—{{end}}</td>
             {{if $.CanEdit}}
             <td class="py-1.5">
               <button type="button" class="btn-secondary btn-sm"
-                      data-id="{{.CustomerID}}" data-product="{{.ProductType}}" data-assignee="{{.LastAssignee}}"
+                      data-id="{{.UnitKey}}" data-product="{{.ProductType}}" data-assignee="{{.LastAssignee}}"
                       @click="openSlot($event.currentTarget)">일정 정하기</button>
             </td>
             {{end}}
@@ -881,13 +881,13 @@ window.mntAssigneeMulti = function (cfg) {
           {{range .Unassigned}}
           <tr data-slot="1" data-name="{{if .ShortName}}{{.ShortName}}{{else}}{{.OrgName}}{{end}}" data-product="{{.ProductType}}"
               x-show="visible($el)">
-            <td class="py-1.5 pr-3 font-medium text-ink">{{if .ShortName}}{{.ShortName}}{{else}}{{.OrgName}}{{end}}</td>
+            <td class="py-1.5 pr-3 font-medium text-ink">{{if .ShortName}}{{.ShortName}}{{else}}{{.OrgName}}{{end}}{{if .ProjectName}}<span class="block text-ui-xs font-normal text-ink-muted">{{.ProjectName}}</span>{{end}}</td>
             <td class="py-1.5 pr-3">{{if .ProductType}}{{.ProductType}}{{else}}—{{end}}</td>
             <td class="py-1.5 pr-3 text-xs">{{if .TargetCarry}}<span class="text-ink-muted">{{.TargetMonth}}월 등록 · 미배정</span>{{else if .TargetMonth}}{{.TargetMonth}}월 등록{{else if .UnconfirmedQuarter}}분기 점검 미확정{{else}}{{maintCycleLabel .Cycle}}{{end}}{{if .RegionPending}} <span class="badge-neutral text-[10px]">지역 담당 예정{{if .RegionAssigneeName}} · {{.RegionAssigneeName}}{{end}}</span>{{end}}</td>
             {{if $.CanEdit}}
             <td class="py-1.5">
               <button type="button" class="btn-secondary btn-sm"
-                      data-id="{{.CustomerID}}" data-product="{{.ProductType}}"
+                      data-id="{{.UnitKey}}" data-product="{{.ProductType}}"
                       @click="openSlot($event.currentTarget)">배정</button>
             </td>
             {{end}}

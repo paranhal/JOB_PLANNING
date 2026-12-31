@@ -1,0 +1,57 @@
+{{define "title"}}엑셀로 점검 사이트 등록 · {{appName}}{{end}}
+
+{{define "content"}}
+<div class="space-y-4">
+  <div>
+    <h2 class="text-xl font-bold text-ink">{{.Year}}년 점검 사이트 엑셀 등록</h2>
+    <p class="text-sm text-ink-muted">양식을 내려받아 작성한 뒤 올리면 미리보기를 보여 줍니다. 「적용」을 누르기 전에는 저장하지 않습니다.</p>
+  </div>
+  {{if .FlashErr}}<p class="rounded-control border border-line bg-warning-soft p-3 text-sm text-warning" role="alert">{{.FlashErr}}</p>{{end}}
+  <section class="card p-4 space-y-3">
+    <div class="flex flex-wrap gap-2">
+      <a class="btn-secondary btn-sm" href="/maintenance/import/template.xlsx?org={{.Org}}&year={{.Year}}">양식 내려받기</a>
+      <a class="btn-secondary btn-sm" href="/maintenance/import?org={{.Org}}&year={{.Year}}">전년 사업에서 가져오기</a>
+    </div>
+    <form method="POST" action="/maintenance/import/xlsx" enctype="multipart/form-data" class="flex flex-wrap items-end gap-2" id="mnt-xlsx-upload">
+      <input type="hidden" name="org" value="{{.Org}}">
+      <input type="hidden" name="year" value="{{.Year}}">
+      <label class="text-ui-xs text-ink-muted">대상 사업
+        <select name="dest" class="input text-sm block">
+          <option value="new" {{if eq .Dest "new"}}selected{{end}}>새 사업 만들기</option>
+          {{range .Projects}}<option value="{{.ID}}" {{if eq .ID $.Dest}}selected{{end}}>{{.Name}}</option>{{end}}
+        </select></label>
+      <label class="text-ui-xs text-ink-muted">새 사업 이름
+        <input type="text" name="new_name" value="{{.NewName}}" maxlength="100" class="input text-sm block"></label>
+      <label class="text-ui-xs text-ink-muted">엑셀 파일(.xlsx)
+        <input type="file" name="file" accept=".xlsx" required class="input text-sm block"></label>
+      <button type="submit" class="btn-secondary btn-sm">미리보기</button>
+    </form>
+  </section>
+
+  {{if .Rows}}
+  <section class="card p-4 space-y-3">
+    <h3 class="font-semibold text-ink">미리보기 {{len .Rows}}행{{if .ErrorLines}} · 오류 {{len .ErrorLines}}행(등록하지 않음){{end}}</h3>
+    {{if .ErrorLines}}
+    <ul class="text-sm text-warning space-y-0.5" data-xlsx-errors>{{range .ErrorLines}}<li>{{.}}</li>{{end}}</ul>
+    <form method="POST" action="/maintenance/import/xlsx/errors">
+      <input type="hidden" name="org" value="{{.Org}}">
+      <input type="hidden" name="year" value="{{.Year}}">
+      <input type="hidden" name="payload" value="{{.Payload}}">
+      <button type="submit" class="btn-secondary btn-sm">오류 행 내려받기</button>
+    </form>
+    {{end}}
+    <form method="POST" action="/maintenance/import/xlsx/apply" class="space-y-3" id="mnt-xlsx-apply" data-pick-confirm="적용할까요?">
+      <input type="hidden" name="org" value="{{.Org}}">
+      <input type="hidden" name="year" value="{{.Year}}">
+      <input type="hidden" name="dest" value="{{.Dest}}">
+      <input type="hidden" name="new_name" value="{{.NewName}}">
+      <input type="hidden" name="file_name" value="{{.FileName}}">
+      <input type="hidden" name="payload" value="{{.Payload}}">
+      {{template "site_pick_table" (dict "ID" "pick-xlsx" "Name" "row" "Unit" "곳" "HasExtra" true "Rows" .Rows "Columns" (list "행" "사이트명" "지역" "점검대상" "주기" "상태"))}}
+      {{if .CanEdit}}<button type="submit" class="btn-primary btn-sm"><span>선택 <span data-pick-total>0</span>곳 적용</span></button>{{end}}
+    </form>
+  </section>
+  {{end}}
+</div>
+<script src="/static/js/site_pick_table.js?v={{.AssetQuery}}"></script>
+{{end}}

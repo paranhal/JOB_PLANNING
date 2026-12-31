@@ -127,25 +127,13 @@
             <button type="submit" class="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm">계획 생성</button>
           </form>
         </section>
-        <section class="bg-white rounded-lg border border-gray-200 p-3 space-y-2">
-          <h4 class="text-sm font-semibold text-gray-800">올해 계획 복사해서 새 연도 만들기</h4>
-          <p class="text-[11px] text-gray-500">사이트·주기·담당자 설정을 가져오고 방문일은 비웁니다.</p>
-          <form id="np-copy-form" method="POST" action="/maintenance/{{.Plan.PlanID}}/copy" class="flex flex-wrap items-end gap-2">
-            <div>
-              <label class="block text-[11px] text-gray-500 mb-1" for="np-copy-src">원본 연도</label>
-              <select id="np-copy-src" class="border rounded-lg px-2 py-1.5 text-sm">
-                {{range .Plans}}
-                <option value="{{.PlanID}}" {{if eq .PlanID $.Plan.PlanID}}selected{{end}}>{{.PlanYear}}년</option>
-                {{end}}
-              </select>
-            </div>
-            <div>
-              <label class="block text-[11px] text-gray-500 mb-1" for="np-copy-year">새 연도</label>
-              <input id="np-copy-year" type="number" name="plan_year" value="{{.NewYear}}" required min="2000" max="{{.MaxPlanYear}}"
-                     class="border rounded-lg px-3 py-1.5 text-sm w-28">
-            </div>
-            <button type="submit" class="px-3 py-1.5 bg-indigo-600 text-white rounded-lg text-sm">계획 복사</button>
-          </form>
+        <section class="bg-surface rounded-lg border border-line p-3 space-y-2" id="mnt-site-import-box">
+          <h4 class="text-sm font-semibold text-ink">전년 사업에서 점검 사이트 가져오기</h4>
+          <p class="text-xs text-ink-muted">사업별로 점검 사이트를 고르거나 엑셀로 등록합니다. 방문 일정은 만들지 않습니다.</p>
+          <div class="flex flex-wrap gap-2">
+            <a class="btn-secondary btn-sm" href="/maintenance/import?org={{.Plan.OrgID}}&year={{.Plan.PlanYear}}">{{.Plan.PlanYear}}년 사이트 등록</a>
+            <a class="btn-secondary btn-sm" href="/maintenance/import?org={{.Plan.OrgID}}&year={{.NewYear}}">{{.NewYear}}년 사이트 등록</a>
+          </div>
         </section>
       </div>
     </div>
@@ -333,7 +321,7 @@
           <tbody class="divide-y">
             {{range .Slots}}
             <tr>
-              <td class="py-1.5 pr-3">{{if .ShortName}}{{.ShortName}}{{else}}{{.OrgName}}{{end}}</td>
+              <td class="py-1.5 pr-3">{{if .ShortName}}{{.ShortName}}{{else}}{{.OrgName}}{{end}}{{if .ProjectName}}<span class="block text-ui-xs text-ink-muted">{{.ProjectName}}</span>{{end}}</td>
               <td class="py-1.5 pr-3">{{if .ProductType}}{{.ProductType}}{{else}}—{{end}}</td>
               <td class="py-1.5 pr-3 text-xs">{{if .TargetCarry}}<span class="text-gray-500">{{.TargetMonth}}월 등록 · 미배정</span>{{else if .TargetMonth}}{{.TargetMonth}}월 등록{{else if .UnconfirmedQuarter}}분기 점검 미확정{{else}}{{maintCycleLabel .Cycle}}{{end}}</td>
             </tr>
@@ -396,65 +384,65 @@
     </form>
   </section>
 
-  <section class="bg-white rounded-xl border border-gray-200 p-4 space-y-3">
-    <h3 class="font-semibold text-gray-800">방문 일괄 삭제</h3>
-    <p class="text-xs text-gray-500">조건으로 고른 뒤 건수를 확인하고 지웁니다. 당월·이전 달은 제외됩니다 (§23.11).</p>
+  <section class="card p-4 space-y-3" id="mnt-bulk-delete">
+    <h3 class="font-semibold text-ink">방문 일괄 삭제</h3>
+    <p class="text-xs text-ink-muted">조건으로 고른 뒤 목록을 확인하고 지웁니다. 완료·조치 기록이 있는 방문과 지난달 이전 방문은 지울 수 없습니다. 점검 사이트 설정과 고객은 지우지 않습니다.</p>
     <form method="POST" action="/maintenance/{{.Plan.PlanID}}/bulk-delete" class="flex flex-wrap items-end gap-2">
-      <div>
-        <label class="block text-[11px] text-gray-500 mb-1">월</label>
-        <select name="month" class="border rounded-lg px-2 py-1.5 text-sm">
+      <label class="text-ui-xs text-ink-muted">월
+        <select name="month" class="input text-sm block">
           <option value="">전체</option>
-          {{range seq 12}}<option value="{{.}}" {{if eq (printf "%d" .) $.FilterMonth}}selected{{end}}>{{.}}월</option>{{end}}
-        </select>
-      </div>
-      <div>
-        <label class="block text-[11px] text-gray-500 mb-1">지역</label>
-        <select name="region" class="border rounded-lg px-2 py-1.5 text-sm">
+          {{range seq 12}}<option value="{{.}}" {{if eq (printf "%d" .) (printf "%d" $.DeleteFilter.Month)}}selected{{end}}>{{.}}월</option>{{end}}
+        </select></label>
+      <label class="text-ui-xs text-ink-muted">사업
+        <select name="project_id" class="input text-sm block">
           <option value="">전체</option>
-          {{range .Regions}}<option value="{{.}}" {{if eq . $.FilterRegion}}selected{{end}}>{{.}}</option>{{end}}
-        </select>
-      </div>
-      <div>
-        <label class="block text-[11px] text-gray-500 mb-1">점검대상</label>
-        <select name="product_type" class="border rounded-lg px-2 py-1.5 text-sm">
+          <option value="none" {{if eq .DeleteFilter.ProjectID "none"}}selected{{end}}>사업 없음</option>
+          {{range .DeleteProjects}}<option value="{{.ID}}" {{if eq .ID $.DeleteFilter.ProjectID}}selected{{end}}>{{.Name}}</option>{{end}}
+        </select></label>
+      {{if .ImportBatches}}
+      <label class="text-ui-xs text-ink-muted">등록 배치
+        <select name="batch_id" class="input text-sm block">
           <option value="">전체</option>
-          {{if $.UseOrgProductLegend}}{{range $.OrgProducts}}<option value="{{.Name}}" {{if eq $.FilterProduct .Name}}selected{{end}}>{{.Name}}</option>{{end}}{{else}}
-          <option value="KLAS" {{if eq $.FilterProduct "KLAS"}}selected{{end}}>KLAS</option>
-          <option value="앤로보틱스" {{if eq $.FilterProduct "앤로보틱스"}}selected{{end}}>앤로보틱스</option>
+          {{range .ImportBatches}}<option value="{{.ID}}" {{if eq .ID $.DeleteFilter.BatchID}}selected{{end}}>{{.At}} · {{.DestName}} {{.Added}}건</option>{{end}}
+        </select></label>
+      {{end}}
+      <label class="text-ui-xs text-ink-muted">지역
+        <select name="region" class="input text-sm block">
+          <option value="">전체</option>
+          {{range .Regions}}<option value="{{.}}" {{if eq . $.DeleteFilter.Region}}selected{{end}}>{{.}}</option>{{end}}
+        </select></label>
+      <label class="text-ui-xs text-ink-muted">점검대상
+        <select name="product_type" class="input text-sm block">
+          <option value="">전체</option>
+          {{if $.UseOrgProductLegend}}{{range $.OrgProducts}}<option value="{{.Name}}" {{if eq $.DeleteFilter.Product .Name}}selected{{end}}>{{.Name}}</option>{{end}}{{else}}
+          <option value="KLAS" {{if eq $.DeleteFilter.Product "KLAS"}}selected{{end}}>KLAS</option>
+          <option value="앤로보틱스" {{if eq $.DeleteFilter.Product "앤로보틱스"}}selected{{end}}>앤로보틱스</option>
           {{end}}
-        </select>
-      </div>
-      <button type="submit" class="px-3 py-1.5 border border-red-300 text-red-700 rounded-lg text-sm">건수 확인</button>
+        </select></label>
+      <label class="flex items-center gap-1 text-sm"><input type="checkbox" name="policy" value="draft_auto" {{if eq .DeletePolicy "draft_auto"}}checked{{end}}> 당월 자동 배정분도 삭제</label>
+      <button type="submit" class="btn-secondary btn-sm">목록 확인</button>
     </form>
-    {{if .Preview}}
-    <div class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-      조건에 맞는 방문 {{len .Preview}}건 — 삭제 가능 {{.PreviewN}}건, 당월·이전 제외 {{.PreviewSkip}}건.
-    </div>
-    <div class="overflow-x-auto max-h-56 overflow-y-auto border rounded-lg">
-      <table class="min-w-full text-xs">
-        <thead class="bg-gray-50 text-left text-gray-500">
-          <tr><th class="px-3 py-1">날짜</th><th class="px-3 py-1">기관</th><th class="px-3 py-1">대상</th><th class="px-3 py-1">상태</th></tr>
-        </thead>
-        <tbody class="divide-y">
-          {{range .Preview}}
-          <tr>
-            <td class="px-3 py-1">{{.VisitDate}}</td>
-            <td class="px-3 py-1">{{if .ShortName}}{{.ShortName}}{{else}}{{.OrgName}}{{end}}</td>
-            <td class="px-3 py-1">{{if .ProductType}}{{.ProductType}}{{else}}—{{end}}</td>
-            <td class="px-3 py-1">{{if visitProtected .VisitDate}}<span class="text-amber-800">기간 보호</span>{{else}}<span class="text-red-700">삭제 예정</span>{{end}}</td>
-          </tr>
-          {{end}}
-        </tbody>
-      </table>
-    </div>
-    {{if gt .PreviewN 0}}
-    <form method="POST" action="/maintenance/{{.Plan.PlanID}}/bulk-delete" class="flex gap-2"
-          onsubmit="return confirm('삭제 가능한 {{.PreviewN}}건을 지울까요? 당월·이전 {{.PreviewSkip}}건은 남습니다.');">
+    {{if .DeletePreview}}
+    <p class="text-sm text-ink">조건에 맞는 방문 {{len .DeleteRows}}건 — 삭제 가능 {{.DeleteCan}}건, 제외 {{.DeleteBlocked}}건.</p>
+    {{if or .DeleteRows .DeleteTargetRows}}
+    <form method="POST" action="/maintenance/{{.Plan.PlanID}}/bulk-delete" class="space-y-3" id="mnt-delete-form"
+          onsubmit="return window.confirm('선택한 방문 ' + this.querySelectorAll('input[name=visit_id]:checked').length + '건을 삭제할까요? 되돌릴 수 없습니다.');">
       <input type="hidden" name="confirm" value="1">
-      <input type="hidden" name="month" value="{{.FilterMonth}}">
-      <input type="hidden" name="region" value="{{.FilterRegion}}">
-      <input type="hidden" name="product_type" value="{{.FilterProduct}}">
-      <button type="submit" class="px-3 py-1.5 bg-red-600 text-white rounded-lg text-sm">확인하고 삭제</button>
+      <input type="hidden" name="picked" value="1">
+      <input type="hidden" name="month" value="{{if .DeleteFilter.Month}}{{.DeleteFilter.Month}}{{end}}">
+      <input type="hidden" name="project_id" value="{{.DeleteFilter.ProjectID}}">
+      <input type="hidden" name="batch_id" value="{{.DeleteFilter.BatchID}}">
+      <input type="hidden" name="region" value="{{.DeleteFilter.Region}}">
+      <input type="hidden" name="product_type" value="{{.DeleteFilter.Product}}">
+      <input type="hidden" name="policy" value="{{.DeletePolicy}}">
+      {{if .DeleteRows}}{{template "site_pick_table" (dict "ID" "pick-delete" "Name" "visit_id" "Unit" "건" "Rows" .DeleteRows "Columns" (list "방문일" "사이트" "점검대상" "사업" "지역" "등록" "상태"))}}{{end}}
+      {{if .DeleteTargetRows}}
+      <h4 class="text-sm font-semibold text-ink">월 점검 대상 등록도 취소</h4>
+      {{template "site_pick_table" (dict "ID" "pick-targets" "Name" "target_id" "Unit" "건" "Rows" .DeleteTargetRows "Columns" (list "월" "사이트" "점검대상"))}}
+      {{end}}
+      <label class="block text-sm">삭제 사유{{if eq .DeletePolicy "draft_auto"}} *{{end}}
+        <input type="text" name="reason" maxlength="200" class="input w-full max-w-md block" {{if eq .DeletePolicy "draft_auto"}}required{{end}}></label>
+      <button type="submit" class="btn-primary btn-sm">선택한 방문 삭제</button>
     </form>
     {{end}}
     {{end}}
@@ -465,6 +453,7 @@
   {{end}}
 
 </div>
+<script src="/static/js/site_pick_table.js?v={{.AssetQuery}}"></script>
 <script>
 (function () {
   var sel = document.getElementById('mnt-year-select');
@@ -505,12 +494,7 @@
     hd.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hd.click(); }
     });
-    var src = document.getElementById('np-copy-src');
-    var form = document.getElementById('np-copy-form');
-    if (src && form) {
-      src.addEventListener('change', function () { form.action = '/maintenance/' + src.value + '/copy'; });
-    }
-  })();
+      })();
   var panel = document.querySelector('[data-month-target-panel]');
   if (!panel) return;
   var planId = panel.getAttribute('data-plan-id');

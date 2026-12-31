@@ -14,6 +14,7 @@ const (
 
 // MaintenanceMonthTarget 기간 주기 사이트를 특정 달에 점검 대상으로 올린 기록. 95-45.
 type MaintenanceMonthTarget struct {
+	ProjectID       string // 95-294
 	TargetID        string
 	PlanID          string
 	OrgID           string

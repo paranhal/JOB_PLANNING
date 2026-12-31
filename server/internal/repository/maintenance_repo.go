@@ -460,7 +460,7 @@ func (r *MaintenanceRepo) InsertVisitFullID(v model.MaintenanceVisit) (string, e
 	r.applyVisitGroupAndDefaults(&v)
 	autoRound := v.RoundNo <= 0
 	if autoRound {
-		v.RoundNo = r.nextRoundNo(v.PlanID, v.CustomerID, v.ProductType, v.VisitDate, "")
+		v.RoundNo = r.nextRoundNo(v.PlanID, v.CustomerID, v.ProductType, v.VisitDate, "", v.ProjectID)
 	}
 	if err := r.guardVisitRound(v, "", autoRound, true); err != nil {
 		return "", err
@@ -678,7 +678,7 @@ func (r *MaintenanceRepo) ListUnassignedMonthSlots(planID string, year, month in
 	if err != nil {
 		return nil, err
 	}
-	return listUnassignedMonthSlotsFrom(configs, visits, year, month), nil
+	return listUnassignedMonthSlotsFrom(r.ScopeForPlan(planID, configs), visits, year, month), nil
 }
 
 func listUnassignedMonthSlotsFrom(configs []model.MaintenanceSiteConfig, visits []model.MaintenanceVisit, year, month int) []model.UnassignedMonthSlot {
@@ -687,26 +687,28 @@ func listUnassignedMonthSlotsFrom(configs []model.MaintenanceSiteConfig, visits 
 	for _, cfg := range configs {
 		cfgBy[cfg.CustomerID] = cfg
 	}
+	unit := model.UnitResolver(configs)
 	covered := map[string]map[string]map[int]bool{}
 	for _, v := range visits {
 		if year > 0 && month > 0 && !strings.HasPrefix(v.VisitDate, prefix) {
 			continue
 		}
-		if covered[v.CustomerID] == nil {
-			covered[v.CustomerID] = map[string]map[int]bool{}
+		uk := unit(v.CustomerID, v.ProjectID, v.ProductType)
+		if covered[uk] == nil {
+			covered[uk] = map[string]map[int]bool{}
 		}
 		cat := cfgBy[v.CustomerID].Products
 		key := model.VisitProductSlotKeyFor(v.ProductType, cat)
-		if covered[v.CustomerID][key] == nil {
-			covered[v.CustomerID][key] = map[int]bool{}
+		if covered[uk][key] == nil {
+			covered[uk][key] = map[int]bool{}
 		}
-		covered[v.CustomerID][key][v.VisitRound()] = true
+		covered[uk][key][v.VisitRound()] = true
 	}
 	var out []model.UnassignedMonthSlot
 	for _, cfg := range configs {
 		need := cfg.SiteRounds()
 		slots := model.SiteDueProductSlots(cfg, month)
-		have := covered[cfg.CustomerID]
+		have := covered[cfg.UnitKey()]
 		genericN := 0
 		if have != nil {
 			genericN = len(have["generic"])
@@ -782,12 +784,14 @@ func (r *MaintenanceRepo) HasQuarterSkip(planID, customerID, slotKey string, yea
 
 // HasVisitInMonth 해당 달·기관(·점검대상)에 방문이 있는지.
 // product 가 있으면 슬롯 키(klas/rfid/generic)로 대상별로 판정한다.
-func (r *MaintenanceRepo) HasVisitInMonth(planID, customerID string, year, month int, product string) bool {
+func (r *MaintenanceRepo) HasVisitInMonth(planID, customerID string, year, month int, product string, projectID ...string) bool {
 	prefix := model.MonthPrefix(year, month) + "%"
+	pj := optProject(projectID)
 	rows, err := r.db.Query(`
 		SELECT COALESCE(product_type,'') FROM maintenance_visits
-		WHERE plan_id=? AND customer_id=? AND visit_date LIKE ?`,
-		planID, customerID, prefix)
+		WHERE plan_id=? AND customer_id=? AND visit_date LIKE ?
+		  AND (?='' OR COALESCE(project_id,'')='' OR project_id=?)`,
+		planID, customerID, prefix, pj, pj)
 	return r.scanVisitProductMatch(rows, err, customerID, product)
 }
 

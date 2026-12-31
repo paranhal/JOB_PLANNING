@@ -51,59 +51,6 @@ func (r *MaintenanceRepo) ListPlansWithCountsInOrg(orgID string) ([]PlanListItem
 	return out, rows.Err()
 }
 
-// CopyPlan 새 연도 계획을 만들고 지난해 방문의 담당자·점검대상을 날짜 없이 넘긴다 (§23.10).
-func (r *MaintenanceRepo) CopyPlan(sourcePlanID string, destYear int, title string) (*model.MaintenancePlan, error) {
-	src, err := r.GetPlan(sourcePlanID)
-	if err != nil || src == nil {
-		return nil, fmt.Errorf("원본 계획을 찾을 수 없습니다")
-	}
-	if destYear < 2000 || destYear > 2100 {
-		return nil, fmt.Errorf("연도를 입력하세요")
-	}
-	if destYear == src.PlanYear {
-		return nil, fmt.Errorf("같은 연도로는 복사할 수 없습니다")
-	}
-	if strings.TrimSpace(src.OrgID) == "" {
-		return nil, fmt.Errorf("조직이 없는 계획은 복사할 수 없습니다")
-	}
-	title = strings.TrimSpace(title)
-	if title == "" {
-		title = fmt.Sprintf("%d년 정기점검", destYear)
-	}
-	dest, err := r.CreatePlanForOrg(src.OrgID, destYear, title)
-	if err != nil {
-		return nil, err
-	}
-	visits, err := r.ListVisits(src.PlanID)
-	if err != nil {
-		return dest, err
-	}
-	type key struct{ cust, product string }
-	best := map[key]model.MaintenanceVisit{}
-	for _, v := range visits {
-		if len(strings.TrimSpace(v.VisitDate)) < 10 {
-			continue
-		}
-		k := key{v.CustomerID, strings.TrimSpace(v.ProductType)}
-		cur, ok := best[k]
-		if !ok || v.VisitDate > cur.VisitDate {
-			best[k] = v
-		}
-	}
-	for _, v := range best {
-		tpl := model.MaintenanceVisit{
-			PlanID: dest.PlanID, VisitDate: "", CustomerID: v.CustomerID,
-			ProductType: v.ProductType, Assignee: v.Assignee,
-			EntryCategory: v.EntryCategory, ProjectID: v.ProjectID, Notes: "복사(날짜 미정)",
-		}
-		if err := r.InsertVisitFull(tpl); err != nil {
-			return dest, err
-		}
-	}
-	r.TouchPlanUpdated(dest.PlanID)
-	return dest, nil
-}
-
 // VisitFilter 일괄 담당자·삭제 조건 (§23.10).
 type VisitFilter struct {
 	Month   int
@@ -237,17 +184,17 @@ func (r *MaintenanceRepo) AssignSlotID(v model.MaintenanceVisit) (string, error)
 	}
 	v.DupReason = strings.TrimSpace(v.DupReason)
 	exceptID := ""
-	if tpl := r.findUndatedVisit(v.PlanID, v.CustomerID, v.ProductType); tpl != nil {
+	if tpl := r.findUndatedVisit(v.PlanID, v.CustomerID, v.ProductType, v.ProjectID); tpl != nil {
 		exceptID = tpl.VisitID
 	}
 	autoRound := v.RoundNo <= 0
 	if autoRound {
-		v.RoundNo = r.nextRoundNo(v.PlanID, v.CustomerID, v.ProductType, v.VisitDate, exceptID)
+		v.RoundNo = r.nextRoundNo(v.PlanID, v.CustomerID, v.ProductType, v.VisitDate, exceptID, v.ProjectID)
 	}
 	if err := r.guardVisitRound(v, exceptID, autoRound, false); err != nil {
 		return "", err
 	}
-	if tpl := r.findUndatedVisit(v.PlanID, v.CustomerID, v.ProductType); tpl != nil {
+	if tpl := r.findUndatedVisit(v.PlanID, v.CustomerID, v.ProductType, v.ProjectID); tpl != nil {
 		tpl.VisitDate = v.VisitDate
 		if strings.TrimSpace(v.Assignee) != "" {
 			tpl.Assignee = v.Assignee
@@ -273,7 +220,7 @@ func (r *MaintenanceRepo) AssignSlotID(v model.MaintenanceVisit) (string, error)
 	return r.InsertVisitFullID(v)
 }
 
-func (r *MaintenanceRepo) findUndatedVisit(planID, customerID, product string) *model.MaintenanceVisit {
+func (r *MaintenanceRepo) findUndatedVisit(planID, customerID, product, projectID string) *model.MaintenanceVisit {
 	visits, err := r.ListVisits(planID)
 	if err != nil {
 		return nil
@@ -281,7 +228,7 @@ func (r *MaintenanceRepo) findUndatedVisit(planID, customerID, product string) *
 	want := model.VisitProductSlotKey(product)
 	for i := range visits {
 		v := visits[i]
-		if v.CustomerID != customerID {
+		if v.CustomerID != customerID || !model.SameProject(v.ProjectID, projectID) {
 			continue
 		}
 		if len(strings.TrimSpace(v.VisitDate)) >= 10 {

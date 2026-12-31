@@ -50,7 +50,7 @@ func (r *MaintenanceRepo) ListActiveMonthTargets(planID string, year int) ([]mod
 	}
 	rows, err := r.db.Query(`
 		SELECT target_id, plan_id, org_id, customer_id, slot_key, year, month, round_no,
-		       source, region, created_by_user_id, created_by_name, created_at, COALESCE(cancelled_at,'')
+		       source, region, created_by_user_id, created_by_name, created_at, COALESCE(cancelled_at,''), project_id
 		  FROM maintenance_month_targets
 		 WHERE plan_id=? AND year=? AND (cancelled_at IS NULL OR cancelled_at='')
 		 ORDER BY month, customer_id, slot_key, round_no`, planID, year)
@@ -65,7 +65,7 @@ func (r *MaintenanceRepo) ListActiveMonthTargets(planID string, year int) ([]mod
 	for rows.Next() {
 		var t model.MaintenanceMonthTarget
 		if err := rows.Scan(&t.TargetID, &t.PlanID, &t.OrgID, &t.CustomerID, &t.SlotKey, &t.Year, &t.Month, &t.RoundNo,
-			&t.Source, &t.Region, &t.CreatedByUserID, &t.CreatedByName, &t.CreatedAt, &t.CancelledAt); err != nil {
+			&t.Source, &t.Region, &t.CreatedByUserID, &t.CreatedByName, &t.CreatedAt, &t.CancelledAt, &t.ProjectID); err != nil {
 			return nil, err
 		}
 		t.SlotKey = model.NormalizeMonthTargetSlot(t.SlotKey)
@@ -101,16 +101,14 @@ func periodMonthOpenSlots(configs []model.MaintenanceSiteConfig, visits []model.
 	for _, cfg := range configs {
 		cfgBy[cfg.CustomerID] = cfg
 	}
+	unit := model.UnitResolver(configs)
 	visitN := map[string]int{}
 	for _, v := range visits {
 		if !model.VisitInCyclePeriod(v.VisitDate, year, p) {
 			continue
 		}
 		key := model.VisitProductSlotKeyFor(v.ProductType, cfgBy[v.CustomerID].Products)
-		visitN[v.CustomerID+"|"+key]++
-		if key != "generic" {
-			visitN[v.CustomerID+"|generic"] += 0
-		}
+		visitN[unit(v.CustomerID, v.ProjectID, v.ProductType)+"|"+key]++
 	}
 	type tlist []model.MaintenanceMonthTarget
 	bySlot := map[string]tlist{}
@@ -121,7 +119,7 @@ func periodMonthOpenSlots(configs []model.MaintenanceSiteConfig, visits []model.
 		if t.Month < p.StartMonth || t.Month > p.EndMonth {
 			continue
 		}
-		k := t.CustomerID + "|" + model.NormalizeMonthTargetSlot(t.SlotKey)
+		k := unit(t.CustomerID, t.ProjectID, "") + "|" + model.NormalizeMonthTargetSlot(t.SlotKey)
 		bySlot[k] = append(bySlot[k], t)
 	}
 	for k := range bySlot {
@@ -139,13 +137,13 @@ func periodMonthOpenSlots(configs []model.MaintenanceSiteConfig, visits []model.
 		}
 		need := cfg.SiteRounds()
 		for _, s := range model.SiteProductSlots(cfg) {
-			sk := cfg.CustomerID + "|" + s.SlotKey
-			if skip[sk] {
+			sk := cfg.UnitKey() + "|" + s.SlotKey
+			if skip[cfg.CustomerID+"|"+s.SlotKey] {
 				continue
 			}
 			nVis := visitN[sk]
 			if s.SlotKey != "generic" && nVis == 0 {
-				nVis = visitN[cfg.CustomerID+"|generic"]
+				nVis = visitN[cfg.UnitKey()+"|generic"]
 			}
 			if nVis >= need {
 				continue
@@ -243,7 +241,8 @@ func (r *MaintenanceRepo) MonthTargetPanelFilter(plan *model.MaintenancePlan, mo
 	if err != nil {
 		return nil, nil, err
 	}
-	configs = FilterSiteConfigsByOrg(configs, plan.OrgID)
+	configs = r.ScopeSiteConfigs(plan.OrgID, plan.PlanYear, FilterSiteConfigsByOrg(configs, plan.OrgID))
+	unit := model.UnitResolver(configs)
 	visits, err := r.ListVisits(plan.PlanID)
 	if err != nil {
 		return nil, nil, err
@@ -300,8 +299,11 @@ func (r *MaintenanceRepo) MonthTargetPanelFilter(plan *model.MaintenancePlan, mo
 		if name == "" {
 			name = cfg.OrgName
 		}
-		reason := r.monthTargetSkipReason(cfg, visits, targets, plan.PlanYear, month)
-		registered := reason == "" && r.hasMonthTarget(cfg, targets, plan.PlanYear, month)
+		if cfg.ProjectName != "" {
+			name += " · " + cfg.ProjectName
+		}
+		reason := r.monthTargetSkipReason(cfg, visits, targets, plan.PlanYear, month, unit)
+		registered := reason == "" && r.hasMonthTarget(cfg, targets, plan.PlanYear, month, unit)
 		bumpMonthTargetStat(&acc.st, registered, reason)
 		if parentKey != model.RegionUnspecified {
 			ck := model.FormatRegionKey(sido, gu)
@@ -352,7 +354,7 @@ func (r *MaintenanceRepo) MonthTargetPanelFilter(plan *model.MaintenancePlan, mo
 		}
 		tid := ""
 		for _, t := range targets {
-			if t.CustomerID == cfg.CustomerID && t.Year == plan.PlanYear && t.Month == month && t.Active() {
+			if unit(t.CustomerID, t.ProjectID, "") == cfg.UnitKey() && t.Year == plan.PlanYear && t.Month == month && t.Active() {
 				tid = t.TargetID
 				break
 			}
@@ -414,16 +416,18 @@ func regionDistanceRank(items []model.RegionDistanceOrder) map[string]int {
 	return out
 }
 
-func (r *MaintenanceRepo) hasMonthTarget(cfg model.MaintenanceSiteConfig, targets []model.MaintenanceMonthTarget, year, month int) bool {
+type unitFn = func(customerID, projectID, product string) string
+
+func (r *MaintenanceRepo) hasMonthTarget(cfg model.MaintenanceSiteConfig, targets []model.MaintenanceMonthTarget, year, month int, unit unitFn) bool {
 	for _, t := range targets {
-		if t.CustomerID == cfg.CustomerID && t.Year == year && t.Month == month && t.Active() {
+		if unit(t.CustomerID, t.ProjectID, "") == cfg.UnitKey() && t.Year == year && t.Month == month && t.Active() {
 			return true
 		}
 	}
 	return false
 }
 
-func (r *MaintenanceRepo) monthTargetSkipReason(cfg model.MaintenanceSiteConfig, visits []model.MaintenanceVisit, targets []model.MaintenanceMonthTarget, year, month int) string {
+func (r *MaintenanceRepo) monthTargetSkipReason(cfg model.MaintenanceSiteConfig, visits []model.MaintenanceVisit, targets []model.MaintenanceMonthTarget, year, month int, unit unitFn) string {
 	if err := model.PeriodMonthTargetAllowed(cfg.InspectionCycle, month); err != nil {
 		return err.Error()
 	}
@@ -434,12 +438,12 @@ func (r *MaintenanceRepo) monthTargetSkipReason(cfg model.MaintenanceSiteConfig,
 	need := cfg.SiteRounds()
 	slots := model.SiteProductSlots(cfg)
 	for _, s := range slots {
-		nVis, nTgt, sameMonth := periodSlotCommit(cfg, s, visits, targets, year, p, month)
+		nVis, nTgt, sameMonth := periodSlotCommit(cfg, s, visits, targets, year, p, month, unit)
 		if sameMonth {
 			return fmt.Sprintf("이미 %d월에 등록됨", month)
 		}
 		if max(nVis, nTgt) >= need {
-			other := firstTargetMonth(cfg.CustomerID, s.SlotKey, targets, year, p)
+			other := firstTargetMonth(cfg.UnitKey(), s.SlotKey, targets, year, p, unit)
 			if other > 0 {
 				return fmt.Sprintf("이미 %d월에 등록됨", other)
 			}
@@ -449,9 +453,9 @@ func (r *MaintenanceRepo) monthTargetSkipReason(cfg model.MaintenanceSiteConfig,
 	return ""
 }
 
-func firstTargetMonth(customerID, slot string, targets []model.MaintenanceMonthTarget, year int, p model.CyclePeriod) int {
+func firstTargetMonth(unitKey, slot string, targets []model.MaintenanceMonthTarget, year int, p model.CyclePeriod, unit unitFn) int {
 	for _, t := range targets {
-		if t.CustomerID == customerID && model.NormalizeMonthTargetSlot(t.SlotKey) == slot && t.Year == year && t.Active() &&
+		if unit(t.CustomerID, t.ProjectID, "") == unitKey && model.NormalizeMonthTargetSlot(t.SlotKey) == slot && t.Year == year && t.Active() &&
 			t.Month >= p.StartMonth && t.Month <= p.EndMonth {
 			return t.Month
 		}
@@ -459,9 +463,9 @@ func firstTargetMonth(customerID, slot string, targets []model.MaintenanceMonthT
 	return 0
 }
 
-func periodSlotCommit(cfg model.MaintenanceSiteConfig, s model.UnassignedMonthSlot, visits []model.MaintenanceVisit, targets []model.MaintenanceMonthTarget, year int, p model.CyclePeriod, month int) (nVis, nTgt int, sameMonth bool) {
+func periodSlotCommit(cfg model.MaintenanceSiteConfig, s model.UnassignedMonthSlot, visits []model.MaintenanceVisit, targets []model.MaintenanceMonthTarget, year int, p model.CyclePeriod, month int, unit unitFn) (nVis, nTgt int, sameMonth bool) {
 	for _, v := range visits {
-		if v.CustomerID != cfg.CustomerID {
+		if v.CustomerID != cfg.CustomerID || unit(v.CustomerID, v.ProjectID, v.ProductType) != cfg.UnitKey() {
 			continue
 		}
 		if !model.VisitInCyclePeriod(v.VisitDate, year, p) {
@@ -473,7 +477,7 @@ func periodSlotCommit(cfg model.MaintenanceSiteConfig, s model.UnassignedMonthSl
 		}
 	}
 	for _, t := range targets {
-		if t.CustomerID != cfg.CustomerID || !t.Active() || t.Year != year {
+		if unit(t.CustomerID, t.ProjectID, "") != cfg.UnitKey() || !t.Active() || t.Year != year {
 			continue
 		}
 		if model.NormalizeMonthTargetSlot(t.SlotKey) != s.SlotKey {
@@ -507,9 +511,11 @@ func (r *MaintenanceRepo) RegisterMonthTargets(plan *model.MaintenancePlan, mont
 	if err != nil {
 		return res, err
 	}
-	cfgBy := map[string]model.MaintenanceSiteConfig{}
+	configs = r.ScopeSiteConfigs(orgID, plan.PlanYear, configs)
+	unit := model.UnitResolver(configs)
+	cfgBy := map[string][]model.MaintenanceSiteConfig{} // 95-294: 고객의 사업 단위 전부
 	for _, c := range configs {
-		cfgBy[c.CustomerID] = c
+		cfgBy[c.CustomerID] = append(cfgBy[c.CustomerID], c)
 	}
 	if source == model.MonthTargetSourceRegion {
 		regionKey := strings.TrimSpace(region)
@@ -542,54 +548,52 @@ func (r *MaintenanceRepo) RegisterMonthTargets(plan *model.MaintenancePlan, mont
 			continue
 		}
 		seen[cid] = true
-		cfg, ok := cfgBy[cid]
-		name := cid
-		if ok {
-			name = cfg.ShortName
+		if len(cfgBy[cid]) == 0 {
+			res.Skipped = append(res.Skipped, model.MonthTargetSkip{CustomerID: cid, Name: cid, Reason: "점검 사이트가 아닙니다", Month: month})
+			continue
+		}
+		for _, cfg := range cfgBy[cid] {
+			name := cfg.ShortName
 			if name == "" {
 				name = cfg.OrgName
 			}
-		}
-		if !ok {
-			res.Skipped = append(res.Skipped, model.MonthTargetSkip{CustomerID: cid, Name: name, Reason: "점검 사이트가 아닙니다", Month: month})
-			continue
-		}
-		if strings.TrimSpace(cfg.OrgID) != "" && cfg.OrgID != orgID {
-			res.Skipped = append(res.Skipped, model.MonthTargetSkip{CustomerID: cid, Name: name, Reason: "다른 조직 사이트입니다", Month: month})
-			continue
-		}
-		reason := r.monthTargetSkipReason(cfg, visits, targets, plan.PlanYear, month)
-		if reason != "" {
-			res.Skipped = append(res.Skipped, model.MonthTargetSkip{CustomerID: cid, Name: name, Reason: reason, Month: month})
-			continue
-		}
-		p, _ := model.CyclePeriodOf(cfg.InspectionCycle, month)
-		for _, s := range model.SiteProductSlots(cfg) {
-			nVis, nTgt, same := periodSlotCommit(cfg, s, visits, targets, plan.PlanYear, p, month)
-			if same || max(nVis, nTgt) >= cfg.SiteRounds() {
+			if strings.TrimSpace(cfg.OrgID) != "" && cfg.OrgID != orgID {
+				res.Skipped = append(res.Skipped, model.MonthTargetSkip{CustomerID: cid, Name: name, Reason: "다른 조직 사이트입니다", Month: month})
 				continue
 			}
-			round := nTgt + 1
-			id := randomID("mmt_")
-			_, err := r.db.Exec(`
-				INSERT INTO maintenance_month_targets
-				(target_id, plan_id, org_id, customer_id, slot_key, year, month, round_no, source, region,
-				 created_by_user_id, created_by_name, created_at)
-				VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-				id, plan.PlanID, orgID, cid, s.SlotKey, plan.PlanYear, month, round, source, strings.TrimSpace(cfg.Region),
-				strings.TrimSpace(actorID), strings.TrimSpace(actorName), now)
-			if err != nil {
-				if strings.Contains(strings.ToLower(err.Error()), "unique") {
-					res.Skipped = append(res.Skipped, model.MonthTargetSkip{CustomerID: cid, Name: name, Reason: fmt.Sprintf("이미 %d월에 등록됨", month), Month: month})
+			reason := r.monthTargetSkipReason(cfg, visits, targets, plan.PlanYear, month, unit)
+			if reason != "" {
+				res.Skipped = append(res.Skipped, model.MonthTargetSkip{CustomerID: cid, Name: name, Reason: reason, Month: month})
+				continue
+			}
+			p, _ := model.CyclePeriodOf(cfg.InspectionCycle, month)
+			for _, s := range model.SiteProductSlots(cfg) {
+				nVis, nTgt, same := periodSlotCommit(cfg, s, visits, targets, plan.PlanYear, p, month, unit)
+				if same || max(nVis, nTgt) >= cfg.SiteRounds() {
 					continue
 				}
-				return res, err
+				round := nTgt + 1
+				id := randomID("mmt_")
+				_, err := r.db.Exec(`
+				INSERT INTO maintenance_month_targets
+				(project_id, target_id, plan_id, org_id, customer_id, slot_key, year, month, round_no, source, region,
+				 created_by_user_id, created_by_name, created_at)
+				VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+					cfg.ProjectID, id, plan.PlanID, orgID, cid, s.SlotKey, plan.PlanYear, month, round, source, strings.TrimSpace(cfg.Region),
+					strings.TrimSpace(actorID), strings.TrimSpace(actorName), now)
+				if err != nil {
+					if strings.Contains(strings.ToLower(err.Error()), "unique") {
+						res.Skipped = append(res.Skipped, model.MonthTargetSkip{CustomerID: cid, Name: name, Reason: fmt.Sprintf("이미 %d월에 등록됨", month), Month: month})
+						continue
+					}
+					return res, err
+				}
+				targets = append(targets, model.MaintenanceMonthTarget{
+					TargetID: id, ProjectID: cfg.ProjectID, PlanID: plan.PlanID, OrgID: orgID, CustomerID: cid, SlotKey: s.SlotKey,
+					Year: plan.PlanYear, Month: month, RoundNo: round, Source: source, Region: cfg.Region,
+				})
+				res.Added++
 			}
-			targets = append(targets, model.MaintenanceMonthTarget{
-				TargetID: id, PlanID: plan.PlanID, OrgID: orgID, CustomerID: cid, SlotKey: s.SlotKey,
-				Year: plan.PlanYear, Month: month, RoundNo: round, Source: source, Region: cfg.Region,
-			})
-			res.Added++
 		}
 	}
 	if res.Added > 0 {
@@ -602,10 +606,10 @@ func (r *MaintenanceRepo) GetMonthTarget(id string) (*model.MaintenanceMonthTarg
 	var t model.MaintenanceMonthTarget
 	err := r.db.QueryRow(`
 		SELECT target_id, plan_id, org_id, customer_id, slot_key, year, month, round_no,
-		       source, region, created_by_user_id, created_by_name, created_at, COALESCE(cancelled_at,'')
+		       source, region, created_by_user_id, created_by_name, created_at, COALESCE(cancelled_at,''), project_id
 		  FROM maintenance_month_targets WHERE target_id=?`, strings.TrimSpace(id)).
 		Scan(&t.TargetID, &t.PlanID, &t.OrgID, &t.CustomerID, &t.SlotKey, &t.Year, &t.Month, &t.RoundNo,
-			&t.Source, &t.Region, &t.CreatedByUserID, &t.CreatedByName, &t.CreatedAt, &t.CancelledAt)
+			&t.Source, &t.Region, &t.CreatedByUserID, &t.CreatedByName, &t.CreatedAt, &t.CancelledAt, &t.ProjectID)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -616,7 +620,7 @@ func (r *MaintenanceRepo) GetMonthTarget(id string) (*model.MaintenanceMonthTarg
 	return &t, nil
 }
 
-func (r *MaintenanceRepo) periodHasVisitForSlot(planID, customerID, slotKey string, year int, p model.CyclePeriod) (bool, error) {
+func (r *MaintenanceRepo) periodHasVisitForSlot(planID, customerID, slotKey string, year int, p model.CyclePeriod, projectID string) (bool, error) {
 	visits, err := r.ListVisits(planID)
 	if err != nil {
 		return false, err
@@ -627,7 +631,7 @@ func (r *MaintenanceRepo) periodHasVisitForSlot(planID, customerID, slotKey stri
 		prod = cfg.Products
 	}
 	for _, v := range visits {
-		if v.CustomerID != customerID {
+		if v.CustomerID != customerID || !model.SameProject(v.ProjectID, projectID) {
 			continue
 		}
 		if !model.VisitInCyclePeriod(v.VisitDate, year, p) {
@@ -656,7 +660,7 @@ func (r *MaintenanceRepo) CancelMonthTarget(id string) error {
 	}
 	p, ok := model.CyclePeriodOf(cycle, t.Month)
 	if ok {
-		has, err := r.periodHasVisitForSlot(t.PlanID, t.CustomerID, t.SlotKey, t.Year, p)
+		has, err := r.periodHasVisitForSlot(t.PlanID, t.CustomerID, t.SlotKey, t.Year, p, t.ProjectID)
 		if err != nil {
 			return err
 		}
@@ -688,7 +692,7 @@ func (r *MaintenanceRepo) MoveMonthTarget(id string, newMonth int) error {
 		return err
 	}
 	p, _ := model.CyclePeriodOf(cfg.InspectionCycle, t.Month)
-	has, err := r.periodHasVisitForSlot(t.PlanID, t.CustomerID, t.SlotKey, t.Year, p)
+	has, err := r.periodHasVisitForSlot(t.PlanID, t.CustomerID, t.SlotKey, t.Year, p, t.ProjectID)
 	if err != nil {
 		return err
 	}

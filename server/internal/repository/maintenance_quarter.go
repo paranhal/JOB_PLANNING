@@ -31,7 +31,7 @@ func (r *MaintenanceRepo) periodObligations(planID string, year int, period mode
 	if err != nil {
 		return nil, err
 	}
-	return r.periodObligationsFrom(configs, visits, year, period), nil
+	return r.periodObligationsFrom(r.ScopeForPlan(planID, configs), visits, year, period), nil
 }
 
 func (r *MaintenanceRepo) periodObligationsFrom(configs []model.MaintenanceSiteConfig, visits []model.MaintenanceVisit, year int, period model.CyclePeriod) []model.UnassignedMonthSlot {
@@ -42,19 +42,21 @@ func (r *MaintenanceRepo) periodObligationsFrom(configs []model.MaintenanceSiteC
 	for _, cfg := range configs {
 		cfgBy[cfg.CustomerID] = cfg
 	}
+	unit := model.UnitResolver(configs)
 	covered := map[string]map[string]map[int]bool{}
 	for _, v := range visits {
 		if !model.VisitInCyclePeriod(v.VisitDate, year, period) {
 			continue
 		}
-		if covered[v.CustomerID] == nil {
-			covered[v.CustomerID] = map[string]map[int]bool{}
+		uk := unit(v.CustomerID, v.ProjectID, v.ProductType)
+		if covered[uk] == nil {
+			covered[uk] = map[string]map[int]bool{}
 		}
 		key := model.VisitProductSlotKeyFor(v.ProductType, cfgBy[v.CustomerID].Products)
-		if covered[v.CustomerID][key] == nil {
-			covered[v.CustomerID][key] = map[int]bool{}
+		if covered[uk][key] == nil {
+			covered[uk][key] = map[int]bool{}
 		}
-		covered[v.CustomerID][key][v.VisitRound()] = true
+		covered[uk][key][v.VisitRound()] = true
 	}
 	var out []model.UnassignedMonthSlot
 	for _, cfg := range configs {
@@ -63,7 +65,7 @@ func (r *MaintenanceRepo) periodObligationsFrom(configs []model.MaintenanceSiteC
 		}
 		need := cfg.SiteRounds()
 		slots := model.SiteDueProductSlots(cfg, period.StartMonth)
-		have := covered[cfg.CustomerID]
+		have := covered[cfg.UnitKey()]
 		genericN := 0
 		if have != nil {
 			genericN = len(have["generic"])
@@ -125,6 +127,7 @@ func (r *MaintenanceRepo) ListOpenUnassignedSlotsFrom(planID string, year, month
 			return nil, err
 		}
 	}
+	configs = r.ScopeForPlan(planID, configs)
 	slots := listUnassignedMonthSlotsFrom(configs, visits, year, month)
 	var out []model.UnassignedMonthSlot
 	for _, s := range slots {
@@ -170,6 +173,7 @@ func (r *MaintenanceRepo) computeOpenUnassignedSlotsSlow(planID string, year, mo
 	if err != nil {
 		return nil, err
 	}
+	configs = r.ScopeForPlan(planID, configs)
 	visits, err := r.ListVisits(planID)
 	if err != nil {
 		return nil, err
@@ -235,6 +239,7 @@ func (r *MaintenanceRepo) PendingPeriodSlotsFrom(planID string, year, month int,
 	if err != nil {
 		return nil, err
 	}
+	configs = r.ScopeForPlan(planID, configs)
 	return r.pendingPeriodSlotsFrom(planID, year, month, configs, visits, lookup)
 }
 

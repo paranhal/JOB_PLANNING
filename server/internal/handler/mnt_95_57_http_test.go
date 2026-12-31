@@ -110,10 +110,7 @@ func Test95_57OrgAdminSeesBoxTechForbidden(t *testing.T) {
 	if deny.Code != http.StatusForbidden {
 		t.Fatalf("기술담당 생성 거부 status=%d", deny.Code)
 	}
-	denyCopy := managePost(t, e, "/maintenance/"+plans["O02"].PlanID+"/copy", url.Values{"plan_year": {"2028"}}, jwtCookieUser(t, users["techO02"]))
-	if denyCopy.Code != http.StatusForbidden {
-		t.Fatalf("기술담당 복사 거부 status=%d", denyCopy.Code)
-	}
+
 }
 
 func Test95_57CreateCopyDuplicateKeepOpenAndIsolation(t *testing.T) {
@@ -185,29 +182,6 @@ func Test95_57CreateCopyDuplicateKeepOpenAndIsolation(t *testing.T) {
 		t.Fatal("범위 오류 시 박스 유지 없음")
 	}
 
-	copied := managePost(t, e, "/maintenance/"+med.PlanID+"/copy", url.Values{"plan_year": {"2028"}}, ck)
-	if copied.Code != http.StatusSeeOther {
-		t.Fatalf("복사 status=%d %s", copied.Code, copied.Body.String())
-	}
-	p2028, err := repo.GetPlanByYearInOrg("O02", 2028)
-	if err != nil || p2028 == nil {
-		t.Fatal("2028 복사 계획 없음")
-	}
-	visits, err := repo.ListVisits(p2028.PlanID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(visits) == 0 {
-		t.Fatal("복사된 방문(담당자) 없음")
-	}
-	for _, v := range visits {
-		if strings.TrimSpace(v.VisitDate) != "" {
-			t.Fatalf("방문일이 비어 있어야 함 %q", v.VisitDate)
-		}
-		if v.Assignee != "미디어장" {
-			t.Fatalf("담당자 미복사 %q", v.Assignee)
-		}
-	}
 	cfgsAfter, _ := repo.ListSiteConfigs()
 	if len(cfgsAfter) != len(cfgsBefore) {
 		t.Fatalf("site_config 수 변경 %d→%d", len(cfgsBefore), len(cfgsAfter))

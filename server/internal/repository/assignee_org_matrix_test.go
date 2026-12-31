@@ -41,6 +41,7 @@ var assigneeWriteFiles = map[string]string{
 	"repository/coop_assign.go":          "협조: 대상 팀 소속만(resolveAssignees)",
 	// 95-215 매트릭스가 처음 잡아낸 경로(소스 스캔)
 	"repository/assignee_picker_schema.go": "스키마·이관(담당자 선택기): 데이터 정리 대상, 입력 경로 아님",
+	"repository/mnt_site_import.go":        "점검 사이트 등록(95-294): ApplySiteImport 가 AssigneeOrgChecker 로 같은 조직 담당만 받는다",
 	"repository/mnt_region.go":             "지역 담당 저장: 읽을 때 siteOrgAssigneeFilter·ownOrgAssignee 로 걸러 쓴다",
 	"repository/work_task_member_store.go": "업무 참여자 저장: handler checkAssigneeInOrg",
 	"repository/work_task_segments.go":     "업무 구간 담당: handler checkAssigneeInOrg",

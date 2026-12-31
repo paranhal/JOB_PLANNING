@@ -93,9 +93,9 @@ func newMnt9514AServer(t *testing.T) (*echo.Echo, *sqlOrRepo14a) {
 }
 
 type sqlOrRepo14a struct {
-	repo             *repository.MaintenanceRepo
-	users            *repository.UserRepo
-	oa, a, b, c, siU *model.User
+	repo                  *repository.MaintenanceRepo
+	users                 *repository.UserRepo
+	oa, a, b, c, siU      *model.User
 	gLib, gSI, gOff, gMid string
 }
 

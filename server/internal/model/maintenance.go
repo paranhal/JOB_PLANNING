@@ -26,6 +26,9 @@ type MaintenanceSiteConfig struct {
 	DefaultAssignee string
 	// Products nil 이면 레거시(has_klas/has_rfid). 빈 슬라이스면 신 모드(제품 없음=generic).
 	Products []InspectionProduct
+	// 95-294: 사업에 등록한 점검 사이트면 그 사업. 비면 사업 구분 없음(기존 동작).
+	ProjectID   string
+	ProjectName string
 }
 
 // MaintenancePlan 조직+연도 단위 점검 계획
@@ -151,6 +154,8 @@ type UnassignedMonthSlot struct {
 	RegionAssigneeName string
 	TargetMonth        int  // month target 등록 달. 0 이면 미확정 등
 	TargetCarry        bool // 등록 달이 지나 이월
+	ProjectID          string // 95-294 사업 단위 점검이면 그 사업
+	ProjectName        string
 }
 
 // VisitProductSlotKey 방문의 점검대상을 슬롯 키로 정규화한다(klas/rfid/generic).
@@ -179,7 +184,7 @@ func SiteProductSlots(cfg MaintenanceSiteConfig) []UnassignedMonthSlot {
 		name = cfg.OrgName
 	}
 	base := UnassignedMonthSlot{
-		CustomerID: cfg.CustomerID, OrgName: cfg.OrgName, ShortName: name, Cycle: cfg.InspectionCycle, OrgID: cfg.OrgID, Region: strings.TrimSpace(cfg.Region),
+		CustomerID: cfg.CustomerID, ProjectID: cfg.ProjectID, ProjectName: cfg.ProjectName, OrgName: cfg.OrgName, ShortName: name, Cycle: cfg.InspectionCycle, OrgID: cfg.OrgID, Region: strings.TrimSpace(cfg.Region),
 	}
 	var out []UnassignedMonthSlot
 	if cfg.Products != nil {

@@ -8,6 +8,14 @@ import (
 	"customer-support/internal/model"
 )
 
+// optProject 95-294: 사업을 주면 그 사업(또는 사업 미지정) 방문만 같은 단위로 센다.
+func optProject(p []string) string {
+	if len(p) == 0 {
+		return ""
+	}
+	return strings.TrimSpace(p[0])
+}
+
 func (r *MaintenanceRepo) siteRounds(customerID string) int {
 	cfg, _ := r.GetSiteConfig(customerID)
 	if cfg == nil {
@@ -40,7 +48,8 @@ func (r *MaintenanceRepo) visitPeriodFilter(customerID, visitDate string) func(m
 	}
 }
 
-func (r *MaintenanceRepo) CountPeriodRounds(planID, customerID, productType, visitDate string) int {
+func (r *MaintenanceRepo) CountPeriodRounds(planID, customerID, productType, visitDate string, projectID ...string) int {
+	pj := optProject(projectID)
 	n := 0
 	inPeriod := r.visitPeriodFilter(customerID, visitDate)
 	catalog := r.slotCatalogForCustomer(customerID)
@@ -51,7 +60,7 @@ func (r *MaintenanceRepo) CountPeriodRounds(planID, customerID, productType, vis
 	}
 	seen := map[int]bool{}
 	for _, v := range visits {
-		if v.CustomerID != customerID {
+		if v.CustomerID != customerID || !model.SameProject(v.ProjectID, pj) {
 			continue
 		}
 		if model.VisitProductSlotKeyFor(v.ProductType, catalog) != want {
@@ -70,7 +79,8 @@ func (r *MaintenanceRepo) CountPeriodRounds(planID, customerID, productType, vis
 	return n
 }
 
-func (r *MaintenanceRepo) nextRoundNo(planID, customerID, productType, visitDate, exceptID string) int {
+func (r *MaintenanceRepo) nextRoundNo(planID, customerID, productType, visitDate, exceptID string, projectID ...string) int {
+	pj := optProject(projectID)
 	used := map[int]bool{}
 	inPeriod := r.visitPeriodFilter(customerID, visitDate)
 	catalog := r.slotCatalogForCustomer(customerID)
@@ -81,7 +91,7 @@ func (r *MaintenanceRepo) nextRoundNo(planID, customerID, productType, visitDate
 	}
 	except := strings.TrimSpace(exceptID)
 	for _, v := range visits {
-		if v.VisitID == except || v.CustomerID != customerID {
+		if v.VisitID == except || v.CustomerID != customerID || !model.SameProject(v.ProjectID, pj) {
 			continue
 		}
 		if model.VisitProductSlotKeyFor(v.ProductType, catalog) != want {
@@ -111,7 +121,7 @@ func (r *MaintenanceRepo) guardVisitRound(v model.MaintenanceVisit, exceptID str
 			return nil
 		}
 		if autoRound {
-			if dup, err := r.PeriodRoundDuplicate(v.PlanID, v.CustomerID, v.ProductType, v.VisitDate, exceptID, 1); err != nil {
+			if dup, err := r.PeriodRoundDuplicate(v.PlanID, v.CustomerID, v.ProductType, v.VisitDate, exceptID, 1, v.ProjectID); err != nil {
 				return err
 			} else if dup != nil {
 				return ErrMonthDuplicate(dup)
@@ -119,7 +129,7 @@ func (r *MaintenanceRepo) guardVisitRound(v model.MaintenanceVisit, exceptID str
 		}
 		return fmt.Errorf("주기당 회차 %d를 넘습니다. 추가하려면 사유를 입력하세요", needed)
 	}
-	dup, err := r.PeriodRoundDuplicate(v.PlanID, v.CustomerID, v.ProductType, v.VisitDate, exceptID, round)
+	dup, err := r.PeriodRoundDuplicate(v.PlanID, v.CustomerID, v.ProductType, v.VisitDate, exceptID, round, v.ProjectID)
 	if err != nil {
 		return err
 	}
@@ -130,7 +140,8 @@ func (r *MaintenanceRepo) guardVisitRound(v model.MaintenanceVisit, exceptID str
 }
 
 // PeriodRoundDuplicate 같은 주기·같은 제품군·같은 회차가 있으면 알려 준다.
-func (r *MaintenanceRepo) PeriodRoundDuplicate(planID, customerID, productType, visitDate, exceptVisitID string, roundNo int) (*model.MaintenanceVisit, error) {
+func (r *MaintenanceRepo) PeriodRoundDuplicate(planID, customerID, productType, visitDate, exceptVisitID string, roundNo int, projectID ...string) (*model.MaintenanceVisit, error) {
+	pj := optProject(projectID)
 	planID, customerID, visitDate = strings.TrimSpace(planID), strings.TrimSpace(customerID), strings.TrimSpace(visitDate)
 	if planID == "" || customerID == "" || len(visitDate) < 7 {
 		return nil, nil
@@ -148,7 +159,7 @@ func (r *MaintenanceRepo) PeriodRoundDuplicate(planID, customerID, productType, 
 	inPeriod := r.visitPeriodFilter(customerID, visitDate)
 	for i := range visits {
 		v := visits[i]
-		if v.VisitID == except || v.CustomerID != customerID {
+		if v.VisitID == except || v.CustomerID != customerID || !model.SameProject(v.ProjectID, pj) {
 			continue
 		}
 		if model.VisitProductSlotKeyFor(v.ProductType, catalog) != want {
@@ -165,7 +176,8 @@ func (r *MaintenanceRepo) PeriodRoundDuplicate(planID, customerID, productType, 
 	return nil, nil
 }
 
-func (r *MaintenanceRepo) PeriodClosed(planID, customerID, productType string, year, month int) bool {
+func (r *MaintenanceRepo) PeriodClosed(planID, customerID, productType string, year, month int, projectID ...string) bool {
+	pj := optProject(projectID)
 	if month < 1 {
 		month = 1
 	}
@@ -180,7 +192,7 @@ func (r *MaintenanceRepo) PeriodClosed(planID, customerID, productType string, y
 	}
 	done := map[int]bool{}
 	for _, v := range visits {
-		if v.CustomerID != customerID || !v.Completed {
+		if v.CustomerID != customerID || !v.Completed || !model.SameProject(v.ProjectID, pj) {
 			continue
 		}
 		if model.VisitProductSlotKeyFor(v.ProductType, catalog) != want {

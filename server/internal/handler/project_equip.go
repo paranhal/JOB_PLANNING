@@ -142,7 +142,8 @@ func (h *ProjectHandler) Sites(c echo.Context) error {
 	childCID, childCName := h.pe.ProjectSiteCustomerID(p.ProjectID)
 	return c.Render(http.StatusOK, "project/sites.html", map[string]interface{}{
 		"ChildCustomerID": childCID, "ChildCustomerName": childCName,
-		"Title": p.DisplayName() + " · 사이트 등록", "Active": NavProjects, "Project": p,
+		"CanContracts": isAdminRole(c),
+		"Title":        p.DisplayName() + " · 사이트 등록", "Active": NavProjects, "Project": p,
 		"SiteTotal": total, "EquipTotal": etotal,
 		"CanWrite":       canWriteProjectEquip(c, h, p, org),
 		"CanWriteSites":  h.siteAddAllowed(c, p, org),

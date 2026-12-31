@@ -1,0 +1,31 @@
+{{/* 95-294 공통 선택 표. dict: ID, Name(체크박스 name), Columns([]string), Rows([]PickRow), Unit("건"·"곳") */}}
+{{define "site_pick_table"}}
+<div class="space-y-2" data-pick-table id="{{.ID}}" data-unit="{{.Unit}}">
+  <div class="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-control border border-line bg-surface px-3 py-2">
+    <label class="flex items-center gap-1 text-sm"><input type="checkbox" data-pick-all> 보이는 것 모두</label>
+    <input type="search" class="input max-w-xs text-sm" placeholder="검색 (초성 가능)" data-pick-q>
+    <span class="ml-auto text-sm font-semibold text-ink" data-pick-count></span>
+  </div>
+  <div class="overflow-x-auto max-h-[32rem] overflow-y-auto">
+    <table data-table-cols-skip class="w-full text-sm">
+      <thead class="text-left text-ui-xs text-ink-muted">
+        <tr><th class="py-1 pr-2 w-8"></th>{{range .Columns}}<th class="py-1 pr-3 font-medium">{{.}}</th>{{end}}{{if .HasLink}}<th class="py-1 pr-3 font-medium">계약</th>{{end}}{{if .HasExtra}}<th class="py-1 pr-3 font-medium">확인</th>{{end}}</tr>
+      </thead>
+      <tbody class="divide-y divide-line">
+        {{$name := .Name}}{{$link := .HasLink}}{{$extra := .HasExtra}}
+        {{range .Rows}}
+        <tr data-pick-row data-group="{{.Group}}">
+          <td class="py-1.5 pr-2"><input type="checkbox" name="{{$name}}" value="{{.Key}}" {{if .Checked}}checked{{end}} {{if .Disabled}}disabled{{end}}></td>
+          {{range .Cells}}<td class="py-1.5 pr-3">{{.}}</td>{{end}}
+          {{if $link}}<td class="py-1.5 pr-3">{{if .Link}}<a class="underline" data-link="text" href="{{.Link}}">계약</a>{{end}}</td>{{end}}
+          {{if $extra}}<td class="py-1.5 pr-3"><div class="flex flex-wrap items-center gap-2">
+            {{if .Options}}<select name="{{.SelectName}}" class="input text-sm w-auto" aria-label="고객 선택"><option value="">고객 선택</option>{{range .Options}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>{{end}}
+            {{range .Flags}}<label class="flex items-center gap-1 text-ui-xs"><input type="checkbox" name="{{.Name}}" value="{{.Value}}" data-pick-flag> {{.Label}}</label>{{end}}
+          </div></td>{{end}}
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}

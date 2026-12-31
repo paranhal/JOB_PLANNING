@@ -8,7 +8,7 @@ import (
 	"customer-support/internal/model"
 )
 
-func TestListPlansWithCountsAndCopy(t *testing.T) {
+func TestListPlansWithCountsAndUndated(t *testing.T) {
 	dir := t.TempDir()
 	db, err := InitDB(filepath.Join(dir, "copy.db"))
 	if err != nil {
@@ -34,19 +34,12 @@ func TestListPlansWithCountsAndCopy(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	dest, err := repo.CopyPlan(src.PlanID, 2027, "")
+	dest, err := repo.CreatePlan(2027, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if dest.PlanYear != 2027 || dest.Title != "2027년 정기점검" {
-		t.Fatalf("복사 계획: %+v", dest)
-	}
-	copied, err := repo.ListVisits(dest.PlanID)
-	if err != nil || len(copied) != 1 {
-		t.Fatalf("복사 방문: %d err=%v", len(copied), err)
-	}
-	if copied[0].VisitDate != "" || copied[0].Assignee != "최혜영" || copied[0].ProductType != "KLAS" {
-		t.Fatalf("날짜 없이 담당자만: %+v", copied[0])
+	if err := repo.InsertVisitFull(model.MaintenanceVisit{PlanID: dest.PlanID, CustomerID: "c1", ProductType: "KLAS", Assignee: "최혜영"}); err != nil {
+		t.Fatal(err)
 	}
 	items, err := repo.ListPlansWithCounts()
 	if err != nil || len(items) != 2 {
@@ -54,16 +47,12 @@ func TestListPlansWithCountsAndCopy(t *testing.T) {
 	}
 	for _, it := range items {
 		if it.PlanYear == 2027 && it.VisitCount != 0 {
-			t.Fatalf("날짜 없는 복사는 방문 건수에 넣지 않는다: %+v", it)
+			t.Fatalf("날짜 없는 방문은 방문 건수에 넣지 않는다: %+v", it)
 		}
 		if it.PlanYear == 2026 && it.VisitCount != 1 {
 			t.Fatalf("원본 방문 건수: %+v", it)
 		}
 	}
-	if _, err := repo.CopyPlan(src.PlanID, 2027, ""); err == nil {
-		t.Fatal("같은 연도 계획이 있는데 복사가 됨")
-	}
-
 	if err := repo.AssignSlot(model.MaintenanceVisit{
 		PlanID: dest.PlanID, VisitDate: "2027-03-10", CustomerID: "c1", ProductType: "KLAS",
 	}); err != nil {
@@ -71,7 +60,7 @@ func TestListPlansWithCountsAndCopy(t *testing.T) {
 	}
 	after, _ := repo.ListVisits(dest.PlanID)
 	if len(after) != 1 || after[0].VisitDate != "2027-03-10" || after[0].Assignee != "최혜영" {
-		t.Fatalf("초안에 날짜를 넣으면 1건이어야 함: %+v", after)
+		t.Fatalf("날짜 없는 방문에 날짜를 넣으면 1건이어야 함: %+v", after)
 	}
 }
 

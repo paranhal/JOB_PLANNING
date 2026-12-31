@@ -1411,6 +1411,7 @@ INSERT OR IGNORE INTO codes (code_id, code_group, code_value, code_name, sort_or
 	applyProductGroups95_64(db)
 	applyCustomerProvisionalV74(db)
 	applyMaintenanceQuarterDecisionsV76(db)
+	applyMntProjectSitesV136(db) // 95-294: 부록 B·089 인덱스를 만든 뒤에 적용
 
 	BackfillAssetImageSlots(db)
 	migrateUserRolesAndPermissions(db)

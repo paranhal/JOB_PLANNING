@@ -25,7 +25,7 @@ func (h *MaintenanceHandler) ConfirmQuarterSlot(c echo.Context) error {
 		return err
 	}
 	action := strings.TrimSpace(c.FormValue("action"))
-	cust := strings.TrimSpace(c.FormValue("customer_id"))
+	cust, unitProject := model.SplitUnit(c.FormValue("customer_id")) // 95-294
 	product := strings.TrimSpace(c.FormValue("product_type"))
 	slotKey := model.VisitProductSlotKey(product)
 	formMonth, _ := strconv.Atoi(strings.TrimSpace(c.FormValue("month")))
@@ -88,7 +88,7 @@ func (h *MaintenanceHandler) ConfirmQuarterSlot(c echo.Context) error {
 		v := model.MaintenanceVisit{
 			PlanID: planID, VisitDate: date, CustomerID: cust,
 			ProductType: product, EntryCategory: "normal",
-			ProjectID: strings.TrimSpace(c.FormValue("project_id")),
+			ProjectID: firstNonEmpty(unitProject, strings.TrimSpace(c.FormValue("project_id"))),
 		}
 		if err := applyVisitDupForm(c, &v); err != nil {
 			return redirectErr(err.Error())

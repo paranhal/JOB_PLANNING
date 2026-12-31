@@ -16,6 +16,7 @@ import (
 
 	"customer-support/internal/model"
 	"customer-support/internal/repository"
+	"customer-support/internal/service/mntdelete"
 )
 
 func jwtCookieRole(t *testing.T, role string) *http.Cookie {
@@ -89,7 +90,6 @@ func newMntManageApp(t *testing.T) (*echo.Echo, *repository.MaintenanceRepo, *mo
 	g.POST("/maintenance/:id/month-targets/bulk", h.Maintenance.BulkMonthTargets, h.Auth.RequireMaintenanceEdit)
 	g.POST("/maintenance/:id/month-targets/:tid/cancel", h.Maintenance.CancelMonthTarget, h.Auth.RequireMaintenanceEdit)
 	g.POST("/maintenance/:id/month-targets/:tid/move", h.Maintenance.MoveMonthTarget, h.Auth.RequireMaintenanceEdit)
-	g.POST("/maintenance/:id/copy", h.Maintenance.CopyPlan, adminOnly)
 	g.POST("/maintenance/:id/status", h.Maintenance.SetPlanStatus, adminOnly)
 	g.POST("/maintenance/:id/bulk-assignee", h.Maintenance.BulkUpdateAssignees, adminOnly)
 	g.POST("/maintenance/:id/bulk-delete", h.Maintenance.BulkDeleteVisits, adminOnly)
@@ -120,14 +120,14 @@ func managePost(t *testing.T, e *echo.Echo, path string, form url.Values, ck *ht
 	return rec
 }
 
-func TestManagePlanPageAndCopy(t *testing.T) {
-	e, repo, p := newMntManageApp(t)
+func TestManagePlanPage(t *testing.T) {
+	e, _, p := newMntManageApp(t)
 	rec := manageGet(t, e, "/maintenance/"+p.PlanID+"/manage", jwtCookie(t))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("관리 화면 status=%d body=%s", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"연도 계획", "계획 복사", "방문 일괄 담당자", "방문 일괄 삭제", "대기 목록 (미배정)", "2026"} {
+	for _, want := range []string{"연도 계획", "점검 사이트 가져오기", "방문 일괄 담당자", "방문 일괄 삭제", "대기 목록 (미배정)", "2026"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("%q 없음", want)
 		}
@@ -137,26 +137,10 @@ func TestManagePlanPageAndCopy(t *testing.T) {
 	if tech.Code != http.StatusOK {
 		t.Fatalf("기술담당 조회 status=%d", tech.Code)
 	}
-	if strings.Contains(tech.Body.String(), "계획 복사") {
-		t.Fatal("기술담당에게 복사 폼이 보인다")
+	if strings.Contains(tech.Body.String(), "mnt-site-import-box") {
+		t.Fatal("기술담당에게 가져오기 상자가 보인다")
 	}
 
-	deny := managePost(t, e, "/maintenance/"+p.PlanID+"/copy", url.Values{"plan_year": {"2027"}}, jwtCookieRole(t, "tech"))
-	if deny.Code != http.StatusForbidden {
-		t.Fatalf("기술담당 복사 거부 status=%d", deny.Code)
-	}
-	if plans, _ := repo.ListPlans(); len(plans) != 1 {
-		t.Fatalf("기술담당이 계획을 만듦: %d", len(plans))
-	}
-
-	ok := managePost(t, e, "/maintenance/"+p.PlanID+"/copy", url.Values{"plan_year": {"2027"}}, jwtCookie(t))
-	if ok.Code != http.StatusSeeOther || !strings.Contains(ok.Header().Get("Location"), "/manage") {
-		t.Fatalf("복사 loc=%s status=%d", ok.Header().Get("Location"), ok.Code)
-	}
-	plans, _ := repo.ListPlans()
-	if len(plans) != 2 {
-		t.Fatalf("복사 후 계획 수=%d", len(plans))
-	}
 }
 
 func TestManageBulkDeleteRequiresConfirm(t *testing.T) {
@@ -214,6 +198,7 @@ func TestManagePlanRender(t *testing.T) {
 		filepath.Join(root, "layout", "base.html"),
 		filepath.Join(root, "layout", "_nav_tree.html"),
 		filepath.Join(root, "maintenance", "plan_manage.html"),
+		filepath.Join(root, "maintenance", "_site_pick_table.html"),
 		filepath.Join(root, "_partials", "view_group_toggle.html"),
 		filepath.Join(root, "_partials", "login_briefing.html"),
 	}
@@ -230,9 +215,8 @@ func TestManagePlanRender(t *testing.T) {
 		"IsAdmin": true, "Regions": []string{"세종"}, "Assignees": []model.User{{FullName: "최혜영"}},
 		"Unassigned":      []model.UnassignedMonthSlot{{CustomerID: "c1", ShortName: "가나", ProductType: "KLAS", Cycle: "monthly"}},
 		"UnassignedMonth": 8, "DupCount": 0, "FlashOK": "", "FlashErr": "",
-		"Preview": nil, "PreviewN": 0, "PreviewSkip": 0,
-		"FilterMonth": "", "FilterRegion": "", "FilterProduct": "",
-		"NewYear": 2027, "CopyYear": 2027,
+		"DeleteFilter": mntdelete.Filter{}, "DeletePolicy": "",
+		"NewYear": 2027,
 	}
 	var buf bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&buf, "content", data); err != nil {

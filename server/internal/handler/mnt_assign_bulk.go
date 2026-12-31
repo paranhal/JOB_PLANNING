@@ -70,7 +70,7 @@ func groupUnassignedByRegion(slots []model.UnassignedMonthSlot, cfgs []model.Mai
 }
 
 func slotKeyOf(s model.UnassignedMonthSlot) string {
-	return strings.TrimSpace(s.CustomerID) + "|" + strings.TrimSpace(s.ProductType)
+	return s.UnitKey() + "|" + strings.TrimSpace(s.ProductType) // 95-294 사업 단위
 }
 
 func parseSlotKey(k string) (customerID, product string) {
@@ -147,12 +147,12 @@ func (h *MaintenanceHandler) slotIndexForPlan(plan *model.MaintenancePlan, month
 }
 
 type bulkAssignPreview struct {
-	OK       bool                         `json:"ok"`
-	Error    string                       `json:"error,omitempty"`
-	Days     []bulkAssignDay              `json:"days"`
-	Warnings []string                     `json:"warnings,omitempty"`
-	Count    int                          `json:"count"`
-	Skipped  []model.MonthTargetSkip      `json:"skipped,omitempty"`
+	OK       bool                    `json:"ok"`
+	Error    string                  `json:"error,omitempty"`
+	Days     []bulkAssignDay         `json:"days"`
+	Warnings []string                `json:"warnings,omitempty"`
+	Count    int                     `json:"count"`
+	Skipped  []model.MonthTargetSkip `json:"skipped,omitempty"`
 }
 
 type bulkAssignDay struct {
@@ -183,7 +183,8 @@ func (h *MaintenanceHandler) parseBulkAssign(c echo.Context, plan *model.Mainten
 	for _, k := range keys {
 		s, ok := idx[k]
 		if !ok {
-			cid, prod := parseSlotKey(k)
+			unitKey, prod := parseSlotKey(k)
+			cid, _ := model.SplitUnit(unitKey)
 			skipped = append(skipped, model.MonthTargetSkip{CustomerID: cid, Name: prod, Reason: "미배정 목록에 없음"})
 			continue
 		}
@@ -290,7 +291,7 @@ func (h *MaintenanceHandler) AssignUnassignedSlotsBulk(c echo.Context) error {
 		date := dates[slotKeyOf(s)]
 		v := model.MaintenanceVisit{
 			PlanID: plan.PlanID, VisitDate: date, CustomerID: s.CustomerID,
-			ProductType: s.ProductType, EntryCategory: "normal",
+			ProductType: s.ProductType, ProjectID: s.ProjectID, EntryCategory: "normal",
 		}
 		if err := applyVisitDupForm(c, &v); err != nil {
 			skipped = append(skipped, model.MonthTargetSkip{CustomerID: s.CustomerID, Name: s.ShortName, Reason: err.Error()})

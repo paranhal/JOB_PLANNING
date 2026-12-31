@@ -1,0 +1,20 @@
+{{define "title"}}사이트 계약 정보 · {{appName}}{{end}}
+
+{{define "content"}}
+<div class="max-w-3xl space-y-4">
+  <div>
+    <h2 class="text-xl font-bold text-ink">사이트 계약 정보</h2>
+    <p class="text-sm text-ink-muted">{{.ProjectName}}</p>
+  </div>
+  <div class="card p-4 overflow-x-auto">
+    <table data-table-cols-skip class="w-full text-sm">
+      <thead class="text-left text-ui-xs text-ink-muted"><tr><th class="py-1 pr-3">사이트</th><th class="py-1 pr-3">계약 건수</th><th class="py-1 pr-3">마지막 종료일</th><th class="py-1">계약</th></tr></thead>
+      <tbody class="divide-y divide-line">
+        {{range .Sites}}<tr><td class="py-1.5 pr-3">{{.SiteName}}</td><td class="py-1.5 pr-3">{{.Count}}</td><td class="py-1.5 pr-3">{{.LastEnd}}</td>
+          <td class="py-1.5"><a class="underline" data-link="text" href="/maintenance/contracts/{{.ID}}">계약</a></td></tr>
+        {{else}}<tr><td colspan="4" class="py-2 text-ink-muted">등록된 사이트가 없습니다.</td></tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}

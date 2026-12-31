@@ -1,0 +1,95 @@
+{{define "title"}}점검 사이트 가져오기 · {{appName}}{{end}}
+
+{{define "content"}}
+<div class="space-y-4">
+  <div>
+    <h2 class="text-xl font-bold text-ink">{{.Year}}년 점검 사이트 가져오기</h2>
+    <p class="text-sm text-ink-muted">{{.FromYear}}년 사업의 점검 사이트를 {{.Year}}년 사업에 등록합니다. 사업마다 따로 관리하며, 방문 일정은 만들지 않습니다.</p>
+  </div>
+  {{if .FlashOK}}<p class="rounded-control border border-line bg-surface p-3 text-sm text-ink" role="status">{{.FlashOK}}</p>{{end}}
+  {{if .FlashErr}}<p class="rounded-control border border-line bg-warning-soft p-3 text-sm text-warning" role="alert">{{.FlashErr}}</p>{{end}}
+  <div class="flex flex-wrap gap-2">
+    <a class="btn-secondary btn-sm" href="/maintenance/import/xlsx?org={{.Org}}&year={{.Year}}">엑셀로 등록</a>
+    {{if .PlanID}}<a class="btn-secondary btn-sm" href="/maintenance/{{.PlanID}}/manage">{{.Year}}년 정기점검 관리</a>
+    {{else}}<a class="btn-secondary btn-sm" href="/maintenance/new?year={{.Year}}">{{.Year}}년 계획 만들기</a>{{end}}
+  </div>
+
+  <section class="card p-4 space-y-3">
+    <h3 class="font-semibold text-ink">1. 가져올 {{.FromYear}}년 사업 선택</h3>
+    {{if not .Sources}}<p class="text-sm text-ink-muted">{{.FromYear}}년에 점검했거나 사이트가 있는 사업이 없습니다. 엑셀로 등록하세요.</p>{{else}}
+    <form method="GET" action="/maintenance/import" class="space-y-2" id="mnt-import-sources">
+      <input type="hidden" name="org" value="{{.Org}}">
+      <input type="hidden" name="year" value="{{.Year}}">
+      {{range .Sources}}{{$s := .}}
+      <div class="flex flex-wrap items-center gap-2 text-sm" data-source="{{.ID}}">
+        <label class="flex items-center gap-1 min-w-64"><input type="checkbox" name="src" value="{{.ID}}" {{if .Picked}}checked{{end}}> <span class="font-medium text-ink">{{.Name}}</span></label>
+        <span class="text-ui-xs text-ink-muted">방문 {{.Visits}}건 · 점검 {{.Customers}}곳 · 사업 사이트 {{.Sites}}곳</span>
+        <span class="text-ink-muted">→</span>
+        <select name="dest_{{.ID}}" class="input text-sm w-auto" aria-label="{{.Name}} 대상 사업">
+          <option value="new" {{if eq .Dest "new"}}selected{{end}}>새 사업 만들기</option>
+          {{range $.Projects}}<option value="{{.ID}}" {{if eq .ID $s.Dest}}selected{{end}}>{{.Name}}</option>{{end}}
+        </select>
+        <input type="text" name="name_{{.ID}}" value="{{.NewName}}" maxlength="100" class="input text-sm max-w-xs" aria-label="{{.Name}} 새 사업 이름">
+      </div>
+      {{end}}
+      <button type="submit" class="btn-secondary btn-sm">사이트 목록 보기</button>
+    </form>
+    {{end}}
+  </section>
+
+  {{if .Dests}}
+  <section class="card p-4 space-y-3">
+    <h3 class="font-semibold text-ink">2. 가져올 사이트 선택</h3>
+    <form method="POST" action="/maintenance/import" class="space-y-3" id="mnt-import-apply" data-pick-confirm="가져올까요?">
+      <input type="hidden" name="org" value="{{.Org}}">
+      <input type="hidden" name="year" value="{{.Year}}">
+      {{range .Dests}}
+      <input type="hidden" name="src" value="{{.ID}}">
+      <input type="hidden" name="dest_{{.ID}}" value="{{.Dest}}">
+      <input type="hidden" name="name_{{.ID}}" value="{{.NewName}}">
+      {{end}}
+      {{template "site_pick_table" (dict "ID" "pick-import" "Name" "site" "Unit" "곳" "HasLink" true "Rows" .Rows "Columns" (list "사이트" "지역" "점검대상" "주기" "전년 담당" "상태" "대상 사업"))}}
+
+      <details class="rounded-control border border-line p-3">
+        <summary class="cursor-pointer text-sm font-semibold text-ink">+ 신규 사이트</summary>
+        <div class="mt-3 space-y-3 text-sm">
+          <label class="block">대상 사업
+            <select name="new_dest" class="input text-sm block w-auto">
+              {{range .Dests}}<option value="{{.ID}}">{{if eq .Dest "new"}}{{.NewName}}{{else}}{{$d := .Dest}}{{range $.Projects}}{{if eq .ID $d}}{{.Name}}{{end}}{{end}}{{end}}</option>{{end}}
+            </select></label>
+          <div>
+            <span class="block">기존 고객</span>
+            {{template "customer_combo" (dict "Name" "new_customer_id" "Value" "" "Label" "" "Required" false "Placeholder" "고객 이름 검색" "Parent" "" "SyncKey" "" "Scope" "site" "KeepMiss" false "ID" "new-site-customer")}}
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <label>목록에 없으면 새 고객 이름 <input type="text" name="new_name" maxlength="100" class="input text-sm block" data-pick-extra></label>
+            <label>시·도 <input type="text" name="new_sido" maxlength="30" class="input text-sm block"></label>
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <span>점검대상</span>
+            {{range .Products}}<label class="flex items-center gap-1"><input type="checkbox" name="new_product" value="{{.}}"> {{.}}</label>{{end}}
+          </div>
+          <label class="block">점검주기
+            <select name="new_cycle" class="input text-sm block w-auto">
+              <option value="monthly">월</option><option value="odd_bimonthly">홀수격월</option><option value="even_bimonthly">짝수격월</option>
+              <option value="quarterly">분기</option><option value="semi">반기</option><option value="yearly">년1회</option>
+            </select></label>
+        </div>
+      </details>
+
+      {{if .CanEdit}}<button type="submit" class="btn-primary btn-sm"><span>선택 <span data-pick-total>0</span>곳 가져오기</span></button>{{end}}
+    </form>
+  </section>
+  {{end}}
+
+  {{if .Batches}}
+  <section class="card p-4 space-y-2">
+    <h3 class="font-semibold text-ink">등록 기록</h3>
+    <ul class="text-sm text-ink-muted space-y-1">
+      {{range .Batches}}<li>{{.At}} · {{.DestName}} · {{.Added}}곳 · {{if eq .Source "excel"}}엑셀{{else}}전년 사업{{end}}</li>{{end}}
+    </ul>
+  </section>
+  {{end}}
+</div>
+<script src="/static/js/site_pick_table.js?v={{.AssetQuery}}"></script>
+{{end}}

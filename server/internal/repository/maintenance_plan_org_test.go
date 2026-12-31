@@ -54,14 +54,6 @@ func TestMaintenancePlanOrgYearUnique(t *testing.T) {
 		t.Fatal("media year plan missing")
 	}
 
-	copied, err := repo.CopyPlan(lib.PlanID, 2027, "")
-	if err != nil || copied.OrgID != model.OrgIDLibrary || copied.PlanYear != 2027 {
-		t.Fatalf("copy %+v err=%v", copied, err)
-	}
-	if _, err := repo.CopyPlan(lib.PlanID, 2026, ""); err == nil {
-		t.Fatal("copy onto own year must fail")
-	}
-
 	emptyID := "mpl_emptyorg"
 	if _, err := db.Exec(`INSERT INTO maintenance_plans (plan_id, plan_year, title, status, org_id)
 		VALUES (?, 2025, '빈조직', 'draft', '')`, emptyID); err != nil {

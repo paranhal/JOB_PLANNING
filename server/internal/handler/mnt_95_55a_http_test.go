@@ -115,7 +115,6 @@ func newMnt955ACrossOrgApp(t *testing.T) (*echo.Echo, *repository.MaintenanceRep
 	g.GET("/maintenance/:id", h.Maintenance.ShowPlan)
 	g.GET("/maintenance/:id/manage", h.Maintenance.ManagePlan)
 	g.POST("/maintenance", h.Maintenance.CreatePlan, adminOnly)
-	g.POST("/maintenance/:id/copy", h.Maintenance.CopyPlan, adminOnly)
 	g.POST("/maintenance/:id/status", h.Maintenance.SetPlanStatus, adminOnly)
 	g.POST("/maintenance/:id/assign-slots", h.Maintenance.AssignUnassignedSlots, h.Auth.RequireMaintenanceEdit)
 	g.POST("/maintenance/:id/assign-slots/bulk", h.Maintenance.AssignUnassignedSlotsBulk, h.Auth.RequireMaintenanceEdit)

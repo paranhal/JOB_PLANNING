@@ -1,0 +1,43 @@
+{{define "title"}}계약 정보 · {{appName}}{{end}}
+
+{{define "content"}}
+<div class="max-w-3xl space-y-4">
+  <div>
+    <h2 class="text-xl font-bold text-ink">{{.Site.SiteName}} 계약 정보</h2>
+    <p class="text-sm text-ink-muted">{{.Site.ProjectName}}</p>
+  </div>
+  {{if .FlashOK}}<p class="rounded-control border border-line bg-surface p-3 text-sm text-ink" role="status">{{.FlashOK}}</p>{{end}}
+  {{if .FlashErr}}<p class="rounded-control border border-line bg-warning-soft p-3 text-sm text-warning" role="alert">{{.FlashErr}}</p>{{end}}
+  {{range .Contracts}}
+  <details class="card p-4">
+    <summary class="cursor-pointer text-sm text-ink"><span class="font-semibold">{{if .ContractNo}}{{.ContractNo}}{{else}}계약번호 없음{{end}}</span>
+      · {{.StartDate}} ~ {{.EndDate}} · {{.AmountText}}원{{if .VatIncluded}} (부가세 포함){{end}}</summary>
+    {{if $.CanEdit}}{{template "contract_form" (dict "Action" $.Site.ID "C" . "Amount" .AmountText)}}{{end}}
+  </details>
+  {{else}}
+  <p class="text-sm text-ink-muted">등록한 계약이 없습니다.</p>
+  {{end}}
+  {{if .CanEdit}}
+  <section class="card p-4">
+    <h3 class="font-semibold text-ink">계약 추가</h3>
+    {{template "contract_form" (dict "Action" .Site.ID "C" nil "Amount" "")}}
+  </section>
+  {{end}}
+</div>
+{{end}}
+
+{{define "contract_form"}}
+<form method="POST" action="/maintenance/contracts/{{.Action}}" class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm" data-contract-form>
+  <input type="hidden" name="contract_id" value="{{with .C}}{{.ID}}{{end}}">
+  <label>계약번호 <input type="text" name="contract_no" maxlength="60" class="input w-full block" value="{{with .C}}{{.ContractNo}}{{end}}"></label>
+  <label>계약금액(원) <input type="text" name="amount" inputmode="numeric" class="input w-full block" value="{{.Amount}}"
+         oninput="var n=this.value.replace(/[^0-9]/g,'');this.value=n.replace(/\B(?=(\d{3})+(?!\d))/g,',')"></label>
+  <label>계약시작일 <input type="text" name="start_date" placeholder="2027-01-01" class="input w-full block" value="{{with .C}}{{.StartDate}}{{end}}"></label>
+  <label>계약종료일 <input type="text" name="end_date" placeholder="2027-12-31" class="input w-full block" value="{{with .C}}{{.EndDate}}{{end}}"></label>
+  <label>현장 담당자 <input type="text" name="contact_name" maxlength="40" class="input w-full block" value="{{with .C}}{{.ContactName}}{{end}}"></label>
+  <label>연락처 <input type="text" name="contact_phone" maxlength="40" class="input w-full block" value="{{with .C}}{{.ContactPhone}}{{end}}"></label>
+  <label class="sm:col-span-2">비고 <input type="text" name="note" maxlength="300" class="input w-full block" value="{{with .C}}{{.Note}}{{end}}"></label>
+  <label class="flex items-center gap-1"><input type="checkbox" name="vat_included" value="1" {{with .C}}{{if .VatIncluded}}checked{{end}}{{end}}> 부가세 포함</label>
+  <div class="sm:col-span-2"><button type="submit" class="btn-primary btn-sm">저장</button></div>
+</form>
+{{end}}

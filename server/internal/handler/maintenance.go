@@ -294,7 +294,7 @@ func (h *MaintenanceHandler) ShowPlan(c echo.Context) error {
 	cfgs = repository.FilterSiteConfigsByOrg(cfgs, plan.OrgID)
 	var unassigned []model.UnassignedMonthSlot
 	if quotaMonth >= 1 && quotaMonth <= 12 {
-		unassigned, _ = h.repo.ListOpenUnassignedSlotsFrom(plan.PlanID, plan.PlanYear, quotaMonth, cfgs, yearVisits)
+		unassigned, _ = h.repo.ListOpenUnassignedSlotsFrom(plan.PlanID, plan.PlanYear, quotaMonth, cfgs, yearVisits) // 95-294 안에서 사업 등록분으로 좁힌다
 		unassigned = repository.FilterSlotsBySiteConfigs(unassigned, cfgs)
 	}
 	dupMonth := month
@@ -661,14 +661,14 @@ func (h *MaintenanceHandler) AssignUnassignedSlot(c echo.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 	}
-	cust := strings.TrimSpace(c.FormValue("customer_id"))
+	cust, unitProject := model.SplitUnit(c.FormValue("customer_id")) // 95-294
 	product := strings.TrimSpace(c.FormValue("product_type"))
 	if date == "" || cust == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "날짜와 고객을 선택하세요")
 	}
 	v := model.MaintenanceVisit{
 		PlanID: planID, VisitDate: date, CustomerID: cust,
-		ProductType: product, ProjectID: strings.TrimSpace(c.FormValue("project_id")),
+		ProductType: product, ProjectID: firstNonEmpty(unitProject, strings.TrimSpace(c.FormValue("project_id"))),
 		EntryCategory: "normal",
 	}
 	if h.wbRepo != nil {

@@ -46,10 +46,10 @@ func Test95_138UpdateVisitKeepsAssigneeAndJSONCustomerError(t *testing.T) {
 	seedVisit(t, db, "mvs_138", "2026-08-12", "최혜영", "KLAS", "종촌동도서관")
 
 	keep := doForm(t, e, "/maintenance/visits/mvs_138/update", url.Values{
-		"plan_id":      {"MP1"},
-		"visit_date":   {"2026-08-12"},
-		"customer_id":  {"C_mvs_138"},
-		"product_type": {"KLAS"},
+		"plan_id":        {"MP1"},
+		"visit_date":     {"2026-08-12"},
+		"customer_id":    {"C_mvs_138"},
+		"product_type":   {"KLAS"},
 		"assignee_multi": {"1"},
 	})
 	if keep.Code != http.StatusSeeOther {
